@@ -45,7 +45,7 @@ const levels={easy:'Facile',normal:'Normale',hard:'Difficile'};
 const app=document.querySelector('#app'), toast=document.querySelector('#toast');
 let dispose=()=>{}, toastId, rankingGame='torri', rankingMode='daily', rankingOrder='accuracy', rankingPeriod='today', rankingDifficulty='normal', rankingDate=null;
 let analyticsOpts={mode:'all',difficulty:'all',period:'all'};
-let previousRoute='', returnRoute='home';
+let previousRoute='', returnRoute='home', transitionTimer;
 
 const htmlEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function dateKey(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
@@ -119,7 +119,7 @@ function renderCategory(category){
 }
 function renderFavorites(){
  const list=getFavorites(), items=games.filter(g=>list.includes(g.id));
- app.innerHTML=`${detailHeading('Preferiti',items.length?`${items.length} ${items.length===1?'gioco':'giochi'} scelti da te.`:'I tuoi giochi, a portata di mano.')}${items.length?cards(items):'<div class="empty-state"><div class="result-burst" aria-hidden="true">♡</div><h2>Segui il tuo gusto</h2><p>Tocca il cuore accanto a un gioco per aggiungerlo qui.</p><button class="primary-button" data-nav="home">Esplora i giochi</button></div>'}`;
+ app.innerHTML=`${detailHeading('Preferiti',items.length?`${items.length} ${items.length===1?'gioco scelto':'giochi scelti'} da te.`:'I tuoi giochi, a portata di mano.')}${items.length?cards(items):'<div class="empty-state"><div class="result-burst" aria-hidden="true">♡</div><h2>Segui il tuo gusto</h2><p>Tocca il cuore accanto a un gioco per aggiungerlo qui.</p><button class="primary-button" data-nav="home">Esplora i giochi</button></div>'}`;
 }
 function renderCalendar(requested){
  const selected=playableDay(requested),date=parseDay(selected),today=dateKey(),records=dailyMap(selected);
@@ -205,6 +205,7 @@ function showResult(g,r){
  <button class="secondary-button" data-rank="${g.id}" data-rank-mode="${r.mode==='daily'?'daily':'practice'}" data-rank-difficulty="${difficulty}" data-rank-date="${htmlEscape(r.date)}">Vedi classifica personale</button></section>`;
 }
 function renderRanking(){
+ app.removeAttribute('data-enter');
  const rows=getRanking(rankingGame,rankingPeriod==='today'?dateKey():rankingPeriod==='picked'?rankingDate:null,rankingMode,rankingDifficulty).slice();
  if(rankingOrder==='speed')rows.sort((a,b)=>a.time-b.time||b.accuracy-a.accuracy||a.errors-b.errors);
  const game=games.find(g=>g.id===rankingGame)||games[0];
@@ -222,6 +223,7 @@ function renderRanking(){
  document.querySelector('#rank-difficulty')?.addEventListener('change',e=>{rankingDifficulty=normalizeLevel(e.target.value);renderRanking();});
 }
 function renderProfile(){
+ app.removeAttribute('data-enter');
  const profile=getProfile(),stats=getStats();
  app.innerHTML=`<header class="page-head"><h1>Il tuo profilo</h1><p>Il tuo percorso, un gioco alla volta.</p></header>
  <section class="panel profile-intro"><div class="profile-avatar" aria-hidden="true">${htmlEscape(profile.name.slice(0,1).toUpperCase())}</div><form class="profile-form" id="profile-form"><label for="profile-name">Nickname</label><input id="profile-name" type="text" maxlength="40" value="${htmlEscape(profile.name==='Ospite'?'':profile.name)}" placeholder="Il tuo nome"><button class="primary-button" type="submit">Salva profilo</button></form></section>
@@ -260,6 +262,7 @@ function switchRow(key,label,hint,s){
  return `<div class="setting-row"><div><strong>${label}</strong><small>${hint}</small></div><button class="toggle" role="switch" type="button" data-setting="${key}" aria-label="${label}" aria-checked="${Boolean(s[key])}"><i aria-hidden="true"></i></button></div>`;
 }
 function renderSettings(){
+ app.removeAttribute('data-enter');
  const s=getSettings(), theme=themes.find(t=>t.id===s.theme)||themes[0];
  app.innerHTML=`${detailHeading('Impostazioni','Fai tuo il momento di gioco.','profile','Profilo')}
  <section class="panel settings-panel"><h2>Colori</h2><div class="swatch-grid" role="group" aria-label="Tema colore">${themes.map(t=>`<button type="button" class="theme-swatch" data-theme="${t.id}" aria-pressed="${t.id===s.theme}" style="--swatch:${t.bg};--swatch-piece:${t.piece}"><span class="swatch-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${t.title}</span></button>`).join('')}</div>

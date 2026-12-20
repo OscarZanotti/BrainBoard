@@ -5,7 +5,7 @@ const pct = n => Number.isFinite(n) ? Math.round(n) + '%' : '—';
 const number = n => Number.isFinite(n) ? new Intl.NumberFormat('it-IT', {maximumFractionDigits: 1}).format(n) : '—';
 const time = n => {
   if (!Number.isFinite(n)) return '—';
-  const rounded = Math.round(n);
+  const rounded = Math.floor(n);
   return [Math.floor(rounded / 60), rounded % 60].map(part => String(part).padStart(2, '0')).join(':');
 };
 const difficultyLabel = {easy:'Facile', normal:'Normale', hard:'Difficile'};
@@ -29,7 +29,7 @@ function categoryCard(category) {
     <div class="analytics-category-title"><h3>${escape(category.title)}</h3><span>${category.totalGames}/${category.gameCount} giochi provati</span></div>
     <div class="analytics-meter" role="progressbar" aria-label="Correttezza media ${escape(category.title)}" aria-valuemin="0" aria-valuemax="100"${hasData ? ` aria-valuenow="${Math.round(category.averageAccuracy)}"` : ' aria-valuetext="Non ancora disponibile"'}><span style="width:${hasData ? category.averageAccuracy : 0}%"></span></div>
     <div class="analytics-meta"><span><strong>${pct(category.averageAccuracy)}</strong> correttezza</span><span><strong>${time(category.averageTime)}</strong> tempo medio</span></div>
-    <small>${category.completed} ${plural(category.completed,'partita','partite')} · ${number(category.averageErrors)} errori medi</small>
+    <small>${category.completed} ${plural(category.completed,'partita','partite')} · ${number(category.averageErrors)} ${category.averageErrors === 1 ? 'errore medio' : 'errori medi'}</small>
   </article>`;
 }
 function gameRow(g) {
