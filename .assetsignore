@@ -1,0 +1,13 @@
+/*
+!/index.html
+!/styles.css
+!/app.js
+!/data.js
+!/manifest.webmanifest
+!/sw.js
+!/icon.svg
+!/icon-192.png
+!/icon-512.png
+!/games/
+/games/*
+!/games/*.js
