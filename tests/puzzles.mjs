@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import * as torri from '../games/torri.js';
+import * as orbita from '../games/orbita.js';
+import * as sentiero from '../games/sentiero.js';
+import * as nonogram from '../games/nonogram.js';
+import * as sudoku from '../games/sudoku.js';
+import {saveResult,getRanking,getStats,getProfile,setProfile} from '../data.js';
+for(let seed=0;seed<1000;seed++){
+  const t=torri.generatePuzzle(seed);
+  assert.deepEqual(t,torri.generatePuzzle(seed));
+  assert.equal(torri.countSolutions(t.allowed),1);
+  assert(torri.isSolved(new Set(t.solution),t.allowed));
+  const o=orbita.generatePuzzle(seed);
+  assert.deepEqual(o,orbita.generatePuzzle(seed));
+  assert.equal(orbita.countSolutions(o),1);
+  assert(orbita.isSolved(o.solution,o));
+  const p=sentiero.createPuzzle(seed);
+  assert.deepEqual(p,sentiero.createPuzzle(seed));
+  assert(sentiero.isSolved(p,p.solution));
+  const n=nonogram.generatePuzzle(seed);
+  assert.deepEqual(n,nonogram.generatePuzzle(seed));
+  assert.equal(nonogram.countSolutions(n.rows,n.cols),1);
+  const s=sudoku.generatePuzzle(seed);
+  assert.deepEqual(s,sudoku.generatePuzzle(seed));
+  assert.equal(sudoku.countSolutions(s.givens),1);
+  assert.equal(s.givens.flat().filter(Boolean).length,8);
+}
+const base={gameId:'torri',date:'2026-01-01',mode:'daily',moves:6,errors:1};
+setProfile('Tester');
+assert.equal(getProfile().name,'Tester');
+saveResult({...base,time:30,accuracy:83});
+saveResult({...base,time:40,accuracy:100});
+saveResult({...base,time:20,accuracy:100,mode:'practice'});
+assert.deepEqual(getRanking('torri',base.date).map(r=>r.time),[40,30]);
+assert.equal(getRanking('torri',base.date,'practice').length,1);
+assert.equal(getStats().completed,3);
+console.log('PASS: 5.000 puzzle deterministici, validazione soluzioni e classifiche locali.');
