@@ -13,10 +13,12 @@ function rng(seed) {
   };
 }
 
-export function generatePuzzle(seed = 1) {
+export function generatePuzzle(seed = 1, difficulty = 'normal') {
   const random = rng(seed);
-  return [3, 4, 5].map(length => {
-    const positions = Array.from({length: SIZE * SIZE}, (_, i) => i);
+  const size=difficulty==='hard'?4:SIZE;
+  const lengths=difficulty==='easy'?[2,3]:difficulty==='hard'?[5,7,9,10]:[3,4,5];
+  return lengths.map(length => {
+    const positions = Array.from({length: size * size}, (_, i) => i);
     for (let i = positions.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [positions[i], positions[j]] = [positions[j], positions[i]];
@@ -39,7 +41,7 @@ const styles = `
 .eco-root .game-note{margin:0;max-width:350px}
 .eco-head{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;color:#625577;font-size:.83rem;font-weight:700}
 .eco-phase{background:#eee7f6;color:#644689;border-radius:20px;padding:7px 12px;line-height:1.2}
-.eco-root .eco-board{width:100%;max-width:300px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:9px;margin:0;background:#e8e1f2;border-radius:20px;box-shadow:inset 0 1px 5px #47236c0a}
+.eco-root .eco-board{width:100%;max-width:300px;display:grid;grid-template-columns:repeat(var(--side,3),minmax(0,1fr));gap:7px;padding:9px;margin:0;background:#e8e1f2;border-radius:20px;box-shadow:inset 0 1px 5px #47236c0a}
 .eco-root .eco-cell{appearance:none;display:grid;place-items:center;aspect-ratio:1;width:100%;padding:0;min-width:0;min-height:0;border:2px solid #d5c9e6;border-radius:15px;background:#fffcff;color:#664996;font-size:clamp(23px,8vw,40px);font-weight:800;line-height:1;cursor:pointer;transition:background .15s,transform .15s;touch-action:manipulation}
 .eco-root .eco-cell:not(:disabled):active{transform:scale(.94)}
 .eco-root .eco-cell:focus-visible{outline:3px solid #664996;outline-offset:2px}
@@ -58,10 +60,11 @@ const styles = `
 `;
 
 function create(container, ctx) {
-  const rounds = generatePuzzle(ctx.seed);
+  const rounds = generatePuzzle(ctx.seed, ctx.difficulty);
+  const size=ctx.difficulty==='hard'?4:SIZE;
   const root = document.createElement('section');
   root.className = 'eco-root';
-  root.innerHTML = `<style>${styles}</style><p class="game-note">Memorizza le caselle numerate e ripeti l’ordine quando saranno nascoste. Tre sequenze, sempre un po’ più lunghe.</p>
+  root.innerHTML = `<style>${styles}</style><p class="game-note">Memorizza le caselle numerate e ripeti l’ordine quando saranno nascoste. ${rounds.length} sequenze, sempre un po’ più lunghe.</p>
     <div class="eco-head"><span class="eco-round"></span><span class="eco-phase"></span></div>
     <div class="game-grid eco-board" role="group" aria-label="Griglia di memoria"></div>
     <div class="eco-track" aria-hidden="true"></div>
@@ -69,6 +72,7 @@ function create(container, ctx) {
     <button class="game-action eco-control" type="button"></button>`;
   container.appendChild(root);
   const board = root.querySelector('.eco-board');
+  board.style.setProperty('--side',String(size));
   const roundText = root.querySelector('.eco-round');
   const phaseText = root.querySelector('.eco-phase');
   const track = root.querySelector('.eco-track');
@@ -78,7 +82,7 @@ function create(container, ctx) {
   const options = {signal: abort.signal};
   let round = 0, prefix = [], reveal = true, replaying = false;
   let moves = 0, errors = 0, wrong = null, done = false;
-  const cells = Array.from({length: SIZE * SIZE}, (_, i) => {
+  const cells = Array.from({length: size * size}, (_, i) => {
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.addEventListener('click', () => select(i), options);
@@ -90,7 +94,7 @@ function create(container, ctx) {
     if (reveal || done || prefix.includes(index)) return;
     moves++;
     if (!isCorrectNext(rounds[round], prefix, index)) {
-      errors++; wrong = index;
+      errors++;ctx.feedback?.('wrong'); wrong = index;
       draw('Non è la prossima casella. Riprova!', true);
       return;
     }
@@ -103,6 +107,7 @@ function create(container, ctx) {
         ctx.complete({moves, errors});
         return;
       }
+      ctx.feedback?.('correct');
       round++;
       prefix = [];
       reveal = true;
@@ -110,6 +115,7 @@ function create(container, ctx) {
       draw('Bravo! Ecco la prossima sequenza.');
       return;
     }
+    ctx.feedback?.('correct');
     draw('Esatto! Continua con il ' + (prefix.length + 1) + '° numero.');
   }
 
@@ -123,7 +129,7 @@ function create(container, ctx) {
     }
     // A replay is always available, but has the same cost as an incorrect attempt.
     moves++;
-    errors++;
+    errors++;ctx.feedback?.('wrong');
     replaying = true;
     reveal = true;
     draw('Osserva di nuovo finché ne hai bisogno.');
@@ -141,7 +147,7 @@ function create(container, ctx) {
       cell.className = ['game-cell', 'eco-cell', showCue ? 'eco-cue' : '', showFound ? 'eco-found' : '', !reveal && i === wrong ? 'eco-wrong' : ''].filter(Boolean).join(' ');
       cell.textContent = showCue ? String(cue + 1) : showFound ? String(found + 1) : !reveal && i === wrong ? '×' : '·';
       cell.disabled = reveal || done || showFound;
-      cell.setAttribute('aria-label', `Riga ${Math.floor(i/SIZE)+1}, colonna ${i%SIZE+1}${showCue ? ', numero ' + (cue+1) : showFound ? ', già trovata, numero ' + (found+1) : !reveal && i === wrong ? ', scelta errata' : ', vuota'}`);
+      cell.setAttribute('aria-label', `Riga ${Math.floor(i/size)+1}, colonna ${i%size+1}${showCue ? ', numero ' + (cue+1) : showFound ? ', già trovata, numero ' + (found+1) : !reveal && i === wrong ? ', scelta errata' : ', vuota'}`);
     });
     track.replaceChildren();
     for (let i=0; i<sequence.length; i++) {
@@ -162,5 +168,5 @@ function create(container, ctx) {
 }
 
 export const game = {
-  id:'eco', title:'Eco', subtitle:'Ricorda la sequenza', description:'Memorizza tre sequenze di caselle e ripeti l’ordine.', icon:'◉', accent:'#8865ad', category:'memoria', create
+  id:'eco', title:'Eco', subtitle:'Ricorda la sequenza', description:'Memorizza sequenze di caselle e ripeti l’ordine.', icon:'◉', accent:'#8865ad', category:'memoria', create
 };

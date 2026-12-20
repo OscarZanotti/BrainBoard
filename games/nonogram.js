@@ -57,7 +57,7 @@ export function countSolutions(rows, cols, limit = 2) {
   return count;
 }
 
-function rotate(board) { return board.map((_, r) => board.map((_, c) => board[N-1-c][r])); }
+function rotate(board) { const N=board.length; return board.map((_, r) => board.map((_, c) => board[N-1-c][r])); }
 function clueData(solution) {
   return {
     rows: solution.map(clues),
@@ -69,14 +69,27 @@ const UNIQUE_PATTERNS = PATTERNS.map(pattern => pattern.map(row => [...row].map(
   return countSolutions(rows, cols) === 1;
 });
 
-export function generatePuzzle(seed = 0) {
+export function generatePuzzle(seed = 0, difficulty="normal") {
   const number = Number.isFinite(Number(seed)) ? Math.trunc(Number(seed)) >>> 0 : 0;
   // Mix the seed so successive challenges don't look like chronological rotations.
   let x = (number ^ 0x9e3779b9) >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x21f0aaad) >>> 0;
   x = Math.imul(x ^ (x >>> 15), 0x735a2d97) >>> 0;
   x ^= x >>> 15;
-  let solution = UNIQUE_PATTERNS[(x >>> 0) % UNIQUE_PATTERNS.length].map(row => [...row]);
+  let solution;
+  if(difficulty==="easy"||difficulty==="hard"){
+    const N=difficulty==="easy"?4:7;
+    let state=x>>>0;
+    const random=()=>{state=(state+0x6d2b79f5)>>>0;let t=Math.imul(state^(state>>>15),1|state);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296;};
+    // Generate a balanced solvable design, and bound the generation work.
+    for(let i=0;i<60;i++){
+      const candidate=Array.from({length:N},()=>Array.from({length:N},()=>random()<.58?1:0));
+      const {rows,cols}=clueData(candidate);
+      const filled=candidate.flat().filter(Boolean).length;
+      if(filled>N*N*.35&&filled<N*N*.8&&countSolutions(rows,cols)===1){solution=candidate;break;}
+    }
+    if(!solution)solution=Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>c<=r?1:0));
+  } else solution = UNIQUE_PATTERNS[(x >>> 0) % UNIQUE_PATTERNS.length].map(row => [...row]);
   for (let n = 0; n < ((x >>> 12) & 3); n++) solution = rotate(solution);
   if ((x >>> 18) & 1) solution = solution.map(row => [...row].reverse());
   return {solution, ...clueData(solution)};
@@ -122,7 +135,8 @@ export const game = {
   icon: "▦",
   accent: "#7057cd",
   create(container, ctx) {
-    const {solution, rows, cols} = generatePuzzle(ctx.seed);
+    const {solution, rows, cols} = generatePuzzle(ctx.seed,ctx.difficulty);
+    const N=solution.length;
     const grid = Array.from({length:N}, () => Array(N).fill(0));
     // 0 = unknown, 1 = colored, 2 = explicitly empty.
     let mode = 1, moves = 0, errors = 0, solved = false;
@@ -134,8 +148,10 @@ export const game = {
       "I numeri indicano gruppi consecutivi di caselle colorate, separati da almeno una casella vuota.");
     root.append(instruction);
     const board = el("div", "ng-board");
-    const corner = el("div", "ng-corner", "5 × 5");
+    const corner = el("div", "ng-corner", `${N} × ${N}`);
+    board.style.gridTemplateColumns=`minmax(${N>5?58:43}px,1fr) minmax(0,${N}fr)`;
     const colBox = el("div","ng-cols");
+    colBox.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;
     const colElems = cols.map((clue, c) => {
       const node = el("div","ng-col");
       node.setAttribute("aria-label", `Indizi colonna ${c+1}: ${clue.join(", ")}`);
@@ -144,6 +160,7 @@ export const game = {
       return node;
     });
     const rowBox = el("div","ng-rows");
+    rowBox.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
     const rowElems = rows.map((clue, r) => {
       const node = el("div","ng-row");
       node.setAttribute("aria-label", `Indizi riga ${r+1}: ${clue.join(", ")}`);
@@ -152,6 +169,7 @@ export const game = {
       return node;
     });
     const cells = el("div","game-grid ng-grid");
+    cells.style.gridTemplateColumns=cells.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
     cells.setAttribute("role","group");
     cells.setAttribute("aria-label","Griglia Nonogram");
     board.append(corner,colBox,rowBox,cells);
@@ -169,6 +187,9 @@ export const game = {
     counter.setAttribute("aria-live","polite");
     root.append(counter);
     const target = solution.flat().filter(Boolean).length;
+    const rowCandidates=rows.map(clue=>allLines(N).filter(line=>clueKey(line)===clue.join(",")));
+    const colCandidates=cols.map(clue=>allLines(N).filter(line=>clueKey(line)===clue.join(",")));
+    const canFit=(line,candidates)=>candidates.some(candidate=>line.every((v,i)=>!v||(v===1)===Boolean(candidate[i])));
     const cellNodes = Array.from({length:N}, () => []);
 
     function updateMode(next) {
@@ -208,6 +229,10 @@ export const game = {
         for(const node of cellNodes.flat()) node.disabled=true;
         counter.textContent="Figura completata!";
         ctx.complete({moves,errors});
+      } else if(grid[r][c]){
+        const row=grid[r],col=grid.map(line=>line[c]);
+        if(!canFit(row,rowCandidates[r])||!canFit(col,colCandidates[c]))ctx.feedback?.("wrong");
+        else if(clueKey(row.map(v=>v===1))===rows[r].join(",")||clueKey(col.map(v=>v===1))===cols[c].join(","))ctx.feedback?.("correct");
       }
     }
     for(let r=0;r<N;r++) for(let c=0;c<N;c++) {

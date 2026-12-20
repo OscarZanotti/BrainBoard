@@ -1,6 +1,6 @@
 # BrainBoard
 
-BrainBoard è una piccola web app italiana di giochi logici quotidiani. La versione 0.2 è una PWA statica, senza dipendenze esterne, con 17 minigiochi e cinque categorie.
+BrainBoard è una piccola web app italiana di giochi logici quotidiani. La versione 0.3 è una PWA statica, senza dipendenze esterne, con 17 minigiochi, cinque categorie e un’esperienza personalizzabile. Tutti i giochi restano gratuiti.
 
 ## Avvio
 
@@ -18,7 +18,7 @@ La produzione usa Cloudflare Workers Static Assets e la configurazione `wrangler
 
 Indirizzo di produzione: https://brainboard.oscar-zanotti-oz.workers.dev/
 
-## Catalogo v0.2
+## Catalogo
 
 | Categoria | Giochi |
 | --- | --- |
@@ -27,6 +27,13 @@ Indirizzo di produzione: https://brainboard.oscar-zanotti-oz.workers.dev/
 | Numeri | Sudoku, Somma, Serie, Frazioni |
 | Memoria | Eco, Duo, Lampo |
 | Parole | Anagrammi, Lessico, Alfabeto |
+
+## Esperienza v0.3
+
+- Catalogo per categoria e giochi preferiti, calendario delle sfide quotidiane e profilo con statistiche.
+- Allenamento su tre livelli; la sfida giornaliera usa il livello standard e il seed della data per conservare la comparabilità e i risultati storici.
+- Temi delicati e colori personalizzabili, animazioni riducibili, suoni di interazione e musica ambient originale sintetizzata con WebAudio. La musica è facoltativa e richiede un gesto di attivazione; non ci sono download audio o servizi esterni.
+- Dati personali, preferenze, preferiti, risultati e livelli sono conservati nel browser. Nessun account o abbonamento necessario.
 
 ## Pubblicazione alternativa su GitHub Pages
 
@@ -49,10 +56,10 @@ La data e il risultato vengono gestiti dal client: questa versione è ideale per
 
 ## Prossimi passi
 
-Per una classifica condivisa e account reali, si può integrare un backend come Supabase (autenticazione e database Postgres), associando i punteggi agli utenti e agli identificativi delle sfide quotidiane. Prima di aprire graduatorie pubbliche serviranno criteri di verifica lato server, limiti anti-abuso, gestione della privacy, consenso quando necessario e regole di accesso per ogni tabella.
+Per una classifica condivisa e account reali, si può aggiungere un backend Cloudflare Workers + D1 e un sistema di autenticazione, associando i punteggi agli utenti e agli identificativi delle sfide quotidiane. Prima di aprire graduatorie pubbliche serviranno criteri di verifica lato server, limiti anti-abuso, gestione della privacy, consenso quando necessario e regole di accesso per ogni tabella.
 
 Per la distribuzione nativa negli store si potrà valutare un wrapper mobile o una riscrittura con tecnologia multipiattaforma, oltre alla firma, verifica e pubblicazione richieste dagli store.
 
 ## Test
 
-Eseguire `node tests/puzzles.mjs`, `node tests/logica-v2.mjs`, `node tests/numeri-v2.mjs`, `node tests/memoria-v2.mjs`, `node tests/parole-v2.mjs` e `node tests/integration-v2.mjs` per verificare generatori, risolubilità, classifiche locali e configurazione. Non ci sono dipendenze npm richieste.
+Eseguire le suite di generatori originali (`tests/puzzles.mjs`, `tests/logica-v2.mjs`, `tests/numeri-v2.mjs`, `tests/memoria-v2.mjs`, `tests/parole-v2.mjs`) e le verifiche di livello, dati e rilascio v0.3 descritte in `docs/QA-v03.md`. `tests/integration-v2.mjs` resta una verifica storica del layout v0.2 (sostituita dalle verifiche v0.3). Non ci sono dipendenze npm obbligatorie per giocare.

@@ -38,6 +38,29 @@ export const WORDS = [
   ['ZAINO','Borsa che si porta sulle spalle.'],['GUANTO','Indumento che copre la mano.']
 ];
 
+export const ADVANCED_WORDS = [
+  ['EQUINOZIO','Momento dell’anno in cui giorno e notte hanno durata pressoché uguale.'],
+  ['CALEIDOSCOPIO','Tubo ottico che crea composizioni simmetriche riflettendo piccoli frammenti colorati.'],
+  ['CONTRAPPUNTO','Tecnica musicale che intreccia più linee melodiche indipendenti.'],
+  ['MERIDIANA','Segna l’ora mediante l’ombra proiettata dal Sole.'],
+  ['SINFONIA','Composizione musicale generalmente articolata in più movimenti, destinata a orchestra.'],
+  ['ILLUSTRAZIONE','Immagine che chiarisce o accompagna un testo.'],
+  ['AVANGUARDIA','Movimento artistico che anticipa e sperimenta linguaggi nuovi.'],
+  ['TRAMONTANA','Vento proveniente da nord.'],
+  ['EUCALIPTO','Albero originario soprattutto dell’Australia, dalle foglie aromatiche.'],
+  ['PENDOLARE','Chi si sposta abitualmente fra casa e luogo di lavoro o studio.'],
+  ['PARALLELO','Circonferenza ideale della Terra perpendicolare al suo asse di rotazione.'],
+  ['SOTTERRANEO','Situato sotto la superficie del terreno.'],
+  ['RITROVAMENTO','Atto di rinvenire ciò che era stato perduto o sepolto.'],
+  ['ACQUEDOTTO','Infrastruttura che convoglia l’acqua verso i luoghi di consumo.'],
+  ['ELIOSFERA','Regione dello spazio influenzata dal vento solare.'],
+  ['BATTISCOPA','Rivestimento posto alla base delle pareti interne.'],
+  ['MIMETISMO','Adattamento che consente a un organismo di confondersi con l’ambiente.'],
+  ['OSTINAZIONE','Insistenza nel mantenere una posizione o un proposito.'],
+  ['PERISCOPIO','Dispositivo che permette di osservare oltre un ostacolo con un sistema ottico.'],
+  ['CLAVICEMBALO','Antico strumento a tastiera con corde pizzicate.'],
+  ['INTRECCIO','Disposizione di elementi che si intersecano o trama di una narrazione.']
+];
 function rng(seed) {
   let s=Number(seed)>>>0;
   return ()=>{s=(s+0x6d2b79f5)>>>0; let x=s; x=Math.imul(x^(x>>>15),x|1);x^=x+Math.imul(x^(x>>>7),x|61);return ((x^(x>>>14))>>>0)/4294967296;};
@@ -45,9 +68,11 @@ function rng(seed) {
 function shuffle(values,r) {
   const arr=[...values]; for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;
 }
-export function generatePuzzle(seed=0) {
+export function generatePuzzle(seed=0,difficulty='normal') {
   const r=rng(seed);
-  return {rounds:shuffle(WORDS,r).slice(0,3).map(([answer,clue])=>{
+  const easy=difficulty==='easy',hard=difficulty==='hard';
+  const pool=easy?WORDS.filter(([word])=>word.length<=5):hard?ADVANCED_WORDS:WORDS;
+  return {rounds:shuffle(pool,r).slice(0,easy?2:hard?4:3).map(([answer,clue])=>{
     let letters=shuffle([...answer],r);
     if(letters.join('')===answer) {
       const j=letters.findIndex(c=>c!==letters[0]);
@@ -89,9 +114,9 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 function button(cls,text,fn){const e=el('button',cls,text);e.type='button';e.addEventListener('click',fn);return e;}
 
 export const game={
- id:'anagrammi',title:'Anagrammi',subtitle:'Ricomponi le lettere',description:'Riordina le lettere e scopri tre parole grazie ai loro indizi.',icon:'Aa',accent:'#75588a',category:'parole',
+ id:'anagrammi',title:'Anagrammi',subtitle:'Ricomponi le lettere',description:'Riordina le lettere e scopri le parole grazie ai loro indizi.',icon:'Aa',accent:'#75588a',category:'parole',
  create(container,ctx) {
-  const {rounds}=generatePuzzle(ctx.seed);
+  const {rounds}=generatePuzzle(ctx.seed,ctx.difficulty);
   const root=el('section','ana-v2');let roundIndex=0,selected=[],moves=0,errors=0,solvedRound=false,done=false,statusMessage='',tone='';
   const style=el('style');style.textContent=css;root.append(style);
   const note=el('p','game-note','Tocca le lettere per formare la parola dell’indizio. Tocca una lettera già inserita per toglierla.');root.append(note);
@@ -109,7 +134,7 @@ export const game={
   let tileNodes=[],slotNodes=[];
   function prepare(){
     const round=rounds[roundIndex],count=round.letters.length;
-    const columns=count>6?Math.ceil(count/2):count,smallColumns=count>5?Math.ceil(count/2):count;
+    const columns=count>6?Math.min(6,Math.ceil(count/2)):count,smallColumns=count>5?Math.min(5,Math.ceil(count/2)):count;
     for(const node of [bank,slots]){node.style.setProperty('--count',columns);node.style.setProperty('--small-count',smallColumns);}
     bank.replaceChildren();slots.replaceChildren();tileNodes=[];slotNodes=[];
     for(let i=0;i<count;i++){
@@ -136,9 +161,9 @@ export const game={
     if(solvedRound){roundIndex++;selected=[];solvedRound=false;statusMessage='';tone='';prepare();return;}
     const round=rounds[roundIndex];if(selected.length!==round.letters.length)return;
     moves++;
-    if(!isSolved(round,selected.map(i=>round.letters[i]))) {errors++;tone='wrong';statusMessage='Non è la parola dell’indizio. Prova a riordinare le lettere.';render();return;}
+    if(!isSolved(round,selected.map(i=>round.letters[i]))) {errors++;ctx.feedback?.('wrong');tone='wrong';statusMessage='Non è la parola dell’indizio. Prova a riordinare le lettere.';render();return;}
     solvedRound=true;tone='good';statusMessage='✓ Parola corretta!';
-    if(roundIndex===rounds.length-1){done=true;render();ctx.complete({moves,errors});return;}render();
+    if(roundIndex===rounds.length-1){done=true;render();ctx.complete({moves,errors});return;}ctx.feedback?.('correct');render();
   }
   function onKey(event){if(done||solvedRound||event.ctrlKey||event.metaKey||event.altKey)return;const letter=event.key.toUpperCase();if(event.key==='Backspace'&&selected.length){event.preventDefault();remove(selected.length-1);}else if(/^[A-Z]$/.test(letter)){const i=rounds[roundIndex].letters.findIndex((v,i)=>v===letter&&!selected.includes(i));if(i>=0){event.preventDefault();pick(i);}}}
   root.addEventListener('keydown',onKey);container.replaceChildren(root);prepare();

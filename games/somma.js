@@ -20,11 +20,13 @@ function shuffle(items, random) {
   return values;
 }
 
-export function generatePuzzle(seed = 0) {
+export function generatePuzzle(seed = 0, difficulty = 'normal') {
   const random = rng(seed);
-  const rounds = Array.from({length: 4}, (_, round) => {
-    const values = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], random).slice(0, 8);
-    const count = round < 2 ? 2 : 3;
+  const easy = difficulty === 'easy', hard = difficulty === 'hard';
+  const rounds = Array.from({length: easy ? 3 : hard ? 6 : 4}, (_, round) => {
+    const pool = hard ? Array.from({length:24}, (_,i)=>i+2) : [1,2,3,4,5,6,7,8,9];
+    const values = shuffle(pool, random).slice(0, easy ? 6 : hard ? 12 : 8);
+    const count = easy ? 2 : hard ? (round < 2 ? 3 : 4) : round < 2 ? 2 : 3;
     const solution = shuffle(values.map((_, i) => i), random).slice(0, count).sort((a, b) => a - b);
     const target = solution.reduce((sum, i) => sum + values[i], 0);
     return {values, count, solution, target};
@@ -46,7 +48,7 @@ const styles = `
 .sum-puzzle{width:100%;max-width:380px;margin:0 auto;display:grid;gap:12px;min-width:0}
 .sum-puzzle .game-note{margin:0;text-align:center}
 .sum-puzzle .sum-rounds{display:flex;justify-content:center;gap:5px}
-.sum-puzzle .sum-rounds i{display:block;width:28px;height:7px;background:#dce1d8;border-radius:20px}
+.sum-puzzle .sum-rounds i{display:block;width:min(28px,12%);height:7px;background:#dce1d8;border-radius:20px}
 .sum-puzzle .sum-rounds i.done{background:#386b57}
 .sum-puzzle .sum-rounds i.current{background:#dcb864}
 .sum-puzzle .sum-target{min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -69,7 +71,7 @@ const styles = `
 `;
 
 function create(container, ctx) {
-  const puzzle = generatePuzzle(ctx.seed);
+  const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
   let index = 0, selected = new Set(), moves = 0, errors = 0, finished = false, disposed = false;
   const abort = new AbortController();
   const options = {signal: abort.signal};
@@ -109,6 +111,7 @@ function create(container, ctx) {
     target.textContent = round.target;
     dots.forEach((dot, i) => {dot.classList.toggle('done', i < index);dot.classList.toggle('current', i === index);});
     grid.replaceChildren();
+    grid.style.gridTemplateColumns=round.values.length===6?'repeat(3,minmax(0,1fr))':'repeat(4,minmax(0,1fr))';
     cells = round.values.map((n, i) => {
       const cell = document.createElement('button');
       cell.type = 'button';
@@ -135,7 +138,7 @@ function create(container, ctx) {
     moves++;
     const round = puzzle.rounds[index];
     if (!isRoundSolved(round, [...selected])) {
-      errors++;
+      errors++;ctx.feedback?.('wrong');
       status.textContent = 'La somma non coincide. Modifica le tessere e riprova.';
       status.className = 'sum-status error';
       return;
@@ -150,6 +153,7 @@ function create(container, ctx) {
       ctx.complete({moves, errors});
       return;
     }
+    ctx.feedback?.('correct');
     newRound();
     status.textContent = 'Esatto! Nuovo obiettivo.';
     status.className = 'sum-status good';

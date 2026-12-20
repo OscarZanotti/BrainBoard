@@ -26,10 +26,11 @@ function shuffle(items, random) {
   return values;
 }
 
-export function generatePuzzle(seed = 1) {
+export function generatePuzzle(seed = 1, difficulty = "normal") {
+  const SIZE = difficulty === "easy" ? 3 : difficulty === "hard" ? 6 : 4, CELLS=SIZE*SIZE;
   const rand = randomGenerator(seed);
-  const rows = shuffle([0, 1, 2, 3], rand);
-  const cols = shuffle([0, 1, 2, 3], rand);
+  const rows = shuffle(Array.from({length:SIZE},(_,i)=>i), rand);
+  const cols = shuffle(Array.from({length:SIZE},(_,i)=>i), rand);
   const allowed = Array(CELLS).fill(false);
   const solution = [];
   const extras = [];
@@ -41,12 +42,13 @@ export function generatePuzzle(seed = 1) {
       extras.push(rows[i] * SIZE + cols[j]);
     }
   }
-  const picked = shuffle(extras, rand).slice(0, 5);
+  const picked = shuffle(extras, rand).slice(0, difficulty==="easy"?2:difficulty==="hard"?15:5);
   for (const cell of picked) allowed[cell] = true;
   return { allowed, solution: solution.sort((a, b) => a - b) };
 }
 
 export function countSolutions(allowed) {
+  const SIZE=Math.sqrt(allowed.length);
   let count = 0;
   function dfs(row, usedColumns) {
     if (row === SIZE) { count += 1; return; }
@@ -61,6 +63,7 @@ export function countSolutions(allowed) {
 }
 
 export function isSolved(selected, allowed) {
+  const SIZE=Math.sqrt(allowed.length);
   if (selected.size !== SIZE) return false;
   const rows = new Set(), cols = new Set();
   for (const index of selected) {
@@ -92,13 +95,14 @@ const styles = `
 `;
 
 function create(container, ctx) {
-  const puzzle = generatePuzzle(ctx.seed);
+  const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
+  const SIZE=Math.sqrt(puzzle.allowed.length), CELLS=SIZE*SIZE;
   const selected = new Set();
   let moves = 0, errors = 0, finished = false;
   container.innerHTML = `<style>${styles}</style>
     <section class="torri-puzzle">
-      <p class="game-note">Piazza <strong>4 torri</strong> sui riquadri liberi: una sola per riga e per colonna. Le pietre non sono utilizzabili. Tocca una casella per aggiungere o togliere la torre.</p>
-      <div class="game-grid torri-board" role="group" aria-label="Scacchiera quattro per quattro"></div>
+      <p class="game-note">Piazza <strong>${SIZE} torri</strong> sui riquadri liberi: una sola per riga e per colonna. Le pietre non sono utilizzabili. Tocca una casella per aggiungere o togliere la torre.</p>
+      <div class="game-grid torri-board" role="group" style="grid-template-columns:repeat(${SIZE},minmax(0,1fr))" aria-label="Scacchiera ${SIZE} per ${SIZE}"></div>
       <div class="torri-meta">
         <span class="torri-counts" aria-live="polite"></span>
         <button type="button" class="torri-reset">Svuota</button>
@@ -125,7 +129,8 @@ function create(container, ctx) {
       if (selected.has(i)) selected.delete(i);
       else {
         const col = i % SIZE, row = Math.floor(i / SIZE);
-        if ([...selected].some(j => j % SIZE === col || Math.floor(j / SIZE) === row)) errors++;
+        const conflict=[...selected].some(j => j % SIZE === col || Math.floor(j / SIZE) === row);
+        if(conflict) {errors++;ctx.feedback?.("wrong");} else if (selected.size< SIZE-1) ctx.feedback?.("correct");
         selected.add(i);
       }
       render();
@@ -169,7 +174,7 @@ function create(container, ctx) {
       cell.setAttribute('aria-label', `Riga ${row + 1}, colonna ${col + 1}: ${isRuin ? 'pietre' : isTower ? 'torre' : 'libera'}${isConflict ? ', conflitto' : ''}`);
       if (!isRuin) cell.setAttribute('aria-pressed', String(isTower));
     }
-    counts.textContent = `${selected.size}/4 torri · ${moves} mosse`;
+    counts.textContent = `${selected.size}/${SIZE} torri · ${moves} mosse`;
     reset.disabled = finished;
     status.classList.toggle('caution', conflicts && !finished);
     status.classList.toggle('success', finished);
@@ -185,7 +190,7 @@ export const game = {
   id: 'torri',
   title: 'Torri',
   subtitle: 'Posiziona le torri',
-  description: 'Quattro torri, nessuna sulla stessa linea.',
+  description: 'Una torre su ogni riga e colonna.',
   icon: '♜',
   accent: '#607c63',
   create

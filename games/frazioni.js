@@ -20,14 +20,31 @@ function shuffle(items, random) {
 
 export function equivalent(a, b) {return a.n*b.d === b.n*a.d;}
 
-export function generatePuzzle(seed = 0) {
+export function generatePuzzle(seed = 0, difficulty = 'normal') {
   const random = rng(seed);
+  if (difficulty==='hard') {
+    // Abstract equivalents: close numerical distractors and no visual bars.
+    const candidates=[{n:2,d:3},{n:3,d:4},{n:3,d:7},{n:5,d:7},{n:5,d:8},{n:7,d:9},{n:4,d:9},{n:5,d:11},{n:7,d:12},{n:11,d:12}];
+    const rounds=shuffle(candidates,random).slice(0,7).map(f=>{
+      const scale=3+Math.floor(random()*2);
+      const target={n:f.n*scale,d:f.d*scale},correct={...f};
+      const near=[];
+      for(let d=Math.max(2,f.d-3);d<=f.d+5;d++)for(let n=1;n<d;n++){
+        const option={n,d},delta=Math.abs(n/d-f.n/f.d);
+        if(delta>0.01&&delta<0.20&&!near.some(x=>equivalent(x,option)))near.push(option);
+      }
+      near.sort((a,b)=>Math.abs(a.n/a.d-f.n/f.d)-Math.abs(b.n/b.d-f.n/f.d));
+      const choices=shuffle([correct,...shuffle(near.slice(0,8),random).slice(0,3)],random);
+      return {target,choices,solution:choices.findIndex(x=>equivalent(x,target))};
+    });
+    return {rounds};
+  }
   const base = [
     {n:1,d:2},{n:1,d:3},{n:2,d:3},{n:1,d:4},{n:3,d:4},
     {n:1,d:5},{n:2,d:5},{n:3,d:5},{n:4,d:5}
   ];
-  const rounds = shuffle(base, random).slice(0, 5).map((fraction, index) => {
-    const targetScale = index > 1 && random() < .5 ? 2 : 1;
+  const rounds = shuffle(base, random).slice(0, difficulty==='easy'?3:5).map((fraction, index) => {
+    const targetScale = difficulty!=='easy' && index > 1 && random() < .5 ? 2 : 1;
     const correctScale = targetScale === 2 ? 1 : 2;
     const target = {n:fraction.n*targetScale,d:fraction.d*targetScale};
     const correct = {n:fraction.n*correctScale,d:fraction.d*correctScale};
@@ -42,7 +59,7 @@ export function generatePuzzle(seed = 0) {
     const distractors=[];
     for(const f of shuffle(pool, random)) {
       if(equivalent(f,correct)||distractors.some(known=>equivalent(known,f))) continue;
-      distractors.push(f);if(distractors.length===2)break;
+      distractors.push(f);if(distractors.length===(difficulty==='easy'?1:2))break;
     }
     const choices=shuffle([correct,...distractors],random);
     return {target,choices,solution:choices.findIndex(f=>equivalent(f,target))};
@@ -63,7 +80,7 @@ const styles = `
 .frac-puzzle{width:min(100%,390px);margin:0 auto;display:grid;gap:13px;min-width:0}
 .frac-puzzle .game-note{margin:0}
 .frac-puzzle .frac-steps{display:flex;justify-content:center;gap:6px}
-.frac-puzzle .frac-steps i{display:block;width:26px;height:7px;border-radius:20px;background:#e4e0d5}
+.frac-puzzle .frac-steps i{display:block;width:min(26px,11%);height:7px;border-radius:20px;background:#e4e0d5}
 .frac-puzzle .frac-steps i.done{background:#6d729d}
 .frac-puzzle .frac-steps i.current{background:#dcb25c}
 .frac-puzzle .frac-round{text-align:center;color:#64726a;font-size:.82rem;font-weight:650}
@@ -81,6 +98,11 @@ const styles = `
 .frac-puzzle .frac-choice.wrong{background:#f8e6e0;border-color:#cd9a91;color:#a44439;opacity:1}
 .frac-puzzle .frac-choice.wrong .frac-segment.filled{background:#c99087;border-color:#b47c74}
 .frac-puzzle .frac-choice:active{transform:scale(.987)}
+.frac-puzzle.frac-abstract .frac-target-head{display:grid;justify-items:center;gap:4px}
+.frac-puzzle.frac-abstract .frac-target .frac-label{font-size:clamp(2rem,10vw,3rem)}
+.frac-puzzle.frac-abstract .frac-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.frac-puzzle.frac-abstract .frac-choice.game-action{display:grid;grid-template-columns:1fr;min-height:74px;text-align:center;padding:12px}
+.frac-puzzle.frac-abstract .frac-choice .frac-label{font-size:clamp(1.35rem,6vw,1.8rem)}
 .frac-puzzle .frac-status{min-height:2.5em;text-align:center;font-size:.85rem;font-weight:650;margin:0}
 .frac-puzzle .frac-status.good{color:#32704d}
 .frac-puzzle .frac-status.error{color:#a44439}
@@ -105,11 +127,12 @@ function makeLabel(fraction) {
   return label;
 }
 function create(container, ctx) {
-  const puzzle=generatePuzzle(ctx.seed);
+  const puzzle=generatePuzzle(ctx.seed, ctx.difficulty);
+  const hard=ctx.difficulty==='hard';
   let index=0,moves=0,errors=0,finished=false,disposed=false;
   const abort=new AbortController(),options={signal:abort.signal};
-  container.innerHTML=`<style>${styles}</style><section class="frac-puzzle">
-    <p class="game-note">Trova la barra che contiene la stessa quantità colorata dell’obiettivo, anche se è divisa in un numero diverso di parti.</p>
+  container.innerHTML=`<style>${styles}</style><section class="frac-puzzle${hard?' frac-abstract':''}">
+    <p class="game-note">${hard?'Trova la frazione equivalente all’obiettivo, anche se numeratore e denominatore sono diversi.':'Trova la barra che contiene la stessa quantità colorata dell’obiettivo, anche se è divisa in un numero diverso di parti.'}</p>
     <div class="frac-steps" aria-hidden="true">${puzzle.rounds.map(()=>'<i></i>').join('')}</div>
     <p class="frac-round"></p>
     <div class="frac-target">
@@ -126,9 +149,9 @@ function create(container, ctx) {
     if(finished||disposed||button.disabled)return;
     moves++;
     if(!isRoundSolved(puzzle.rounds[index],i)){
-      errors++;
+      errors++;ctx.feedback?.('wrong');
       button.disabled=true;button.classList.add('wrong');
-      status.textContent='Questa barra rappresenta una quantità diversa.';
+      status.textContent='Questa frazione rappresenta una quantità diversa.';
       status.className='frac-status error';
       return;
     }
@@ -141,6 +164,7 @@ function create(container, ctx) {
       ctx.complete({moves,errors});
       return;
     }
+    ctx.feedback?.('correct');
     render();
     status.textContent='Esatto! Cerca la prossima quantità.';
     status.className='frac-status good';
@@ -153,15 +177,16 @@ function create(container, ctx) {
     head.querySelector('.frac-label')?.remove();
     head.append(makeLabel(round.target));
     target.querySelector('.frac-meter')?.remove();
-    target.append(makeBar(round.target));
-    target.setAttribute('aria-label',`Obiettivo: ${round.target.n} parti colorate su ${round.target.d}`);
+    if(!hard)target.append(makeBar(round.target));
+    target.setAttribute('aria-label',hard?`Obiettivo: frazione ${round.target.n} su ${round.target.d}`:`Obiettivo: ${round.target.n} parti colorate su ${round.target.d}`);
     choices.replaceChildren();
     round.choices.forEach((fraction,i)=>{
       const button=document.createElement('button');
       button.type='button';button.className='game-action frac-choice';
       button.dataset.index=String(i);
-      button.setAttribute('aria-label',`${fraction.n} parti colorate su ${fraction.d}`);
-      button.append(makeBar(fraction),makeLabel(fraction));
+      button.setAttribute('aria-label',hard?`Frazione ${fraction.n} su ${fraction.d}`:`${fraction.n} parti colorate su ${fraction.d}`);
+      if(!hard)button.append(makeBar(fraction));
+      button.append(makeLabel(fraction));
       button.addEventListener('click',()=>choose(button,i),options);
       choices.append(button);
     });

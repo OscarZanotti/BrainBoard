@@ -28,16 +28,19 @@ function shuffle(items, random) {
   return values;
 }
 function rowNumbers(cells) {
+  const SIZE=Math.sqrt(cells.length);
   return Array.from({length: SIZE}, (_, row) =>
     cells.slice(row * SIZE, (row + 1) * SIZE).filter(v => v === PLANET).length);
 }
 function colNumbers(cells) {
+  const SIZE=Math.sqrt(cells.length);
   return Array.from({length: SIZE}, (_, col) =>
     cells.filter((v, index) => v === PLANET && index % SIZE === col).length);
 }
 
 export function countSolutions(puzzle, limit = 2) {
   const { rows, cols, givens } = puzzle;
+  const SIZE=rows.length;
   let count = 0;
   const colUsed = Array(SIZE).fill(0);
   // Enumerate the possible four-bit masks for each row.
@@ -73,14 +76,16 @@ export function countSolutions(puzzle, limit = 2) {
   return count;
 }
 
-export function generatePuzzle(seed = 1) {
+export function generatePuzzle(seed = 1, difficulty = "normal") {
+  const SIZE=difficulty==="easy"?3:difficulty==="hard"?6:4, TOTAL=SIZE*SIZE;
+  const target=difficulty==="easy"?5:difficulty==="hard"?10:7;
   const rand = randomGenerator(seed ^ 0x53F31);
   // A bounded shuffle ensures a balanced board with no empty/full rows.
   let solution;
   for (let trial = 0; trial < 40; trial++) {
     solution = shuffle([
-      ...Array(8).fill(PLANET),
-      ...Array(8).fill(COMET)
+      ...Array(Math.floor(TOTAL/2)).fill(PLANET),
+      ...Array(Math.ceil(TOTAL/2)).fill(COMET)
     ], rand);
     if ([...rowNumbers(solution), ...colNumbers(solution)].every(n => n > 0 && n < SIZE)) break;
   }
@@ -90,7 +95,7 @@ export function generatePuzzle(seed = 1) {
   // Use 7–9 given cells to keep the puzzle quick and accessible.
   let remaining = TOTAL;
   for (const index of shuffle(Array.from({length: TOTAL}, (_, i) => i), rand)) {
-    if (remaining <= 7) break;
+    if (remaining <= target) break;
     givens[index] = EMPTY;
     if (countSolutions({rows, cols, givens}) !== 1) givens[index] = solution[index];
     else remaining--;
@@ -135,7 +140,8 @@ const styles = `
 `;
 
 function create(container, ctx) {
-  const puzzle = generatePuzzle(ctx.seed);
+  const puzzle = generatePuzzle(ctx.seed,ctx.difficulty);
+  const SIZE=puzzle.rows.length, TOTAL=SIZE*SIZE;
   const cells = [...puzzle.givens];
   let brush = PLANET, moves = 0, errors = 0, finished = false;
   const abort = new AbortController();
@@ -148,7 +154,7 @@ function create(container, ctx) {
         <button class="game-action orbita-select" data-value="2" type="button"><span aria-hidden="true">✦</span>Cometa</button>
         <button class="game-action orbita-select" data-value="0" type="button"><span aria-hidden="true">×</span>Gomma</button>
       </div>
-      <div class="game-grid orbita-board" role="group" aria-label="Griglia quattro per quattro con indizi">
+      <div class="game-grid orbita-board" role="group" style="grid-template-columns:29px repeat(${SIZE},minmax(0,1fr));grid-template-rows:29px repeat(${SIZE},auto)" aria-label="Griglia ${SIZE} per ${SIZE} con indizi">
         <div class="orbita-marker orbita-corner" aria-hidden="true">●</div>
       </div>
       <div class="orbita-footer">
@@ -196,6 +202,12 @@ function create(container, ctx) {
         moves++;
         if (next && next !== puzzle.solution[i]) errors++;
         if (isSolved(cells, puzzle)) finished = true;
+        if(next&&!finished) {
+          const row=Math.floor(i/SIZE),col=i%SIZE;
+          const rv=cells.slice(row*SIZE,(row+1)*SIZE),cv=cells.filter((_,k)=>k%SIZE===col);
+          if(impossible(rv,puzzle.rows[row])||impossible(cv,puzzle.cols[col]))ctx.feedback?.("wrong");
+          else if(exact(rv,puzzle.rows[row])||exact(cv,puzzle.cols[col]))ctx.feedback?.("correct");
+        }
         render();
         if (finished) ctx.complete({moves, errors});
       }, options);

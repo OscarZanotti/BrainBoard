@@ -21,15 +21,26 @@ function rng(seed) {
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
 }
-export function generatePuzzle(seed=1) {
+export function generatePuzzle(seed=1,difficulty='normal') {
   const random = rng(seed);
-  const motifs = MOTIFS.slice();
+  const hard=difficulty==='hard',easy=difficulty==='easy';
+  // Near-identical but visually distinct symbols for advanced scanning.
+  const motifs = hard ? [
+    [{sign:'↙',name:'freccia verso il basso a sinistra'},{sign:'↘',name:'freccia verso il basso a destra'}],
+    [{sign:'◁',name:'triangolo vuoto a sinistra'},{sign:'▷',name:'triangolo vuoto a destra'}],
+    [{sign:'⊕',name:'cerchio con più'},{sign:'⊗',name:'cerchio con croce diagonale'}],
+    [{sign:'⊂',name:'arco aperto a destra'},{sign:'⊃',name:'arco aperto a sinistra'}],
+    [{sign:'◒',name:'cerchio pieno sotto'},{sign:'◓',name:'cerchio pieno sopra'}],
+    [{sign:'┬',name:'tratto verticale verso il basso'},{sign:'┴',name:'tratto verticale verso l’alto'}],
+    [{sign:'└',name:'angolo aperto in alto a destra'},{sign:'┘',name:'angolo aperto in alto a sinistra'}],
+    [{sign:'◤',name:'triangolo in alto a sinistra'},{sign:'◥',name:'triangolo in alto a destra'}]
+  ] : MOTIFS.slice();
   for(let i=motifs.length-1;i>0;i--) {
     const j = Math.floor(random() * (i+1));
     [motifs[i],motifs[j]] = [motifs[j],motifs[i]];
   }
-  return motifs.slice(0,5).map((pair, r) => {
-    const side = r < 2 ? 3 : 4;
+  return motifs.slice(0,easy?3:hard?7:5).map((pair, r) => {
+    const side = easy?3:hard?5:r < 2 ? 3 : 4;
     const flip = random() < 0.5;
     const base = pair[flip ? 1 : 0], odd = pair[flip ? 0 : 1];
     const target = Math.floor(random() * side * side);
@@ -53,7 +64,7 @@ const styles = `
 .lampo-progress .lampo-past{background:#549265}
 .lampo-progress .lampo-current{background:#bf7b2c}
 .lampo-root .lampo-board{display:grid;grid-template-columns:repeat(var(--side,3),minmax(0,1fr));width:100%;max-width:340px;aspect-ratio:1;min-width:0;margin:0;border-radius:19px;padding:9px;gap:6px;background:#f1e4d0}
-.lampo-root .lampo-cell{appearance:none;display:grid;place-items:center;min-width:0;width:100%;height:auto;aspect-ratio:1;margin:0;padding:0;border:2px solid #e8d6b7;border-radius:12px;background:#fffbf2;color:#8f6125;font-size:clamp(24px,9vw,45px);font-family:Arial,sans-serif;font-weight:500;line-height:1;transition:transform .12s,background .12s,border-color .12s;touch-action:manipulation}
+.lampo-root .lampo-cell{appearance:none;display:grid;place-items:center;min-width:0;width:100%;height:auto;aspect-ratio:1;margin:0;padding:0;border:2px solid #e8d6b7;border-radius:12px;background:#fffbf2;color:#8f6125;font-size:var(--lamp-font,clamp(24px,9vw,45px));font-family:Arial,sans-serif;font-weight:500;line-height:1;transition:transform .12s,background .12s,border-color .12s;touch-action:manipulation}
 .lampo-root .lampo-cell:not(:disabled):active{transform:scale(.94)}
 .lampo-root .lampo-cell:focus-visible{outline:3px solid #9a6227;outline-offset:1px}
 .lampo-root .lampo-cell.lampo-miss{background:#fce6e0;color:#9c452e;border-color:#d08c75}
@@ -66,12 +77,12 @@ const styles = `
 `;
 
 function create(container,ctx) {
-  const rounds = generatePuzzle(ctx.seed);
+  const rounds = generatePuzzle(ctx.seed,ctx.difficulty);
   let current = 0,moves = 0,errors = 0,done = false,locked = false,timer = null;
   let misses = new Set(),answers = [];
   const root = document.createElement('section');
   root.className = 'lampo-root';
-  root.innerHTML = `<style>${styles}</style><p class="game-note">Trova l’unico simbolo diverso dagli altri. Ci sono <strong>5 griglie</strong>: osserva con calma e tocca l’intruso.</p>
+  root.innerHTML = `<style>${styles}</style><p class="game-note">Trova l’unico simbolo diverso dagli altri. Ci sono <strong>${rounds.length} griglie</strong>: osserva con calma e tocca l’intruso.</p>
     <div class="lampo-head"><span class="lampo-count"></span><span class="lampo-progress" aria-hidden="true"></span></div>
     <div class="game-grid lampo-board" role="group" aria-label="Griglia di attenzione visiva"></div>
     <p class="lampo-status" role="status" aria-live="polite"></p>`;
@@ -88,6 +99,7 @@ function create(container,ctx) {
   function newRound() {
     const round = rounds[current];
     board.style.setProperty('--side',round.side);
+    board.style.setProperty('--lamp-font',round.side===5?'clamp(19px,6.6vw,32px)':'clamp(24px,9vw,45px)');
     board.replaceChildren();
     cells = round.cells.map((symbol,i) => {
       const cell = document.createElement('button');
@@ -106,7 +118,7 @@ function create(container,ctx) {
     if(locked || done || !Number.isInteger(index) || !cells[index] || misses.has(index))return;
     moves++;
     if(!isCorrect(rounds[current], index)) {
-      errors++;
+      errors++;ctx.feedback?.('wrong');
       misses.add(index);
       draw('Questo simbolo si ripete. Osserva gli altri!', true);
       return;
@@ -119,6 +131,7 @@ function create(container,ctx) {
       ctx.complete({moves,errors});
       return;
     }
+    ctx.feedback?.('correct');
     draw('Trovato! Arriva una nuova griglia.');
     // A very short acknowledgement protects against accidental double taps.
     timer = setTimeout(() => {
@@ -153,5 +166,5 @@ function create(container,ctx) {
 }
 
 export const game = {
-  id:'lampo', title:'Lampo', subtitle:'Occhio al dettaglio', description:'Scova l’unico simbolo diverso in cinque griglie.', icon:'ϟ', accent:'#c78d45', category:'memoria', create
+  id:'lampo', title:'Lampo', subtitle:'Occhio al dettaglio', description:'Scova l’unico simbolo diverso, griglia dopo griglia.', icon:'ϟ', accent:'#c78d45', category:'memoria', create
 };

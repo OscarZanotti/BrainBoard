@@ -8,7 +8,7 @@ const routes = [
   [0, 1, 6, 11, 10, 15, 20, 21, 16, 17, 22, 23, 24],
 ];
 
-const adjacent = (a, b) =>
+const adjacent = (a, b, N=5) =>
   Math.abs(Math.floor(a / N) - Math.floor(b / N)) + Math.abs(a % N - b % N) === 1;
 
 function seededRandom(seed) {
@@ -21,9 +21,14 @@ function seededRandom(seed) {
   };
 }
 
-export function createPuzzle(seed) {
+export function createPuzzle(seed,difficulty="normal") {
+  const N=difficulty==="hard"?6:5;
+  const bank=difficulty==="hard"?[
+    [0,1,2,8,7,6,12,13,14,15,9,10,16,22,21,20,19,25,24,30,31,32,33,27,28,34,35],
+    [0,6,12,18,19,13,7,8,14,20,26,25,24,30,31,32,33,27,21,15,9,3,4,10,16,22,28,34,35]
+  ]:routes;
   const random = seededRandom(seed);
-  const route = routes[Math.floor(random() * routes.length)].slice();
+  const route = bank[Math.floor(random() * bank.length)].slice();
   const turn = Math.floor(random() * 4);
   const mirror = random() < 0.5;
   const transform = (i) => {
@@ -34,19 +39,20 @@ export function createPuzzle(seed) {
   };
   const solution = route.map(transform);
   if (random() < 0.5) solution.reverse();
-  const checkpoints = [0.23, 0.49, 0.74].map(p => solution[Math.round(p * (solution.length - 1))]);
+  const checkpoints = (difficulty==="hard"?[.15,.30,.48,.65,.82]:difficulty==="easy"?[.30,.65]:[0.23, 0.49, 0.74]).map(p => solution[Math.round(p * (solution.length - 1))]);
   const available = Array.from({length: N * N}, (_, i) => i).filter(i => !solution.includes(i));
   for (let i = available.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [available[i], available[j]] = [available[j], available[i]];
   }
-  return {size: N, start: solution[0], finish: solution.at(-1), checkpoints, blocked: available.slice(0, 6), solution};
+  return {size: N, start: solution[0], finish: solution.at(-1), checkpoints, blocked: available.slice(0,difficulty==="easy"?10:difficulty==="hard"?5:6), solution};
 }
 
 // Pure route validation; useful for deterministic QA and future server validation.
 export function isSolved(puzzle, path) {
+  const N=puzzle.size;
   return path.length > 1 && path[0] === puzzle.start && path.at(-1) === puzzle.finish &&
-    path.every((i, j) => Number.isInteger(i) && i >= 0 && i < N*N && !puzzle.blocked.includes(i) && (!j || adjacent(path[j-1], i))) &&
+    path.every((i, j) => Number.isInteger(i) && i >= 0 && i < N*N && !puzzle.blocked.includes(i) && (!j || adjacent(path[j-1], i,N))) &&
     new Set(path).size === path.length &&
     puzzle.checkpoints.every((i, j) => path.includes(i) && (!j || path.indexOf(puzzle.checkpoints[j-1]) < path.indexOf(i)));
 }
@@ -63,8 +69,8 @@ const styles = `
 .sp-root .sp-cell.sp-trail{background:#d8f1e8;border:1px solid #b5dacf;color:var(--sp-deep)}
 .sp-root .sp-cell.sp-current{background:var(--sp);color:#fff;border:2px solid var(--sp-deep);box-shadow:0 3px 8px #087e7626}
 .sp-root .sp-cell.sp-wrong{outline:2px solid #dc634d}
-.sp-root .sp-progress{display:flex;justify-content:center;align-items:center;gap:7px;margin:0 auto 8px;font-size:14px;color:#627377}
-.sp-root .sp-node{display:grid;place-items:center;min-width:30px;height:30px;padding:0 7px;border-radius:100px;border:1px solid #dfe5e7;background:#f1f3f5;color:#687b80;font-weight:700}
+.sp-root .sp-progress{display:flex;justify-content:center;align-items:center;gap:4px;margin:0 auto 8px;font-size:14px;color:#627377}
+.sp-root .sp-node{display:grid;place-items:center;min-width:24px;height:28px;padding:0 4px;border-radius:100px;border:1px solid #dfe5e7;background:#f1f3f5;color:#687b80;font-weight:700}
 .sp-root .sp-node.sp-done{background:var(--sp);color:white;border-color:var(--sp)}
 .sp-root .sp-node.sp-next{border-color:var(--sp);color:var(--sp-deep);background:var(--sp-soft)}
 .sp-root .sp-status{text-align:center;font-size:.88rem;min-height:2.6em;line-height:1.35;color:#64757a;margin:.35rem 0 0}
@@ -80,15 +86,16 @@ export const game = {
   id:'sentiero',
   title:'Sentiero',
   subtitle:'Trova la strada, un passo alla volta',
-  description:'Attraversa il reticolo raccogliendo tre segnali in ordine, senza tornare sulle caselle già visitate.',
+  description:'Attraversa il reticolo raccogliendo i segnali in ordine, senza tornare sulle caselle già visitate.',
   icon:'➜',
   accent:'#087e76',
   create(container, ctx) {
-    const puzzle = createPuzzle(ctx.seed);
+    const puzzle = createPuzzle(ctx.seed, ctx.difficulty);
+    const N=puzzle.size, steps=puzzle.checkpoints.length;
     let path = [puzzle.start], moves = 0, errors = 0, done = false, wrong = null;
     const root = document.createElement('section');
     root.className = 'sp-root';
-    root.innerHTML = `<style>${styles}</style><p class="game-note sp-note">Parti da <strong>●</strong> e visita <strong>1, 2, 3</strong> in ordine. Muoviti di una casella in orizzontale o verticale, quindi raggiungi la bandierina.</p><div class="sp-progress" aria-label="Sequenza degli obiettivi"></div><div class="game-grid sp-grid" aria-label="Griglia del Sentiero"></div><div class="sp-status" role="status" aria-live="polite"></div><div class="game-tools sp-tools"><button type="button" class="game-action sp-undo">↶ Indietro</button><button type="button" class="game-action sp-restart">Ricomincia percorso</button></div>`;
+    root.innerHTML = `<style>${styles}</style><p class="game-note sp-note">Parti da <strong>●</strong> e visita <strong>${Array.from({length:steps},(_,i)=>i+1).join(", ")}</strong> in ordine. Muoviti di una casella in orizzontale o verticale, quindi raggiungi la bandierina.</p><div class="sp-progress" aria-label="Sequenza degli obiettivi"></div><div class="game-grid sp-grid" style="grid-template-columns:repeat(${N},minmax(0,1fr));gap:${N>5?4:7}px" aria-label="Griglia del Sentiero"></div><div class="sp-status" role="status" aria-live="polite"></div><div class="game-tools sp-tools"><button type="button" class="game-action sp-undo">↶ Indietro</button><button type="button" class="game-action sp-restart">Ricomincia percorso</button></div>`;
     container.appendChild(root);
     const grid = root.querySelector('.sp-grid');
     const progress = root.querySelector('.sp-progress');
@@ -116,7 +123,7 @@ export const game = {
       const current = path.at(-1), next = nextCheckpoint();
       cells.forEach((button, i) => {
         const block = puzzle.blocked.includes(i), waypoint = puzzle.checkpoints.indexOf(i), visited = path.includes(i);
-        const reachable = adjacent(i, current) && !block && !visited && (waypoint < 0 || waypoint === next) && (i !== puzzle.finish || next < 0);
+        const reachable = adjacent(i, current,N) && !block && !visited && (waypoint < 0 || waypoint === next) && (i !== puzzle.finish || next < 0);
         const classNames = ['game-cell','sp-cell'];
         if (block) classNames.push('sp-blocked');
         if (reachable) classNames.push('sp-reachable');
@@ -139,12 +146,12 @@ export const game = {
         button.setAttribute('aria-label',`Riga ${Math.floor(i/N)+1}, colonna ${i%N+1}${label?', '+label:''}`);
       });
       progress.replaceChildren();
-      for(let j=0;j<4;j++) {
+      for(let j=0;j<=steps;j++) {
         if(j){let separator=document.createElement('span'); separator.textContent='→'; progress.appendChild(separator);}
         const node=document.createElement('span');
-        const collected=j<3?path.includes(puzzle.checkpoints[j]):done;
-        node.className=`sp-node${collected?' sp-done':((j===next || (j===3&&next===-1&&!done))?' sp-next':'')}`;
-        node.textContent=collected?'✓':j===3?'⚑':String(j+1);
+        const collected=j<steps?path.includes(puzzle.checkpoints[j]):done;
+        node.className=`sp-node${collected?' sp-done':((j===next || (j===steps&&next===-1&&!done))?' sp-next':'')}`;
+        node.textContent=collected?'✓':j===steps?'⚑':String(j+1);
         progress.appendChild(node);
       }
       undoButton.disabled = done || path.length===1;
@@ -152,7 +159,7 @@ export const game = {
       setStatus(message || defaultStatus(), invalid);
     }
     function reject(i, message) {
-      moves++; errors++;
+      moves++; errors++;ctx.feedback?.("wrong");
       wrong=i;
       draw(message,true);
     }
@@ -166,13 +173,14 @@ export const game = {
       wrong=null;
       if(i===current)return;
       if(i===path.at(-2)){undo();return;}
-      if(!adjacent(i,current)){reject(i,'Tocca una casella adiacente alla tua posizione.');return;}
+      if(!adjacent(i,current,N)){reject(i,'Tocca una casella adiacente alla tua posizione.');return;}
       if(path.includes(i)){reject(i,'Non puoi ripassare sul sentiero: usa Indietro.');return;}
       const next=nextCheckpoint(), waypoint=puzzle.checkpoints.indexOf(i);
       if(waypoint>=0&&waypoint!==next){reject(i,`Raccogli prima il segnale ${next+1}.`);return;}
-      if(i===puzzle.finish&&next>=0){reject(i,'Raccogli tutti e tre i segnali prima del traguardo.');return;}
+      if(i===puzzle.finish&&next>=0){reject(i,'Raccogli tutti i segnali prima del traguardo.');return;}
       path.push(i); moves++;
       if(isSolved(puzzle,path)) {done=true; draw(); ctx.complete({moves,errors}); return;}
+      if(waypoint>=0)ctx.feedback?.("correct");
       draw();
     }
     undoButton.addEventListener('click',undo);

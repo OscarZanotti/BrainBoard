@@ -19,10 +19,13 @@ function shuffle(items, random) {
 }
 const range = (n, fn) => Array.from({length:n}, (_, i) => fn(i));
 
-export function generatePuzzle(seed = 0) {
+export function generatePuzzle(seed = 0, difficulty = 'normal') {
   const random = rng(seed);
   const integer = (low, high) => low + Math.floor(random() * (high - low + 1));
-  const types = ['increase', 'decrease', 'alternate', 'double', 'stairs'];
+  const easy=difficulty==='easy', hard=difficulty==='hard';
+  const types = easy ? ['increase','decrease','increase'] : hard
+    ? ['stairs','alternate','double','fibonacci','multiplyadd','interleave','triangular']
+    : ['increase', 'decrease', 'alternate', 'double', 'stairs'];
   const rounds = types.map((type, ordinal) => {
     let full, hint;
     if (type === 'increase') {
@@ -39,21 +42,38 @@ export function generatePuzzle(seed = 0) {
       while (full.length < 6) full.push(full.at(-1) + (full.length % 2 ? stepA : stepB));
       hint = 'Si alternano due passi diversi.';
     } else if (type === 'double') {
-      const start = integer(1, 5);
-      full = range(5, i => start * 2 ** i);
+      const start = integer(1, 5), factor = hard ? integer(2,3) : 2;
+      full = range(5, i => start * factor ** i);
       hint = 'Ogni numero si ottiene moltiplicando per lo stesso fattore.';
+    } else if (type === 'fibonacci') {
+      full=[integer(1,5),integer(6,10)];
+      while(full.length<6)full.push(full.at(-1)+full.at(-2));
+      hint='Ogni termine dipende dai precedenti.';
+    } else if(type==='multiplyadd') {
+      const offset=integer(1,4),factor=2;
+      full=[integer(1,4)];
+      while(full.length<6) full.push(full.at(-1)*factor+offset);
+      hint='Si ripetono due operazioni.';
+    } else if(type==='interleave') {
+      const a=integer(1,5),b=integer(30,40),stepA=integer(2,4),stepB=integer(2,5);
+      full=range(6,i=>i%2 ? b-Math.floor(i/2)*stepB : a+Math.floor(i/2)*stepA);
+      hint='Considera separatamente le posizioni pari e dispari.';
+    } else if(type==='triangular') {
+      const start=integer(1,9),step=integer(2,4);
+      full=range(6,i=>start+step*i*(i+1)/2);
+      hint='La differenza tra termini consecutivi non è costante.';
     } else {
       const start = integer(1, 9), step = integer(1, 4);
       full = range(6, i => start + i*step + (i*(i-1))/2);
       hint = 'Il passo aumenta di uno ogni volta.';
     }
     // Hide an interior number only after the simple opening rounds.
-    const missingIndex = ordinal < 2 ? full.length - 1 : integer(2, full.length - 1);
+    const missingIndex = easy ? full.length-1 : hard ? integer(2,full.length-1) : ordinal < 2 ? full.length - 1 : integer(2, full.length - 1);
     const answer = full[missingIndex];
     const sequence = full.map((value, i) => i === missingIndex ? null : value);
     const offsets = shuffle([-5,-4,-3,-2,-1,1,2,3,4,5], random);
-    const distractors = offsets.map(o => answer+o).filter(n => n > 0 && !full.includes(n)).slice(0,3);
-    return {sequence, missingIndex, answer, hint, type, choices:shuffle([answer,...distractors],random)};
+    const distractors = offsets.map(o => answer+o).filter(n => n > 0 && !full.includes(n)).slice(0,easy?2:hard?4:3);
+    return {sequence, missingIndex, answer, hint:hard&&['stairs','alternate','double'].includes(type)?'Osserva come cambiano le differenze o i rapporti.':hint, type, choices:shuffle([answer,...distractors],random)};
   });
   return {rounds};
 }
@@ -70,7 +90,7 @@ const styles = `
 .series-puzzle{width:min(100%,400px);display:grid;gap:14px;margin:0 auto;min-width:0}
 .series-puzzle .game-note{margin:0}
 .series-puzzle .seq-steps{display:flex;align-items:center;justify-content:center;gap:6px}
-.series-puzzle .seq-steps i{display:block;width:26px;height:7px;border-radius:14px;background:#e1e2d8}
+.series-puzzle .seq-steps i{display:block;width:min(26px,11%);height:7px;border-radius:14px;background:#e1e2d8}
 .series-puzzle .seq-steps i.done{background:#5b8fa1}
 .series-puzzle .seq-steps i.current{background:#d6ab50}
 .series-puzzle .seq-board{display:grid;grid-template-columns:repeat(var(--len),minmax(0,1fr));align-items:center;gap:5px;padding:12px 8px;border-radius:16px;background:#e8eff3;border:1px solid #d7e2e8}
@@ -90,7 +110,7 @@ const styles = `
 `;
 
 function create(container, ctx) {
-  const puzzle = generatePuzzle(ctx.seed);
+  const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
   let index = 0, moves = 0, errors = 0, finished = false, disposed = false;
   const abort = new AbortController(), options = {signal:abort.signal};
   container.innerHTML = `<style>${styles}</style><section class="series-puzzle">
@@ -111,7 +131,7 @@ function create(container, ctx) {
     if (finished || disposed || button.disabled) return;
     moves++;
     if (!isRoundSolved(puzzle.rounds[index], value)) {
-      errors++;
+      errors++;ctx.feedback?.('wrong');
       button.classList.add('wrong');button.disabled=true;
       status.textContent = 'Non è la regola giusta. Riprova!';
       status.className = 'seq-status error';
@@ -126,6 +146,7 @@ function create(container, ctx) {
       ctx.complete({moves,errors});
       return;
     }
+    ctx.feedback?.('correct');
     render();
     status.textContent = 'Corretto! Ecco la prossima serie.';
     status.className = 'seq-status good';

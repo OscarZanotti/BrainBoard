@@ -3,6 +3,9 @@
 !/styles.css
 !/app.js
 !/data.js
+!/theme.css
+!/audio.js
+!/stats.js
 !/manifest.webmanifest
 !/sw.js
 !/icon.svg

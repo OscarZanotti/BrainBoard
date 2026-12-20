@@ -49,13 +49,32 @@ export const GROUPS=[
  ['Professioni',['medico','insegnante','fornaio','cuoco','architetto'],['ospedale','scuola','ristorante']],
  ['Verbi di movimento',['correre','camminare','saltare','nuotare','volare'],['pensare','dormire','ascoltare']]
 ];
+export const ADVANCED_GROUPS=[
+ ['Figure retoriche',['metafora','iperbole','anafora','ossimoro','sineddoche'],['endecasillabo','distico','esametro']],
+ ['Strumenti a corda',['violino','violoncello','viola','arpa','mandolino','chitarra'],['oboe','clarinetto','trombone']],
+ ['Strumenti a fiato',['oboe','fagotto','clarinetto','flauto','trombone','sassofono'],['arpa','viola','clavicembalo']],
+ ['Dinosauri non aviani',['triceratopo','stegosauro','diplodoco','velociraptor','iguanodonte'],['pterodattilo','ittiosauro','mammut']],
+ ['Minerali cristallini',['quarzo','calcite','mica','granato','feldspato'],['ambra','resina','gomma']],
+ ['Capoluoghi regionali italiani',['Aosta','Torino','Genova','Ancona','Bari','Potenza'],['Brescia','Rimini','Siena']],
+ ['Lingue romanze',['francese','italiano','rumeno','catalano','spagnolo','portoghese'],['greco','tedesco','ungherese']],
+ ['Tempi verbali dell’indicativo',['presente','imperfetto','passato prossimo','trapassato remoto','futuro anteriore','passato remoto'],['gerundio','infinito','participio']],
+ ['Costellazioni zodiacali',['Toro','Gemelli','Leone','Vergine','Sagittario','Capricorno'],['Orione','Cassiopea','Pegaso']],
+ ['Lune di Giove',['Io','Europa','Ganimede','Callisto','Amaltea'],['Titano','Encelado','Tritone']],
+ ['Unità di misura della lunghezza',['metro','pollice','miglio','yard','ångström','parsec'],['joule','watt','bar']],
+ ['Poligoni',['pentagono','ettagono','ottagono','parallelogramma','trapezio'],['ellisse','sfera','cilindro']],
+ ['Sistemi del corpo umano',['circolatorio','digestivo','respiratorio','endocrino','nervoso'],['idraulico','pneumatico','binario']],
+ ['Fenomeni ottici',['rifrazione','riflessione','diffrazione','interferenza','dispersione'],['magnetismo','convezione','gravità']]
+];
+// Keep the standard deck unchanged for archived daily challenges.
 function rng(seed){let s=Number(seed)>>>0;return ()=>{s=(s+0x6d2b79f5)>>>0;let x=s;x=Math.imul(x^(x>>>15),x|1);x^=x+Math.imul(x^(x>>>7),x|61);return ((x^(x>>>14))>>>0)/4294967296;};}
 function shuffle(values,r){const arr=[...values];for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
-export function generatePuzzle(seed=0) {
+export function generatePuzzle(seed=0,difficulty='normal') {
  const r=rng(seed);
- return {rounds:shuffle(GROUPS,r).slice(0,5).map(([category,members,intruders])=>{
+ const easy=difficulty==='easy',hard=difficulty==='hard';
+ const pool=hard?ADVANCED_GROUPS:GROUPS;
+ return {rounds:shuffle(pool,r).slice(0,easy?3:hard?7:5).map(([category,members,intruders])=>{
   const answer=intruders[Math.floor(r()*intruders.length)];
-  return {category,answer,options:shuffle([...shuffle(members,r).slice(0,3),answer],r)};
+  return {category,answer,options:shuffle([...shuffle(members,r).slice(0,easy?2:hard?5:3),answer],r)};
  })};
 }
 export function isSolved(round,answer){return typeof answer==='string'&&answer===round.answer;}
@@ -66,7 +85,7 @@ const css=`
 .lex-v2 .lex-prompt small{display:block;color:#a65865;font-size:.73rem;font-weight:800;letter-spacing:.07em;margin-bottom:3px;text-transform:uppercase}
 .lex-v2 .lex-prompt strong{font:750 clamp(1.05rem,4.7vw,1.35rem)/1.3 system-ui,sans-serif}
 .lex-v2 .lex-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:420px}
-.lex-v2 .lex-option{display:grid;place-items:center;min-height:84px;min-width:0;border:1px solid #ead3d8;background:#fffbfa;color:#54343b;border-radius:15px;padding:12px 7px;font:700 clamp(.87rem,4vw,1.1rem)/1.35 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 0 #f1e2e4;touch-action:manipulation;transition:background .12s,transform .12s}
+.lex-v2 .lex-option{display:grid;place-items:center;min-height:70px;min-width:0;border:1px solid #ead3d8;background:#fffbfa;color:#54343b;border-radius:15px;padding:12px 7px;font:700 clamp(.87rem,4vw,1.1rem)/1.35 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 0 #f1e2e4;touch-action:manipulation;transition:background .12s,transform .12s}
 .lex-v2 .lex-option:not(:disabled):active{transform:translateY(2px);box-shadow:none;background:#f9e4e6}
 .lex-v2 .lex-option.incorrect{opacity:1;border:1px dashed #b97c84;color:#8f4b52;background:#f8e6e9;text-decoration:line-through;box-shadow:none}
 .lex-v2 .lex-option.correct{opacity:1;color:#245a3c;background:#dceee0;border:2px solid #88b995;box-shadow:none;text-decoration:none}
@@ -78,12 +97,12 @@ const css=`
 `;
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 export const game={
- id:'lessico',title:'Lessico',subtitle:'Scova l’intruso',description:'Tra quattro parole scegli quella che non appartiene alla categoria.',icon:'≠',accent:'#a65865',category:'parole',
+ id:'lessico',title:'Lessico',subtitle:'Scova l’intruso',description:'Scegli la parola che non appartiene alla categoria.',icon:'≠',accent:'#a65865',category:'parole',
  create(container,ctx){
-  const {rounds}=generatePuzzle(ctx.seed);
+  const {rounds}=generatePuzzle(ctx.seed,ctx.difficulty);
   const root=el('section','lex-v2');let current=0,moves=0,errors=0,wrong=new Set(),solvedRound=false,done=false,message='',tone='';
   const st=el('style');st.textContent=css;root.append(st);
-  root.append(el('p','game-note','Tre parole appartengono alla categoria. Tocca l’unica che non c’entra!'));
+  root.append(el('p','game-note','Quasi tutte le parole appartengono alla categoria. Tocca l’unica che non c’entra!'));
   const progress=el('div','lex-progress');root.append(progress);
   const prompt=el('div','lex-prompt'),caption=el('small'),category=el('strong');prompt.append(caption,category);root.append(prompt);
   const grid=el('div','lex-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Parole tra cui scegliere');root.append(grid);
@@ -109,7 +128,8 @@ export const game={
     if(isSolved(rounds[current],rounds[current].options[i])){
       solvedRound=true;tone='good';message='✓ Hai trovato l’intruso!';
       if(current===rounds.length-1){done=true;render();ctx.complete({moves,errors});return;}
-    }else{errors++;wrong.add(i);tone='bad';message='Questa parola appartiene alla categoria, riprova.';}
+      ctx.feedback?.('correct');
+    }else{errors++;ctx.feedback?.('wrong');wrong.add(i);tone='bad';message='Questa parola appartiene alla categoria, riprova.';}
     render();
   }
   next.addEventListener('click',()=>{if(!solvedRound||done)return;current++;wrong=new Set();solvedRound=false;message='';tone='';prepare();});

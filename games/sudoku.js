@@ -20,16 +20,17 @@ function shuffled(items, random) {
   }
   return result;
 }
-function groupOrder(random) {
-  return shuffled([0,1],random).flatMap(group => shuffled([0,1],random).map(i=>group*2+i));
+function groupOrder(random,N=4,step=2) {
+  return shuffled(Array.from({length:N/step},(_,i)=>i),random).flatMap(group => shuffled(Array.from({length:step},(_,i)=>i),random).map(i=>group*step+i));
 }
 function allowed(board,r,c,value) {
+  const N=board.length, bh=2,bw=N/2;
   for(let i=0;i<N;i++) {
     if(i!==c && board[r][i]===value) return false;
     if(i!==r && board[i][c]===value) return false;
   }
-  const br=(r>>1)*2,bc=(c>>1)*2;
-  for(let i=br;i<br+2;i++) for(let j=bc;j<bc+2;j++) {
+  const br=Math.floor(r/bh)*bh,bc=Math.floor(c/bw)*bw;
+  for(let i=br;i<br+bh;i++) for(let j=bc;j<bc+bw;j++) {
     if((i!==r || j!==c) && board[i][j]===value) return false;
   }
   return true;
@@ -37,6 +38,7 @@ function allowed(board,r,c,value) {
 
 export function countSolutions(givens,limit=2) {
   const board=givens.map(row=>[...row]);
+  const N=board.length,DIGITS=Array.from({length:N},(_,i)=>i+1);
   let count=0;
   for(let r=0;r<N;r++) for(let c=0;c<N;c++) {
     if(board[r][c]!==0 && (!DIGITS.includes(board[r][c]) || !allowed(board,r,c,board[r][c]))) return 0;
@@ -62,17 +64,19 @@ export function countSolutions(givens,limit=2) {
   return count;
 }
 
-export function generatePuzzle(seed=0) {
+export function generatePuzzle(seed=0,difficulty="normal") {
+  const N=difficulty==="hard"?6:4, DIGITS=Array.from({length:N},(_,i)=>i+1), bw=N/2;
   const random=rng(seed);
   const numberOrder=shuffled(DIGITS,random);
-  const rows=groupOrder(random),cols=groupOrder(random);
-  const solution=rows.map(r=>cols.map(c=>numberOrder[((r*2+Math.floor(r/2)+c)%N)]));
+  const rows=groupOrder(random,N,2),cols=groupOrder(random,N,bw);
+  const solution=rows.map(r=>cols.map(c=>numberOrder[((r*bw+Math.floor(r/2)+c)%N)]));
   const givens=solution.map(row=>[...row]);
-  const order=shuffled(Array.from({length:16},(_,i)=>i),random);
-  let count=16;
+  const order=shuffled(Array.from({length:N*N},(_,i)=>i),random);
+  let count=N*N;
+  const target=difficulty==="easy"?11:difficulty==="hard"?14:8;
   for(const index of order) {
-    if(count<=8) break;
-    const r=index>>2,c=index%4;
+    if(count<=target) break;
+    const r=Math.floor(index/N),c=index%N;
     const n=givens[r][c];
     givens[r][c]=0;
     if(countSolutions(givens)===1) count--;
@@ -110,24 +114,29 @@ export const game={
   id:"sudoku",
   title:"Sudoku",
   subtitle:"Numeri e deduzione",
-  description:"Completa il mini Sudoku usando i numeri da 1 a 4.",
+  description:"Completa la griglia con tutti i numeri.",
   icon:"▥",
   accent:"#118477",
   create(container,ctx) {
-    const {givens,solution}=generatePuzzle(ctx.seed);
+    const {givens,solution}=generatePuzzle(ctx.seed,ctx.difficulty);
+    const N=solution.length, DIGITS=Array.from({length:N},(_,i)=>i+1),bw=N/2;
     const board=givens.map(row=>[...row]);
     let moves=0,errors=0,solved=false;
     const firstEmpty=givens.flat().indexOf(0);
-    let selected=[firstEmpty>>2,firstEmpty%4];
+    let selected=[Math.floor(firstEmpty/N),firstEmpty%N];
     const root=el("div","sdp");
     const css=el("style");css.textContent=STYLES;root.append(css);
-    root.append(el("p","sd-instruction game-note","Inserisci i numeri da 1 a 4: ogni riga, colonna e riquadro 2 × 2 deve contenerli tutti una sola volta."));
+    root.append(el("p","sd-instruction game-note",`Inserisci i numeri da 1 a ${N}: ogni riga, colonna e riquadro 2 × ${bw} deve contenerli tutti una sola volta.`));
     const grid=el("div","game-grid sd-grid");
-    grid.setAttribute("role","group");grid.setAttribute("aria-label","Griglia Sudoku 4 per 4");
+    grid.setAttribute("role","group");grid.setAttribute("aria-label",`Griglia Sudoku ${N} per ${N}`);
+    grid.style.gridTemplateColumns=grid.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
+    if(N>4)grid.style.width=grid.style.maxWidth="min(100%,360px)";
     const nodes=Array.from({length:N},()=>[]);
     for(let r=0;r<N;r++) for(let c=0;c<N;c++) {
       const cell=el("button","game-cell sd-cell");
       cell.type="button";
+      cell.style.borderRight=c===bw-1?"4px solid var(--bb-piece,#91b6b0)":"0";
+      cell.style.borderBottom=r%2===1&&r!==N-1?"4px solid var(--bb-piece,#91b6b0)":"0";
       if(givens[r][c]) cell.classList.add("sd-given");
       cell.addEventListener("click",()=>select(r,c));
       nodes[r][c]=cell;
@@ -135,6 +144,7 @@ export const game={
     }
     root.append(grid);
     const tools=el("div","game-tools sd-tools");
+    tools.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;
     const keys=[];
     for(const number of DIGITS) {
       const key=el("button","game-action sd-key",String(number));
@@ -156,7 +166,7 @@ export const game={
         const focused=r===sr&&c===sc;
         node.textContent=value||"";
         node.classList.toggle("sd-selected",focused);
-        node.classList.toggle("sd-related",r===sr||c===sc||((r>>1)===(sr>>1)&&(c>>1)===(sc>>1)));
+        node.classList.toggle("sd-related",r===sr||c===sc||(Math.floor(r/2)===Math.floor(sr/2)&&Math.floor(c/bw)===Math.floor(sc/bw)));
         node.classList.toggle("sd-conflict",!!value&&!givens[r][c]&&!allowed(board,r,c,value));
         node.setAttribute("aria-pressed",String(focused));
         node.setAttribute("aria-label",`Riga ${r+1}, colonna ${c+1}: ${value||"vuota"}${givens[r][c]?", indizio fisso":""}`);
@@ -180,11 +190,17 @@ export const game={
         for(const node of [...nodes.flat(),...keys])node.disabled=true;
         status.textContent="Sudoku completato!";
         ctx.complete({moves,errors});
+      }else if(value){
+        if(!allowed(board,r,c,value))ctx.feedback?.("wrong");
+        else {
+          const lines=[board[r],board.map(row=>row[c])];
+          if(lines.some(line=>line.every(Boolean)&&new Set(line).size===N))ctx.feedback?.("correct");
+        }
       }
     }
     function onKey(event) {
       if(event.altKey||event.metaKey||event.ctrlKey||solved) return;
-      if(["1","2","3","4"].includes(event.key)) {event.preventDefault();enter(Number(event.key));}
+      if(DIGITS.map(String).includes(event.key)) {event.preventDefault();enter(Number(event.key));}
       if(event.key==="Backspace"||event.key==="Delete") {event.preventDefault();enter(0);}
       const delta={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[event.key];
       if(delta) {

@@ -21,7 +21,7 @@ export function rotate(mask, turns = 1) {
   return mask;
 }
 function mirror(mask) {return (mask & 5) | ((mask & 2) << 2) | ((mask & 8) >> 2);}
-function neighbor(i, d) {
+function neighbor(i, d, N=4) {
   const r = Math.floor(i/N), c = i%N;
   if(d===1 && r>0) return i-N;
   if(d===2 && c<N-1) return i+1;
@@ -29,10 +29,16 @@ function neighbor(i, d) {
   if(d===8 && c>0) return i-1;
   return -1;
 }
-function direction(a,b) { return PORTS.find(d=>neighbor(a,d)===b) || 0; }
-export function createPuzzle(seed) {
+function direction(a,b,N=4) { return PORTS.find(d=>neighbor(a,d,N)===b) || 0; }
+export function createPuzzle(seed,difficulty="normal") {
+  const N=difficulty==="easy"?3:difficulty==="hard"?5:4;
+  const bank=difficulty==="easy"?[[0,1,4,5],[3,4,1,2],[6,3,4,7,8]]:difficulty==="hard"?[
+    [0,1,6,5,10,15,16,11,12,17,22,23,18,13,8,3,4,9,14],
+    [0,5,6,7,2,3,8,13,12,11,16,21,22,17,18,19,24],
+    [20,15,10,5,6,11,16,21,22,17,12,7,2,3,8,13,18,23,24]
+  ]:PATHS;
   const random=rng(seed);
-  const route=PATHS[Math.floor(random()*PATHS.length)];
+  const route=bank[Math.floor(random()*bank.length)];
   const turns=Math.floor(random()*4), flip=random()<.5;
   const transform=i=>{
     let r=Math.floor(i/N), c=i%N;
@@ -42,13 +48,13 @@ export function createPuzzle(seed) {
   };
   const transformMask=mask=>rotate(flip?mirror(mask):mask,turns);
   const solution=Array(N*N).fill(0);
-  route.forEach((i,j)=>{solution[transform(i)]=transformMask((j===0?8:direction(i,route[j-1])) | (j===route.length-1?2:direction(i,route[j+1])));});
+  route.forEach((i,j)=>{solution[transform(i)]=transformMask((j===0?8:direction(i,route[j-1],N)) | (j===route.length-1?2:direction(i,route[j+1],N)));});
   let source=transform(route[0]), target=transform(route.at(-1)), sourcePort=transformMask(8), targetPort=transformMask(2);
   if(random()<.5) { [source,target]=[target,source]; [sourcePort,targetPort]=[targetPort,sourcePort]; }
   const initial=solution.map(m=>m?rotate(m,Math.floor(random()*4)):0);
   const usable=solution.map((m,i)=>m?i:-1).filter(i=>i>=0);
   // Avoid accidentally solved or almost-solved boards.
-  for(let j=0;j<usable.length && usable.filter(i=>initial[i]!==solution[i]).length<3;j++) {
+  for(let j=0;j<usable.length && usable.filter(i=>initial[i]!==solution[i]).length<(difficulty==="easy"?2:difficulty==="hard"?11:3);j++) {
     const i=usable[j]; if(initial[i]===solution[i])initial[i]=rotate(initial[i],1);
   }
   const puzzle={size:N,source,target,sourcePort,targetPort,initial,solution};
@@ -56,6 +62,7 @@ export function createPuzzle(seed) {
   return puzzle;
 }
 export function energizedCells(puzzle, masks) {
+  const N=puzzle.size;
   const lit=new Set();
   if(!(masks[puzzle.source]&puzzle.sourcePort))return lit;
   const queue=[puzzle.source];
@@ -63,17 +70,18 @@ export function energizedCells(puzzle, masks) {
     const i=queue[j]; if(lit.has(i))continue;
     lit.add(i);
     for(const d of PORTS) if(masks[i]&d) {
-      const n=neighbor(i,d);
+      const n=neighbor(i,d,N);
       if(n>=0 && masks[n]&OPP(d) && !lit.has(n))queue.push(n);
     }
   }
   return lit;
 }
 export function isSolved(puzzle, masks) {
+  const N=puzzle.size;
   if(!Array.isArray(masks) || masks.length!==N*N || !masks.every((m,i)=>[0,1,2,3].some(t=>rotate(puzzle.solution[i],t)===m)))return false;
   if(!(masks[puzzle.source]&puzzle.sourcePort) || !(masks[puzzle.target]&puzzle.targetPort))return false;
   for(let i=0;i<masks.length;i++) if(masks[i]) for(const d of PORTS) if(masks[i]&d) {
-    const n=neighbor(i,d);
+    const n=neighbor(i,d,N);
     if(n===-1) {if(!((i===puzzle.source&&d===puzzle.sourcePort)||(i===puzzle.target&&d===puzzle.targetPort)))return false;}
     else if(!(masks[n]&OPP(d)))return false;
   }
@@ -103,9 +111,9 @@ const css=`
 @media (prefers-reduced-motion:reduce){.circ-root .circ-cell{transition:none}}
 `;
 function create(container,ctx) {
-  const puzzle=createPuzzle(ctx.seed), masks=puzzle.initial.slice();
+  const puzzle=createPuzzle(ctx.seed,ctx.difficulty), masks=puzzle.initial.slice(),N=puzzle.size;
   const root=document.createElement('section'); root.className='circ-root';
-  root.innerHTML=`<style>${css}</style><p class="game-note circ-note">Tocca i pezzi per ruotarli. Collega il punto <strong>A</strong> al punto <strong>B</strong> usando tutti i pezzi, senza estremità scollegate. Poi verifica.</p><div class="game-grid circ-board" role="group" aria-label="Circuito quattro per quattro"></div><div class="circ-ports"><span><i class="circ-dot"></i><strong>Verde</strong> = corrente</span><span class="circ-count" aria-live="polite"></span></div><div class="circ-tools game-tools"><button type="button" class="game-action circ-reset">↶ Ripristina</button><button type="button" class="game-action primary-button circ-check">Verifica circuito</button></div><p class="circ-status" role="status" aria-live="polite"></p>`;
+  root.innerHTML=`<style>${css}</style><p class="game-note circ-note">Tocca i pezzi per ruotarli. Collega il punto <strong>A</strong> al punto <strong>B</strong> usando tutti i pezzi, senza estremità scollegate. Poi verifica.</p><div class="game-grid circ-board" role="group" style="grid-template-columns:repeat(${N},minmax(0,1fr))" aria-label="Circuito ${N} per ${N}"></div><div class="circ-ports"><span><i class="circ-dot"></i><strong>Illuminato</strong> = corrente</span><span class="circ-count" aria-live="polite"></span></div><div class="circ-tools game-tools"><button type="button" class="game-action circ-reset">↶ Ripristina</button><button type="button" class="game-action primary-button circ-check">Verifica circuito</button></div><p class="circ-status" role="status" aria-live="polite"></p>`;
   container.appendChild(root);
   const board=root.querySelector('.circ-board'),status=root.querySelector('.circ-status'),count=root.querySelector('.circ-count');
   const check=root.querySelector('.circ-check'),reset=root.querySelector('.circ-reset');
@@ -113,7 +121,7 @@ function create(container,ctx) {
   let moves=0,errors=0,done=false;
   const buttons=masks.map((_,i)=>{
     const b=document.createElement('button');b.type='button'; b.dataset.index=i;
-    b.addEventListener('click',()=>{if(done||!masks[i])return;masks[i]=rotate(masks[i]);moves++;render();},options);
+    b.addEventListener('click',()=>{if(done||!masks[i])return;const before=energizedCells(puzzle,masks).size;masks[i]=rotate(masks[i]);moves++;render();if(energizedCells(puzzle,masks).size>before)ctx.feedback?.("correct");},options);
     board.appendChild(b);return b;
   });
   const dirNames={1:'alto',2:'destra',4:'basso',8:'sinistra'};
@@ -137,7 +145,7 @@ function create(container,ctx) {
   check.addEventListener('click',()=>{
     if(done)return;moves++;
     if(isSolved(puzzle,masks)){done=true;render();ctx.complete({moves,errors});}
-    else{errors++;render('Manca almeno un collegamento. Continua a ruotare i pezzi.',true);}
+    else{errors++;ctx.feedback?.('wrong');render('Manca almeno un collegamento. Continua a ruotare i pezzi.',true);}
   },options);
   reset.addEventListener('click',()=>{if(done)return;const changed=masks.filter((m,i)=>m!==puzzle.initial[i]).length;if(!changed)return;moves+=changed;masks.splice(0,masks.length,...puzzle.initial);render('Circuito ripristinato.');},options);
   render();return ()=>{abort.abort();root.remove();};

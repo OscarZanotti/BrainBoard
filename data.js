@@ -1,8 +1,17 @@
-// Device-only persistence for the prototype. There is deliberately no shared leaderboard.
+// Device-only persistence. The original profile and result keys are kept so v0.2
+// players retain existing history. There is deliberately no shared leaderboard.
 const PROFILE_KEY = 'brainboard:profile:v1';
 const RESULTS_KEY = 'brainboard:results:v1';
+const SETTINGS_KEY = 'brainboard:settings:v1';
 const memory = new Map();
 const memoryOnly = new Set();
+
+export const THEMES = Object.freeze(['sage', 'lavender', 'sand', 'ocean', 'rose']);
+export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
+export const DEFAULT_SETTINGS = Object.freeze({
+  theme: 'sage', background: null, pieces: null, motion: true, sound: true, haptics: false,
+  music: false, volume: .65, musicVolume: .35, favorites: Object.freeze([])
+});
 
 function read(key, fallback) {
   try {
@@ -14,6 +23,7 @@ function read(key, fallback) {
     try { return JSON.parse(memory.get(key) ?? 'null') ?? fallback; } catch { return fallback; }
   }
 }
+
 function write(key, value) {
   const serialized = JSON.stringify(value);
   memory.set(key, serialized);
@@ -33,8 +43,61 @@ function validNumber(n, fallback = 0) {
 function dateKey(date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
+function cleanDate(value, fallback = null) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return fallback;
+  const parsed = new Date(value + 'T12:00:00');
+  return Number.isFinite(+parsed) && dateKey(parsed) === value ? value : fallback;
+}
 function cleanName(value) {
   return String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, 40) || 'Ospite';
+}
+function cleanId(value) {
+  return typeof value === 'string' && /^[a-z\d][a-z\d_-]{0,63}$/i.test(value) ? value : null;
+}
+function cleanColor(value) {
+  if (typeof value !== 'string') return null;
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(value)) return '#' + [...value.slice(1).toLowerCase()].map(c => c + c).join('');
+  return null;
+}
+function cleanDifficulty(value) {
+  return DIFFICULTIES.includes(value) ? value : 'normal';
+}
+function cleanFavorites(value) {
+  return Array.isArray(value) ? [...new Set(value.map(cleanId).filter(Boolean))] : [];
+}
+function normalizeSettings(raw) {
+  const boolean = (key) => typeof raw?.[key] === 'boolean' ? raw[key] : DEFAULT_SETTINGS[key];
+  return {
+    theme: THEMES.includes(raw?.theme) ? raw.theme : DEFAULT_SETTINGS.theme,
+    background: cleanColor(raw?.background),
+    pieces: cleanColor(raw?.pieces),
+    motion: boolean('motion'), sound: boolean('sound'), music: boolean('music'), haptics: boolean('haptics'),
+    volume: clamp(validNumber(raw?.volume, DEFAULT_SETTINGS.volume), 0, 1),
+    musicVolume: clamp(validNumber(raw?.musicVolume, DEFAULT_SETTINGS.musicVolume), 0, 1),
+    favorites: cleanFavorites(raw?.favorites)
+  };
+}
+
+export function getSettings() {
+  return normalizeSettings(read(SETTINGS_KEY, null));
+}
+export function setSettings(patch) {
+  const settings = normalizeSettings({...getSettings(), ...(patch && typeof patch === 'object' ? patch : {})});
+  write(SETTINGS_KEY, settings);
+  return settings;
+}
+export function getFavorites() {
+  return getSettings().favorites;
+}
+export function setFavorite(gameId, enabled = true) {
+  const id = cleanId(gameId), favorites = getFavorites();
+  if (!id) return favorites;
+  const next = enabled ? [...new Set([...favorites, id])] : favorites.filter(value => value !== id);
+  return setSettings({favorites: next}).favorites;
+}
+export function toggleFavorite(gameId) {
+  return setFavorite(gameId, !getFavorites().includes(gameId));
 }
 
 export function getProfile() {
@@ -47,45 +110,109 @@ export function setProfile(name) {
   return profile;
 }
 
+function normalizeResult(item) {
+  if (!item || !cleanId(item.gameId)) return null;
+  const date = cleanDate(item.date);
+  if (!date) return null;
+  const moves = Math.max(0, Math.round(validNumber(item.moves)));
+  const errors = Math.max(0, Math.round(validNumber(item.errors)));
+  const estimatedAccuracy = moves > 0 ? 100 * Math.max(0, moves - errors) / moves : errors > 0 ? 0 : 100;
+  const createdAt = typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
+    ? item.createdAt
+    : new Date(date + 'T12:00:00').toISOString();
+  return {
+    gameId: item.gameId, date, mode: item.mode === 'practice' ? 'practice' : 'daily',
+    difficulty: cleanDifficulty(item.difficulty),
+    time: Math.max(0, validNumber(item.time)),
+    moves, errors,
+    accuracy: clamp(validNumber(item.accuracy, estimatedAccuracy), 0, 100),
+    name: cleanName(item.name), createdAt,
+    id: typeof item.id === 'string' && item.id ? item.id : 'legacy-' + [item.gameId,date,Date.parse(createdAt)].join('-')
+  };
+}
+
 export function getResults() {
   const items = read(RESULTS_KEY, []);
-  return Array.isArray(items) ? items.filter(item => item && typeof item.gameId === 'string') : [];
+  return Array.isArray(items) ? items.map(normalizeResult).filter(Boolean) : [];
 }
 
 export function saveResult(result) {
   const items = getResults();
-  const moves = Math.max(0, Math.round(validNumber(result.moves)));
-  const errors = Math.max(0, Math.round(validNumber(result.errors)));
-  const estimatedAccuracy = moves > 0 ? 100 * Math.max(0, moves - errors) / moves : 100;
-  const entry = {
-    gameId: String(result.gameId),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : dateKey(new Date()),
-    mode: result.mode === 'practice' ? 'practice' : 'daily',
-    time: Math.max(0, validNumber(result.time)),
-    moves,
-    errors,
-    accuracy: clamp(validNumber(result.accuracy, estimatedAccuracy), 0, 100),
+  const entry = normalizeResult({
+    ...result,
+    gameId: cleanId(result.gameId),
+    date: cleanDate(result.date, dateKey(new Date())),
     name: getProfile().name,
     createdAt: new Date().toISOString(),
     id: globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
-  };
+  });
+  if (!entry) throw new TypeError('Invalid game result');
   items.push(entry);
   write(RESULTS_KEY, items);
   return entry;
 }
 
-// A separate list for each game, day and play mode. Entries are real attempts on this device.
-export function getRanking(gameId, dateOrNull = null, mode = 'daily') {
+// A separate list for each game, day, play mode and optional difficulty.
+// Rankings and analytics operate on this device only.
+export function getRanking(gameId, dateOrNull = null, mode = 'daily', difficultyOrNull = null) {
   return getResults()
-    .filter(r => (!gameId || r.gameId === gameId) && (!dateOrNull || r.date === dateOrNull) && r.mode === mode)
+    .filter(r => (!gameId || r.gameId === gameId) && (!dateOrNull || r.date === dateOrNull)
+      && r.mode === mode && (!DIFFICULTIES.includes(difficultyOrNull) || r.difficulty === difficultyOrNull))
     .sort((a, b) => b.accuracy - a.accuracy || a.time - b.time || a.errors - b.errors || a.moves - b.moves || a.createdAt.localeCompare(b.createdAt));
 }
 
-export function getStats() {
-  const results = getResults();
-  const daily = results.filter(r => r.mode === 'daily');
-  const dates = new Set(daily.map(r => r.date));
-  const day = new Date();
+// The calendar challenge date and the actual play date differ for archived
+// puzzles. Backfilling several past challenges on one day must not inflate a
+// player's streak or activity chart.
+export function getPlayedDate(result) {
+  const played = new Date(result.createdAt);
+  return Number.isFinite(+played) ? dateKey(played) : result.date;
+}
+
+export function filterResults(results, filters = {}) {
+  const { mode = 'all', difficulty = 'all', period = 'all', now = new Date() } = filters;
+  const end = dateKey(now);
+  const startDay = new Date(now);
+  if (period === 'week') startDay.setDate(startDay.getDate() - 6);
+  else if (period === 'month') startDay.setDate(startDay.getDate() - 29);
+  const start = dateKey(startDay);
+  return results.filter(r => {
+    if (['practice','daily'].includes(mode) && r.mode !== mode) return false;
+    if (DIFFICULTIES.includes(difficulty) && r.difficulty !== difficulty) return false;
+    if (period === 'week' || period === 'month') {
+      const played = getPlayedDate(r);
+      return played >= start && played <= end;
+    }
+    return true;
+  });
+}
+
+export function summarizeResults(results) {
+  let totalTime = 0, totalAccuracy = 0, totalMoves = 0, totalErrors = 0;
+  let bestTime = null, dailyCompleted = 0;
+  const games = new Set(), days = new Set();
+  for (const r of results) {
+    totalTime += r.time; totalAccuracy += r.accuracy;
+    totalMoves += r.moves; totalErrors += r.errors;
+    if (bestTime === null || r.time < bestTime) bestTime = r.time;
+    if (r.mode === 'daily') dailyCompleted++;
+    games.add(r.gameId);
+    days.add(getPlayedDate(r));
+  }
+  const n = results.length;
+  const average = total => n ? total / n : null;
+  return {
+    completed: n, dailyCompleted, practiceCompleted: n - dailyCompleted,
+    averageAccuracy: average(totalAccuracy), averageTime: average(totalTime),
+    averageMoves: average(totalMoves), averageErrors: average(totalErrors),
+    totalTime, totalMoves, totalErrors, bestTime,
+    totalGames: games.size, daysPlayed: days.size
+  };
+}
+
+export function getStreak(results = getResults(), now = new Date()) {
+  const dates = new Set(results.filter(r => r.mode === 'daily').map(getPlayedDate));
+  const day = new Date(now);
   // Yesterday is still an active streak until today's next challenge is played.
   if (!dates.has(dateKey(day))) day.setDate(day.getDate() - 1);
   let streak = 0;
@@ -93,13 +220,38 @@ export function getStats() {
     streak++;
     day.setDate(day.getDate() - 1);
   }
-  return {
-    completed: results.length,
-    dailyCompleted: daily.length,
-    practiceCompleted: results.length - daily.length,
-    averageAccuracy: results.length ? results.reduce((sum, r) => sum + r.accuracy, 0) / results.length : null,
-    bestTime: results.length ? Math.min(...results.map(r => r.time)) : null,
-    totalGames: new Set(results.map(r => r.gameId)).size,
-    streak
-  };
+  return streak;
+}
+
+export function getStats(filters = {}) {
+  const all = getResults();
+  return {...summarizeResults(filterResults(all, filters)), streak: getStreak(all, filters.now)};
+}
+
+export function getAnalytics(categories, filters = {}) {
+  const all = getResults();
+  const resultRows = filterResults(all, filters);
+  const now = filters.now ?? new Date();
+  const summary = {...summarizeResults(resultRows), streak: getStreak(all, now)};
+  const groups = categories.map(category => {
+    const byGame = category.games.map(game => ({
+      id: game.id, title: game.title,
+      ...summarizeResults(resultRows.filter(r => r.gameId === game.id))
+    }));
+    const ids = new Set(byGame.map(g => g.id));
+    return {
+      id: category.id, title: category.title, gameCount: byGame.length,
+      ...summarizeResults(resultRows.filter(r => ids.has(r.gameId))),
+      games: byGame
+    };
+  });
+  // Seven play dates, in chronological order, respecting the supplied filters.
+  const activity = Array.from({length: 7}, (_, i) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() - (6 - i));
+    const date = dateKey(day);
+    return {date, completed: resultRows.filter(r => getPlayedDate(r) === date).length};
+  });
+  const recent = resultRows.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 8);
+  return {summary, groups, activity, recent};
 }

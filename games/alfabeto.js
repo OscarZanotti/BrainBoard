@@ -24,14 +24,25 @@ export const GROUPS=[
  ['Parole con T',['tacco','tazza','tenda','tetto','tela','terra','tigre','torre','torta','tubo']],
  ['Parole con V',['vaso','valle','vela','vento','verde','verso','vetro','viola','viso','volpe']]
 ];
+const ADVANCED_GROUPS=[
+ ['Parole con «cor»',['corallo','corazza','corda','cordone','coriandolo','cornice','corona','corrente','corteccia','cortile']],
+ ['Parole con «pre»',['precedere','preciso','preda','preferito','prefisso','premessa','prendere','preparare','prestito','prezzo']],
+ ['Parole con «sta»',['stabile','staccare','staffa','stagione','stalla','stampa','stanco','stanza','stato','stazione']],
+ ['Parole con «con»',['conca','concerto','condotta','conferma','congedo','coniglio','connessione','conquista','consiglio','contorno']],
+ ['Parole con «car»',['caramella','carbone','cardine','carezza','carico','carne','carota','carretto','carta','cartone']],
+ ['Parole con «pro»',['prova','problema','procedura','prodotto','profilo','progetto','prolunga','promessa','pronome','proposta']],
+ ['Parole con «tra»',['traccia','tradizione','traffico','traguardo','trama','tramonto','trancio','trappola','trattore','trave']]
+];
 function rng(seed){let s=Number(seed)>>>0;return ()=>{s=(s+0x6d2b79f5)>>>0;let x=s;x=Math.imul(x^(x>>>15),x|1);x^=x+Math.imul(x^(x>>>7),x|61);return ((x^(x>>>14))>>>0)/4294967296;};}
 function shuffle(values,r){const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 export function sortWords(words){return [...words].sort((a,b)=>a.localeCompare(b,'it'));}
-export function generatePuzzle(seed=0){
+export function generatePuzzle(seed=0,difficulty='normal'){
  const r=rng(seed);
- const rounds=[shuffle(GROUPS.slice(0,10),r)[0],...shuffle(GROUPS.slice(10),r).slice(0,2)];
+ const easy=difficulty==='easy',hard=difficulty==='hard';
+ const rounds=easy?shuffle(GROUPS.slice(0,10),r).slice(0,2):hard?shuffle(ADVANCED_GROUPS,r).slice(0,4)
+ :[shuffle(GROUPS.slice(0,10),r)[0],...shuffle(GROUPS.slice(10),r).slice(0,2)];
  return {rounds:rounds.map(([category,words],i)=>{
-  let options=shuffle(words,r).slice(0,i===0?4:5),answer=sortWords(options);
+  let options=shuffle(words,r).slice(0,easy?3:hard?6:i===0?4:5),answer=sortWords(options);
   if(options.every((w,i)=>w===answer[i]))[options[0],options[1]]=[options[1],options[0]];
   return {category,options,answer};
  })};
@@ -64,9 +75,9 @@ const css=`
 `;
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 export const game={
- id:'alfabeto',title:'Alfabeto',subtitle:'Dalla A alla Z',description:'Metti in ordine alfabetico le parole nei tre round, una alla volta.',icon:'A→Z',accent:'#557e99',category:'parole',
+ id:'alfabeto',title:'Alfabeto',subtitle:'Dalla A alla Z',description:'Metti in ordine alfabetico le parole, una alla volta.',icon:'A→Z',accent:'#557e99',category:'parole',
  create(container,ctx){
-  const {rounds}=generatePuzzle(ctx.seed);
+  const {rounds}=generatePuzzle(ctx.seed,ctx.difficulty);
   const root=el('section','alf-v2');let current=0,placed=[],moves=0,errors=0,lastWrong=-1,solvedRound=false,done=false,message='',tone='';
   const st=el('style');st.textContent=css;root.append(st);
   root.append(el('p','game-note','Tocca le parole dalla prima all’ultima in ordine alfabetico. Se iniziano allo stesso modo, guarda la lettera successiva.'));
@@ -96,12 +107,13 @@ export const game={
   function pick(i){
     const round=rounds[current],word=round.options[i];if(done||solvedRound||placed.includes(word))return;
     moves++;
-    if(word!==round.answer[placed.length]){errors++;lastWrong=i;tone='bad';message='C’è una parola che viene prima. Riprova!';render();return;}
+    if(word!==round.answer[placed.length]){errors++;ctx.feedback?.('wrong');lastWrong=i;tone='bad';message='C’è una parola che viene prima. Riprova!';render();return;}
     placed.push(word);lastWrong=-1;tone='';message='';
     if(isSolved(round,placed)){
       solvedRound=true;tone='good';message='✓ Tutto in ordine!';
       if(current===rounds.length-1){done=true;render();ctx.complete({moves,errors});return;}
     }
+    ctx.feedback?.('correct');
     render();
   }
   next.addEventListener('click',()=>{if(!solvedRound||done)return;current++;solvedRound=false;lastWrong=-1;placed=[];tone='';message='';prepare();});

@@ -3,7 +3,8 @@ const TOKENS=[
  {name:'Cerchio',symbol:'●',color:'#39798b',bg:'#e0f0f3'},
  {name:'Rombo',symbol:'◆',color:'#a35b36',bg:'#f6e5d7'},
  {name:'Stella',symbol:'★',color:'#a47b28',bg:'#fbefcc'},
- {name:'Quadrato',symbol:'■',color:'#705b9c',bg:'#eee8f9'}
+ {name:'Quadrato',symbol:'■',color:'#705b9c',bg:'#eee8f9'},
+ {name:'Luna',symbol:'☾',color:'#407d68',bg:'#def1e7'}
 ];
 function rng(seed) {
  let s=(Number(seed)>>>0)||0xe67142;
@@ -20,14 +21,35 @@ export function clueSatisfied(clue, values){
  return false;
 }
 export function isSolved(puzzle,weights){
- return Array.isArray(weights)&&weights.length===4&&weights.every(x=>Number.isInteger(x)&&x>=1&&x<=4)&&new Set(weights).size===4&&puzzle.clues.every(c=>clueSatisfied(c,weights));
+ const size=puzzle.solution.length;
+ return Array.isArray(weights)&&weights.length===size&&weights.every(x=>Number.isInteger(x)&&x>=1&&x<=size)&&new Set(weights).size===size&&puzzle.clues.every(c=>clueSatisfied(c,weights));
 }
 export function countSolutions(puzzle){
  let count=0;
- function enumerate(a){if(a.length===4){if(isSolved(puzzle,a))count++;return;}for(let n=1;n<=4;n++)if(!a.includes(n))enumerate([...a,n]);}
+ const size=puzzle.solution.length;
+ function enumerate(a){if(a.length===size){if(isSolved(puzzle,a))count++;return;}for(let n=1;n<=size;n++)if(!a.includes(n))enumerate([...a,n]);}
  enumerate([]);return count;
 }
-export function createPuzzle(seed){
+export function createPuzzle(seed,difficulty="normal"){
+ if(difficulty==="easy"||difficulty==="hard"){
+   const random=rng(seed),size=difficulty==="easy"?3:5;
+   const order=shuffled(Array.from({length:size},(_,i)=>i),random);
+   const solution=[];order.forEach((shape,i)=>solution[shape]=i+1);
+   if(size===3)return {solution,clues:shuffled([{type:"lt",a:order[0],b:order[1]},{type:"lt",a:order[1],b:order[2]}],random)};
+   // Construct a pool of true relations and remove redundant clues until irreducible.
+   const pool=[];
+   for(let a=0;a<size;a++)for(let b=0;b<size;b++)if(a!==b){
+     for(const type of ["lt","next","double"])if(clueSatisfied({type,a,b},solution))pool.push({type,a,b});
+   }
+   // Add all unique true sums (commutative terms in canonical order).
+   for(let a=0;a<size;a++)for(let b=a+1;b<size;b++)for(let c=0;c<size;c++)if(c!==a&&c!==b&&clueSatisfied({type:"sum",a,b,c},solution))pool.push({type:"sum",a,b,c});
+   let clues=shuffled(pool,random);
+   for(const clue of clues.slice()){
+     const trial=clues.filter(c=>c!==clue);
+     if(trial.length>=3&&countSolutions({solution,clues:trial})===1)clues=trial;
+   }
+   return {solution,clues};
+ }
  const random=rng(seed), order=shuffled([0,1,2,3],random), [a,b,c,d]=order;
  const patterns=[
    [{type:'lt',a,b},{type:'next',a:b,b:c},{type:'lt',a:c,b:d}],
@@ -74,18 +96,19 @@ function hint(clue){
  return `${chip(a)} e ${chip(b)} insieme pesano quanto ${chip(c)}.`;
 }
 function create(container,ctx){
- const puzzle=createPuzzle(ctx.seed),weights=Array(4).fill(0);
- const root=document.createElement('section');root.className='bil-root';root.innerHTML=`<style>${css}</style><p class="game-note bil-note">Assegna un peso da <strong>1 a 4</strong> a ogni forma, senza ripetere alcun peso. Usa i tre indizi e verifica la tua risposta.</p><ol class="bil-clues" aria-label="Indizi della bilancia">${puzzle.clues.map((c,i)=>`<li class="bil-clue"><span class="bil-clue-no" aria-hidden="true">${i+1}</span><span>${hint(c)}</span></li>`).join('')}</ol><div class="bil-table" role="group" aria-label="Assegna i pesi"></div><p class="bil-counter" aria-live="polite"></p><div class="game-tools bil-tools"><button type="button" class="game-action bil-reset">Azzera</button><button type="button" class="game-action primary-button bil-check">Verifica i pesi</button></div><p class="bil-status" role="status" aria-live="polite"></p>`;
+ const puzzle=createPuzzle(ctx.seed,ctx.difficulty),size=puzzle.solution.length,weights=Array(size).fill(0);
+ const root=document.createElement('section');root.className='bil-root';root.innerHTML=`<style>${css}</style><p class="game-note bil-note">Assegna un peso da <strong>1 a ${size}</strong> a ogni forma, senza ripetere alcun peso. Usa i ${puzzle.clues.length} indizi e verifica la tua risposta.</p><ol class="bil-clues" aria-label="Indizi della bilancia">${puzzle.clues.map((c,i)=>`<li class="bil-clue"><span class="bil-clue-no" aria-hidden="true">${i+1}</span><span>${hint(c)}</span></li>`).join('')}</ol><div class="bil-table" role="group" aria-label="Assegna i pesi"></div><p class="bil-counter" aria-live="polite"></p><div class="game-tools bil-tools"><button type="button" class="game-action bil-reset">Azzera</button><button type="button" class="game-action primary-button bil-check">Verifica i pesi</button></div><p class="bil-status" role="status" aria-live="polite"></p>`;
  container.appendChild(root);
  const table=root.querySelector('.bil-table'),counter=root.querySelector('.bil-counter'),status=root.querySelector('.bil-status'),check=root.querySelector('.bil-check'),reset=root.querySelector('.bil-reset');
  const abort=new AbortController(), opts={signal:abort.signal};let done=false,moves=0,errors=0;
- const rows=TOKENS.map((token,i)=>{
+ const rows=TOKENS.slice(0,size).map((token,i)=>{
   const row=document.createElement('div');row.className='bil-row';row.style.setProperty('--token-color',token.color);row.style.setProperty('--token-bg',token.bg);
   row.innerHTML=`<span class="bil-object"><span aria-hidden="true" class="bil-glyph">${token.symbol}</span>${token.name}</span><div class="bil-choices" role="group" aria-label="Peso ${token.name}"></div>`;
   const choices=row.querySelector('.bil-choices');
-  const buttons=[1,2,3,4].map(n=>{
+  choices.style.gridTemplateColumns=`repeat(${size},minmax(0,1fr))`;
+  const buttons=Array.from({length:size},(_,i)=>i+1).map(n=>{
    const b=document.createElement('button');b.type='button';b.className='bil-choice';b.textContent=n;b.dataset.shape=i;b.dataset.weight=n;
-   b.setAttribute('aria-label',`${token.name}, peso ${n}`);b.addEventListener('click',()=>{if(done)return;weights[i]=weights[i]===n?0:n;moves++;render();},opts);choices.appendChild(b);return b;
+   b.setAttribute('aria-label',`${token.name}, peso ${n}`);b.addEventListener('click',()=>{if(done)return;weights[i]=weights[i]===n?0:n;moves++;if(weights[i]&&weights.filter(w=>w===n).length>1)ctx.feedback?.("wrong");render();},opts);choices.appendChild(b);return b;
   });
   table.appendChild(row);return {row,buttons};
  });
@@ -93,17 +116,17 @@ function create(container,ctx){
  function render(message='',error=false){
   const dup=duplicate(),filled=weights.filter(Boolean).length;
   rows.forEach(({row,buttons},i)=>{row.classList.toggle('bil-complete',done);buttons.forEach((b,j)=>{const selected=weights[i]===j+1;b.classList.toggle('bil-selected',selected);b.classList.toggle('bil-duplicate',selected&&weights.filter(w=>w===j+1).length>1);b.setAttribute('aria-pressed',String(selected));b.disabled=done;});});
-  counter.textContent=`${filled}/4 pesi assegnati · ${moves} mosse`;
-  status.textContent=message||(done?'Bilancia in equilibrio!':dup?'Hai assegnato lo stesso peso a più forme.':filled===4?'Tutti i pesi assegnati. Verifica gli indizi.':'Scegli un peso per ogni forma.');
+  counter.textContent=`${filled}/${size} pesi assegnati · ${moves} mosse`;
+  status.textContent=message||(done?'Bilancia in equilibrio!':dup?'Hai assegnato lo stesso peso a più forme.':filled===size?'Tutti i pesi assegnati. Verifica gli indizi.':'Scegli un peso per ogni forma.');
   status.classList.toggle('error',error||dup&&!done);status.classList.toggle('success',done);
-  check.disabled=done||filled!==4;reset.disabled=done||filled===0;
+  check.disabled=done||filled!==size;reset.disabled=done||filled===0;
  }
  check.addEventListener('click',()=>{
   if(done||weights.some(w=>!w))return;moves++;
   if(isSolved(puzzle,weights)){done=true;render();ctx.complete({moves,errors});}
-  else{errors++;const valid=puzzle.clues.filter(c=>clueSatisfied(c,weights)).length;render(duplicate()?'Ogni peso va usato una sola volta.':`${valid}/3 indizi rispettati. Rileggili e riprova.`,true);}
+  else{errors++;ctx.feedback?.("wrong");const valid=puzzle.clues.filter(c=>clueSatisfied(c,weights)).length;render(duplicate()?'Ogni peso va usato una sola volta.':`${valid}/${puzzle.clues.length} indizi rispettati. Rileggili e riprova.`,true);}
  },opts);
  reset.addEventListener('click',()=>{if(done)return;const filled=weights.filter(Boolean).length;if(!filled)return;moves+=filled;weights.fill(0);render('Pesi azzerati.');},opts);
  render();return ()=>{abort.abort();root.remove();};
 }
-export const game={id:'bilancia',title:'Bilancia',subtitle:'Deduzione in equilibrio',description:'Deduci il peso di quattro forme da tre indizi.',icon:'⚖',accent:'#aa773f',category:'logica',create};
+export const game={id:'bilancia',title:'Bilancia',subtitle:'Deduzione in equilibrio',description:'Deduci il peso di ogni forma dagli indizi.',icon:'⚖',accent:'#aa773f',category:'logica',create};

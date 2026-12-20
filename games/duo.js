@@ -29,9 +29,9 @@ function shuffle(values, random) {
   }
   return result;
 }
-export function generatePuzzle(seed = 1) {
+export function generatePuzzle(seed = 1, difficulty = 'normal') {
   const random = seeded(seed);
-  const selected = shuffle(PAIRS,random).slice(0,6);
+  const selected = shuffle(PAIRS,random).slice(0,difficulty==='easy'?4:difficulty==='hard'?8:6);
   return shuffle(selected.flatMap(p => [
     {...p, type:'symbol'},
     {...p, type:'word'}
@@ -54,14 +54,14 @@ const styles = `
 .duo-progress{display:flex;gap:4px;align-items:center}
 .duo-progress i{width:11px;height:7px;border-radius:7px;background:#cfded8}
 .duo-progress .found{background:#388779}
-.duo-root .duo-board{width:100%;max-width:340px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:8px;margin:0;border-radius:18px;background:#e1ece7}
+.duo-root .duo-board{width:100%;max-width:340px;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:7px;padding:8px;margin:0;border-radius:18px;background:#e1ece7}
 .duo-root .duo-tile{min-width:0;width:100%;min-height:54px;aspect-ratio:1.16;display:grid;place-items:center;border:2px solid #429486;border-radius:12px;background:#3c897e;color:#edfff8;padding:2px;font:inherit;font-weight:760;text-align:center;line-height:1.1;cursor:pointer;overflow:hidden;touch-action:manipulation;transition:transform .15s,background .15s,border .15s}
 .duo-root .duo-tile:not(:disabled):active{transform:scale(.94)}
 .duo-root .duo-tile:focus-visible{outline:3px solid #225d55;outline-offset:2px}
 .duo-root .duo-tile.face-down{background:repeating-linear-gradient(45deg,#39887b,#39887b 7px,#459185 7px,#459185 14px);border-color:#397e72}
 .duo-cardback{width:30px;height:30px;display:grid;place-items:center;border:1.5px solid #ffffff99;border-radius:8px;transform:rotate(15deg);background:#39887b;font-size:19px;color:#e5fff2}
 .duo-root .duo-face{background:var(--duo-bg,#fff);border-color:var(--duo-tint,#225d55);color:var(--duo-tint,#225d55)}
-.duo-root .duo-face.is-word{font-size:clamp(9px,3vw,15px);letter-spacing:.015em}
+.duo-root .duo-face.is-word{font-size:clamp(9px,2.7vw,15px);letter-spacing:.015em;overflow-wrap:anywhere}
 .duo-root .duo-face.is-symbol{font-size:clamp(24px,8vw,43px);font-family:Arial,sans-serif}
 .duo-root .duo-matched{border-color:#74aa80;opacity:1;box-shadow:inset 0 0 0 2px #72ad7b77}
 .duo-root .duo-matched::after{content:'✓';position:absolute;right:3px;top:3px;font-size:12px;font-weight:800;color:#347545}
@@ -73,7 +73,8 @@ const styles = `
 `;
 
 function create(container, ctx) {
-  const cards = generatePuzzle(ctx.seed);
+  const cards = generatePuzzle(ctx.seed,ctx.difficulty);
+  const columns=ctx.difficulty==='normal'||!ctx.difficulty?3:4;
   let turned = [], matches = [], found = new Set(), moves = 0, errors = 0;
   let timer = null, locked = false, done = false, incorrect = false;
   const abort = new AbortController();
@@ -81,10 +82,11 @@ function create(container, ctx) {
   root.className = 'duo-root';
   root.innerHTML = `<style>${styles}</style><p class="game-note">Gira due carte alla volta. Abbina ogni <strong>figura</strong> al suo <strong>nome</strong> e ricorda le carte già viste.</p>
     <div class="duo-head"><span class="duo-count"></span><span class="duo-progress" aria-hidden="true"></span></div>
-    <div class="game-grid duo-board" role="group" aria-label="Carte di memoria, quattro righe"></div>
+    <div class="game-grid duo-board" role="group" aria-label="Carte di memoria: ${Math.ceil(cards.length/columns)} righe, ${columns} colonne"></div>
     <p class="duo-status" role="status" aria-live="polite"></p>`;
   container.appendChild(root);
   const board = root.querySelector('.duo-board'), status = root.querySelector('.duo-status');
+  board.style.setProperty('--cols',String(columns));
   const count = root.querySelector('.duo-count'), progress = root.querySelector('.duo-progress');
   const buttons = cards.map((_,i) => {
     const button = document.createElement('button');
@@ -111,10 +113,11 @@ function create(container, ctx) {
         ctx.complete({moves,errors});
         return;
       }
+      ctx.feedback?.('correct');
       draw('Coppia trovata! Continua così.');
       return;
     }
-    errors++;
+    errors++;ctx.feedback?.('wrong');
     incorrect = true;
     locked = true;
     draw('Non corrispondono. Prova a ricordare queste due.', true);
@@ -125,7 +128,7 @@ function create(container, ctx) {
       locked = false;
       timer = null;
       draw('Prova un’altra coppia.');
-    },1100);
+    },ctx.difficulty==='hard'?750:ctx.difficulty==='easy'?1500:1100);
   }
   function draw(message, invalid=false) {
     count.textContent = `${matches.length}/${cards.length/2} coppie · ${errors} errori`;
