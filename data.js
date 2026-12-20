@@ -56,7 +56,7 @@ export function saveResult(result) {
   const items = getResults();
   const moves = Math.max(0, Math.round(validNumber(result.moves)));
   const errors = Math.max(0, Math.round(validNumber(result.errors)));
-  const estimatedAccuracy = moves + errors > 0 ? 100 * moves / (moves + errors) : 100;
+  const estimatedAccuracy = moves > 0 ? 100 * Math.max(0, moves - errors) / moves : 100;
   const entry = {
     gameId: String(result.gameId),
     date: /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : dateKey(new Date()),

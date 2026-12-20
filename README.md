@@ -1,6 +1,6 @@
 # BrainBoard
 
-BrainBoard è una piccola web app italiana di giochi logici quotidiani. La prima versione è una PWA statica, senza dipendenze esterne.
+BrainBoard è una piccola web app italiana di giochi logici quotidiani. La versione 0.2 è una PWA statica, senza dipendenze esterne, con 17 minigiochi e cinque categorie.
 
 ## Avvio
 
@@ -12,7 +12,23 @@ python -m http.server 8080
 
 Aprire http://localhost:8080. È possibile provare i giochi e salvare i propri risultati nel browser anche senza account.
 
-## Pubblicazione su GitHub Pages
+## Pubblicazione su Cloudflare Workers
+
+La produzione usa Cloudflare Workers Static Assets e la configurazione `wrangler.jsonc`. Il repository GitHub è collegato a Workers Builds; ogni push su `main` produce una nuova versione. Il comando di deploy è `npx wrangler deploy`, senza build. La configurazione `.assetsignore` permette solo i file pubblici della PWA.
+
+Indirizzo di produzione: https://brainboard.oscar-zanotti-oz.workers.dev/
+
+## Catalogo v0.2
+
+| Categoria | Giochi |
+| --- | --- |
+| Logica | Torri, Orbita, Circuito, Bilancia |
+| Visuale | Sentiero, Nonogram, Mosaico |
+| Numeri | Sudoku, Somma, Serie, Frazioni |
+| Memoria | Eco, Duo, Lampo |
+| Parole | Anagrammi, Lessico, Alfabeto |
+
+## Pubblicazione alternativa su GitHub Pages
 
 1. Creare un repository pubblico GitHub e caricare i file del progetto alla radice del ramo `main`.
 2. Nelle impostazioni del repository, aprire **Pages**.
@@ -36,3 +52,7 @@ La data e il risultato vengono gestiti dal client: questa versione è ideale per
 Per una classifica condivisa e account reali, si può integrare un backend come Supabase (autenticazione e database Postgres), associando i punteggi agli utenti e agli identificativi delle sfide quotidiane. Prima di aprire graduatorie pubbliche serviranno criteri di verifica lato server, limiti anti-abuso, gestione della privacy, consenso quando necessario e regole di accesso per ogni tabella.
 
 Per la distribuzione nativa negli store si potrà valutare un wrapper mobile o una riscrittura con tecnologia multipiattaforma, oltre alla firma, verifica e pubblicazione richieste dagli store.
+
+## Test
+
+Eseguire `node tests/puzzles.mjs`, `node tests/logica-v2.mjs`, `node tests/numeri-v2.mjs`, `node tests/memoria-v2.mjs`, `node tests/parole-v2.mjs` e `node tests/integration-v2.mjs` per verificare generatori, risolubilità, classifiche locali e configurazione. Non ci sono dipendenze npm richieste.
