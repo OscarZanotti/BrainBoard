@@ -1,5 +1,7 @@
 # BrainBoard – Chalk Edition (Codex)
 
+> **Nota del 21/12/2026 (integrazione).** Questo documento descrive il branch `feature/chalk-edition-codex` così come l'ha consegnato Codex. Sul branch `feature/chalk-account` la Chalk Edition è stata unita al backend vero di `feature/account`: account demo (`demo-api.js`, `demo-progress.js`, `account.js`, `legal.js`, `legal-config.js`) rimosso, informative in `legal/`, punteggio ricalcolato dal server, test storici aggiornati o sostituiti. Stato attuale: [README](../README.md) e [HANDOFF](HANDOFF-2026-12-21.md).
+
 Versione di confronto derivata da `feature/quaderno`, corrispondente all'anteprima Chalk Edition del 21 dicembre 2026. Non è un rilascio production-ready: il login e la sincronizzazione sono simulati in locale e non chiamano Google né Cloudflare D1. Non inserire dati reali nel profilo demo. Il repository è pubblico: non aggiungere segreti, credenziali o dati personali.
 
 ## Avvio e QA

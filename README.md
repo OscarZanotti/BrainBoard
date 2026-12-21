@@ -1,18 +1,12 @@
-# Anteprima alternativa: Chalk Edition
-
-Questa branch contiene il prototipo Codex (account e sincronizzazione demo, non produzione). [Avvio, specifica, QA e integrazione](docs/CHALK-CODEX.md).
-
----
-
 # BrainBoard
 
-**Il quaderno — v0.4 (in integrazione sul branch `feature/quaderno`)** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. La v0.3 «Quiet Play» resta quella pubblicata su `main` finché il proprietario non autorizza il rilascio.
+**Chalk Edition + account — v0.6 (branch `feature/chalk-account`, non su `main`)** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. La v0.3 «Quiet Play» resta quella pubblicata su `main` finché il proprietario non autorizza il rilascio.
 
-- **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
+- **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/) (v0.3)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
-- **Stato:** PWA funzionante; 17 giochi × 3 livelli di allenamento, cinque categorie. Sul branch `feature/quaderno` l'interfaccia diventa un quaderno disegnato a mano (direzione D dei prototipi) con tre materiali di carta; non ancora rilasciata.
-- **Account e sincronizzazione (v0.5, branch `feature/account`):** accesso facoltativo con Google, nome utente, Paese facoltativo con statistiche aggregate per Paese («Oggi nel mondo», solo con ≥ 5 giocatori), salvataggio dei progressi su Cloudflare D1 in UE, informative IT/EN. Implementato e testato con D1 e Google simulati e con `wrangler dev` locale; **non attivo** finché il proprietario non crea database e credenziali ([docs/backend.md](docs/backend.md) §9).
-- **Ultimo collaudo funzionale documentato:** 20 dicembre 2026, [QA v0.3](docs/QA-v03.md) (produzione). La v0.4 del branch è verificata solo in Chromium headless (vedi sezione 9).
+- **Stato del branch:** lavagna scura disegnata col gesso (revisione grafica e di gameplay fatta con Codex, `feature/chalk-edition-codex`) unita al backend vero di `feature/account`. 17 giochi, **5 livelli di allenamento** (Principiante → Esperto; la sfida del giorno resta Normale), regole aggiornate in diversi giochi, indizi e verifiche limitati, **punteggio fino a 1000** (`scoring.js`), calendario giorno/settimana/mese/anno, suoni a gesso. La lavagna **sostituisce** i tre materiali di carta (decisione del proprietario, 21/12/2026).
+- **Account e sincronizzazione:** accesso facoltativo con Google, nome utente, Paese facoltativo con statistiche aggregate («Oggi nel mondo», ≥ 5 giocatori), salvataggio su Cloudflare D1 in UE, informative IT/EN; il **punteggio è ricalcolato dal server** con lo stesso `scoring.js`. Implementato e testato con D1 e Google simulati (anche nel browser, `dev/local-api.mjs`); **non attivo** finché il proprietario non crea database e credenziali ([docs/backend.md](docs/backend.md) §9).
+- **Ultimo collaudo:** produzione v0.3 il 20/12/2026 ([QA v0.3](docs/QA-v03.md)); il branch v0.6 è verificato il 21/12/2026 solo in Chromium headless (sezione 9). Passaggio di consegne: [docs/HANDOFF-2026-12-21.md](docs/HANDOFF-2026-12-21.md).
 
 Questo documento è la fonte di riferimento tecnica per chi sviluppa il progetto, compresi Claude e altri agenti di coding. Distingue ciò che esiste già da ciò che è solamente previsto.
 
@@ -53,7 +47,7 @@ flowchart TD
 | Esecuzione dei giochi | Nel browser del giocatore | Attiva |
 | Offline/installazione | PWA, Service Worker e manifest | Implementata; collaudo su dispositivo fisico da completare |
 | Persistenza | `localStorage`, fallback in memoria | Attiva, locale all'origine browser |
-| Backend API, database e account | Worker `worker/` + D1 `brainboard-db` (UE) + Google OpenID Connect | Implementati sul branch `feature/account`, **non attivi** (database, segreti e client Google da creare: [docs/backend.md](docs/backend.md)) |
+| Backend API, database e account | Worker `worker/` + D1 `brainboard-db` (UE) + Google OpenID Connect | Implementati sul branch `feature/chalk-account` (da `feature/account`), **non attivi** (database, segreti e client Google da creare: [docs/backend.md](docs/backend.md)) |
 | Classifiche globali | Nessuna API condivisa | Da sviluppare |
 | iOS App Store / Google Play | Nessun pacchetto nativo pubblicato | Da valutare |
 
@@ -85,26 +79,30 @@ BrainBoard/
 ├── app.js                 # Registro dei giochi, router, pagine del quaderno, ciclo di vita della partita
 ├── styles.css             # Stile della shell: carta, copertina, linguette, cartelline, pagine
 ├── data.js                # Persistenza, normalizzazione, classifiche e aggregazioni (+ subscribe/mergeResults per il sync)
-├── sync.js                # v0.5: account facoltativo, coda offline brainboard:sync:v1, sincronizzazione
+├── scoring.js             # v0.6: livelli, limiti di indizi/verifiche, punteggio, RULES_VERSION; condiviso con il Worker
+├── calendar.js            # v0.6: date civili e viste del calendario (giorno, settimana, mese, anno)
+├── sync.js                # account facoltativo, coda offline brainboard:sync:v1, sincronizzazione, import delle partite da ospite
 ├── stats.js               # Statistiche personali (markup usato nel Profilo)
 ├── audio.js               # Effetti e musica originale via WebAudio
 ├── ui/                    # Kit a matita condiviso e moduli della shell
 │   ├── pencil.js          #   tratti a mano seminati (Pen, ink, raw)
-│   ├── materials.js       #   3 materiali (quadretti, avorio, puntini) → custom properties
+│   ├── materials.js       #   materiale unico «chalk» (ardesia verde) → custom properties
+│   ├── chalkboard.js      #   gessi, cancellino e disegno libero sulla lavagna
+│   ├── notebook-icons.js  #   icone a gesso di segnalibri e categorie
 │   ├── kit.js             #   paper(), gridBoard(), wordButton()… per i giochi; setMaterial()
 │   ├── paper.css          #   font, tracciatura, impaginazione delle partite
 │   ├── shell-draw.js      #   decorate(): disegna a matita gli elementi [data-ink] della shell
 │   ├── shell-brain.js     #   il cervello della copertina (5 aree)
 │   ├── shell-icons.js     #   vignette dei 17 giochi
 │   └── countries.js       #   v0.5: codici ISO dei Paesi e nomi in italiano (Intl.DisplayNames)
-├── fonts/                 # 10 font scritti a mano in woff2, locali (offline)
+├── fonts/                 # 13 font in woff2, locali (offline), compresi i 3 font a gesso; licenze OFL-*.txt
 ├── games/                 # 17 minigiochi isolati (file ES Module per gioco)
-├── dev/                   # Banco di prova dei giochi e screenshot (non pubblicato)
+├── dev/                   # Banco di prova, local-api.mjs (Worker + D1/Google finti), qa-browser.py — non pubblicato
 ├── sw.js                  # Service worker, cache offline e aggiornamenti
 ├── manifest.webmanifest   # Metadati PWA, scope/start_url relativi
 ├── icon.svg / icon-*.png  # Identità e icone PWA
 ├── worker/                # v0.5: Worker delle API /api/* (OAuth Google, sessioni, sync, export) — non pubblicato come asset
-├── migrations/            # v0.5: schema D1 (0001_init.sql, 0002_country.sql) — non pubblicato
+├── migrations/            # schema D1 (0001_init, 0002_country, 0003_chalk_scoring) — non pubblicato
 ├── legal/                 # v0.5: informativa privacy e termini IT/EN (pubblicati solo i .html)
 ├── wrangler.jsonc         # Configurazione Cloudflare (JSONC: Worker, assets, D1, cron)
 ├── .assetsignore          # Allowlist degli asset Cloudflare
@@ -130,36 +128,37 @@ python3 -m http.server 8080
 
 Aprire `http://localhost:8080/` (su Windows si può usare `python -m http.server 8080`). Non aprire `index.html` con `file://`: moduli ES e Service Worker necessitano di un contesto appropriato. Per la prova su un altro telefono, utilizzare l'URL HTTPS pubblicato o una preview HTTPS autorizzata; certe funzionalità PWA richiedono un contesto sicuro.
 
+Per provare **anche l'account** in locale, senza Cloudflare né Google: `node --experimental-sqlite dev/local-api.mjs 8788` e aprire `http://localhost:8788/` (Worker vero, D1 in memoria con le migrazioni vere, Google finto: «Accedi con Google» porta subito alla registrazione). `python3 dev/qa-browser.py http://localhost:8788 /tmp/qa` ripete il collaudo nel browser (sezione 9).
+
 Installazione PWA: Safari su iPhone → **Condividi → Aggiungi alla schermata Home**. Su Android utilizzare la funzione di installazione del browser se disponibile. Non è al momento un'app distribuita dagli store.
 
 ## 5. Frontend e navigazione
 
-**Implementato sul branch `feature/quaderno` (v0.4, non ancora su `main`).** L'app è un quaderno/agenda disegnato a mano: copertina con il cervello a matita, linguette colorate a destra (copertina, 5 categorie, Calendario, Preferiti, Profilo), cartelline dei giochi in ogni sezione, pagina del gioco con statistiche, partita a tutta altezza, vittoria disegnata.
+**Implementato sul branch `feature/chalk-account` (v0.6, non ancora su `main`).** L'app è una lavagna scura con disegni e scritte a gesso: in alto i segnalibri (lavagna, Calendario, Preferiti, Amici, Classifica, Profilo, Statistiche), sotto, nelle pagine che lo prevedono, i filtri per categoria; in basso il vassoio con gessi e cancellino (disegno libero). Struttura del router e convenzioni restano quelle della v0.4.
 
-Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona) e scrive il markup di ogni pagina come stringa con escaping dentro `#app` (`.page`), con delega degli eventi su attributi `data-*` (`data-nav`, `data-play`, `data-favorite`, `data-result`, `data-material`, `data-setting`…). Tutti i comandi sono veri `<button>` con testo o `aria-label`. Il disegno a matita è un passaggio successivo e facoltativo: gli elementi marcati `data-ink="<tipo>"` sono disegnati da `decorate()` di `ui/shell-draw.js` dopo il layout, solo nel browser; ai ridisegni (resize, materiale) il tratto si rifà senza animazione. Nel DOM sostitutivo dei test il disegno non avviene e la logica funziona lo stesso.
+Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona) e scrive il markup di ogni pagina come stringa con escaping dentro `#app` (`.page`), con delega degli eventi su attributi `data-*` (`data-nav`, `data-play`, `data-favorite`, `data-result`, `data-setting`, `data-account`, `data-category-filter`…). Tutti i comandi sono veri `<button>` con testo o `aria-label`. Il disegno a gesso è un passaggio successivo e facoltativo: gli elementi marcati `data-ink="<tipo>"` sono disegnati da `decorate()` di `ui/shell-draw.js` dopo il layout, solo nel browser. Nel DOM sostitutivo dei test il disegno non avviene e la logica funziona lo stesso.
 
-| Route | Pagina del quaderno |
+| Route | Pagina |
 | --- | --- |
-| `#home` (o hash vuoto) | Copertina: cervello con 5 aree toccabili (→ cartellina), data, progresso di oggi /17 e serie scritti a mano; tocco altrove → indice |
-| `#index` | Indice delle cartelline con «numeri di pagina», riquadro «Oggi» con i giochi da fare (nuova in v0.4) |
-| `#category/<categoryId>` | Sezione: cartelline dei giochi, stato della sfida di oggi, cuore |
-| `#favorites` | Giochi preferiti, con cuore per toglierli |
-| `#calendar[/YYYY-MM-DD]` | Mese a quadretti: crocetta nei giorni giocati davvero (`getPlayedDate`), numero di sfide di quella data, oggi cerchiato; elenco delle 17 sfide del giorno scelto; date future non giocabili |
-| `#practice/<gameId>` | Pagina del gioco: cuore, sfida di oggi (o «fatta in…»), allenamento Facile/Normale/Difficile, v0.5: riquadro «Oggi nel mondo» (tempi mediani per Paese, solo se l'API ha dati), statistiche (partite, migliore e media delle sfide, correttezza), grafico a matita degli ultimi 14 giorni, record per livello |
-| `#play/<gameId>/<daily\|practice>/<easy\|normal\|hard>/<date>` | Partita: intestazione a matita (‹ indietro, titolo, modalità/livello, timer) e contenitore a tutta altezza; linguette nascoste |
-| `#result/<gameId>/<resultId>` | Vittoria: «Fatto!» (o «Record!») cerchiato, tempo, mosse, errori, correttezza; «allenati/ancora», «alla pagina», classifica |
-| `#ranking` | Classifica personale (modalità, gioco, periodo, livello, ordinamento) |
-| `#profile` | Nome sul cartellino, riepilogo, materiali, statistiche (`stats.js`); v0.5: sezione **Account** (solo se `/api/health` → `auth:true`): «Accedi con Google», nome utente, Paese facoltativo, stato del sync, esporta, esci, elimina con conferma scritta, avviso «Termini aggiornati»; link a informativa privacy e termini sempre presenti. `#profile/errore-accesso` dopo un login fallito |
-| `#account-new` | v0.5: registrazione dopo il primo accesso con Google: «ho almeno 16 anni», «accetto i termini» (link alle informative), nome utente |
-| `#settings` | Materiale, suoni e volumi, musica, animazioni, vibrazione (se supportata) |
+| `#home` (o hash vuoto) | Lavagna principale: saluto e serie, data (→ calendario), «La sfida di oggi» con progresso /17, cervello con 5 aree toccabili (→ cartellina). `#index` (v0.4) porta qui |
+| `#category/<categoryId>` | Cartelline dei giochi della categoria, stato della sfida di oggi |
+| `#practice/<gameId>` | Pagina del gioco: cuore, sfida di oggi (o «fatta in…»), «Oggi nel mondo» (tempi mediani per Paese, solo se l'API ha dati), collegamenti ad allenamento, statistiche e classifica |
+| `#training/<gameId>` | Allenamento: 5 livelli (Principiante, Facile, Normale, Difficile, Esperto) con partite e record in punti; i record contano solo partite con le regole attuali |
+| `#play/<gameId>/<daily\|practice>/<livello>/<date>` | Partita: intestazione (‹ indietro, titolo, modalità/livello, timer), indizi e verifiche dove previsti; navigazione nascosta. La sfida giornaliera è sempre `normal` |
+| `#result/<gameId>/<resultId>` | Vittoria: «Fatto!» o «Record!», punteggio con composizione (precisione, velocità, bonus, penalità), tempo, mosse, errori, correttezza, indizi, verifiche |
+| `#calendar[/YYYY-MM-DD[/day\|week\|month\|year]]` | Calendario a 4 viste, filtrabile per categoria; giorni giocati davvero (`getPlayedDate`); date future non giocabili |
+| `#favorites`, `#friends`, `#ranking`, `#statistics[/<gameId>]` | Preferiti; Amici (solo i tuoi risultati: amici e confronto **non ancora disponibili**); classifica personale (per punti, correttezza o velocità); statistiche personali filtrabili |
+| `#profile` | Nome della lavagna, riepilogo; sezione **Account** (solo se `/api/health` → `auth:true`): «Accedi con Google», nome utente, Paese facoltativo, stato del sync, domanda «aggiungere le partite giocate senza account?», esporta, esci, elimina con conferma scritta, avviso «Termini aggiornati»; «Cancella i dati da questo dispositivo»; link a informativa e termini sempre presenti. `#profile/errore-accesso` dopo un login fallito |
+| `#account-new` | Registrazione dopo il primo accesso con Google: «ho almeno 16 anni», «accetto i termini» (link alle informative), nome utente |
+| `#settings` | Suoni e volumi, musica, animazioni, vibrazione (se supportata) |
 
-**Materiali.** `ui/materials.js` definisce `quadretti` (matita HB e pastelli), `avorio` (grafite e acquerello, usa il filtro SVG `#wc` definito una volta in `index.html`) e `puntini` (stilografica ed evidenziatori). La shell chiama `applyMaterial(id)` (custom properties di carta, inchiostro, aree, font e grana) e `setMaterial(id)` di `ui/kit.js`, così anche i giochi disegnano col materiale scelto. I colori delle aree sono `--a-<categoria>` (campitura) e `--ai-<categoria>` (inchiostro); dentro un elemento con `data-area` valgono `--a`/`--ai`.
+**Materiale.** Un solo materiale, `chalk` (ardesia verde, gessi colorati per le 5 aree, filtro SVG `#chalk-texture` in `index.html`). La shell chiama `applyMaterial('chalk')` e `setMaterial('chalk')` di `ui/kit.js`. I colori delle aree sono `--a-<categoria>` e `--ai-<categoria>`; dentro un elemento con `data-area` valgono `--a`/`--ai`. Le impostazioni salvate con `quadretti`, `avorio` o `puntini` passano a `chalk` (nessun dato cancellato).
 
-**Movimento.** Con le animazioni spente (impostazione) `<html data-motion="reduced">`; con `prefers-reduced-motion` del sistema le tracciature e le pagine che girano si fermano comunque. La copertina traccia il cervello al primo avvio in ~1,5 s; un tocco salta l'intro.
+**Movimento.** Con le animazioni spente (impostazione) `<html data-motion="reduced">`; con `prefers-reduced-motion` del sistema le tracciature e le pagine che girano si fermano comunque. Al cambio di pagina il cancellino pulisce la lavagna; un tocco salta l'intro della pagina principale.
 
-**Layout.** Mobile-first 390×844, verificato anche a 360×640 e 768×1024; safe area iOS sulle pagine e sulle linguette; target ≥ 44 px; nessuno scroll orizzontale; durante la partita la pagina non scorre (la tavola di `paper()` si restringe). Su `.play-mount` resta una piccola compatibilità CSS per eventuali giochi con le vecchie classi v0.3 (`.game-grid`, `.game-cell`…); oggi tutti i 17 giochi usano `paper()`.
+**Layout.** Mobile-first 390×844, verificato anche a 360×640 (v0.6: solo Chromium headless); safe area iOS sulle pagine e sulle linguette; target ≥ 44 px; nessuno scroll orizzontale; durante la partita la pagina non scorre (la tavola di `paper()` si restringe); **eccezione nota: Bilancia** fa scorrere il proprio contenitore (indizi + bilance non stanno in uno schermo, +165 px a 390×844, +354 px a 360×640). Su `.play-mount` resta una piccola compatibilità CSS per eventuali giochi con le vecchie classi v0.3 (`.game-grid`, `.game-cell`…); oggi tutti i 17 giochi usano `paper()`.
 
-`audio.js` espone `initAudio(getSettings)`, `updateAudio()` e `feedback(kind, variant)`; usa WebAudio con suoni originali (goccia, corretto, errore, completamento) e musica ambient procedurale opzionale. L'audio si sblocca dopo un gesto dell'utente; non introdurre autoplay, risorse musicali non autorizzate o player esterni. Sospendere la musica quando il documento non è visibile e mantenere volumi separati. La vibrazione è opzionale e funziona solo dove il browser la supporta; non prometterla su iPhone/Safari.
+`audio.js` espone `initAudio(getSettings)`, `updateAudio()` e `feedback(kind, variant)`; usa WebAudio con suoni originali (v0.6: gesso, colpi, cancellino in feltro, completamento) e musica ambient procedurale opzionale. L'audio si sblocca dopo un gesto dell'utente; non introdurre autoplay, risorse musicali non autorizzate o player esterni. Sospendere la musica quando il documento non è visibile e mantenere volumi separati. La vibrazione è opzionale e funziona solo dove il browser la supporta; non prometterla su iPhone/Safari.
 
 ## 6. Catalogo e contratto dei minigiochi
 
@@ -186,7 +185,7 @@ export const game = {
   category: 'logica',
   create(container, ctx) {
     // ctx.seed: intero; ctx.mode: daily/practice;
-    // ctx.difficulty: easy/normal/hard
+    // ctx.difficulty: beginner/easy/normal/hard/expert
     // Montare la UI e registrare gli handler della partita.
     // ctx.feedback?.('correct') / ctx.feedback?.('wrong');
     // Solo dopo una vittoria valida: ctx.complete({ moves, errors });
@@ -200,8 +199,10 @@ export const game = {
 
 - Separare generazione e validazione dalla UI mediante funzioni pure testabili (`generatePuzzle` o `createPuzzle`, validatore della soluzione; contatore delle soluzioni dove utile).
 - Il livello `normal` è il default legacy. La sfida `daily` usa sempre `normal` e il seed FNV-style `seedFrom(date + '|' + game.id)`; la data è locale al dispositivo (`YYYY-MM-DD`). Per il presente prototipo questo consente una sfida prevedibile per data, non una competizione globale con tempo server.
-- Non cambiare arbitrariamente il livello normale o il seed: le 136 impronte della v0.2 in `tests/legacy-seeds-v3.mjs` proteggono la compatibilità. Una modifica incompatibile richiede una strategia dichiarata di versionamento dei puzzle/seed e dei risultati, non la cancellazione delle asserzioni.
-- L'allenamento usa seed variabili e i livelli `easy`, `normal`, `hard`, con differenze reali in dimensione, vincoli e complessità; evitare semplici cambi di etichetta.
+- Non cambiare arbitrariamente il livello normale o il seed. `tests/legacy-seeds-v3.mjs` (impronte v0.2) protegge ancora 16 giochi su 17 (128 puzzle); **Sentiero è un'eccezione dichiarata** (v0.6: regole nuove, si attraversano tutte le caselle libere), decisa dal proprietario il 21/12/2026 senza conservare il vecchio generatore. `tests/legacy-seeds-v4.mjs` congela 680 puzzle (17 giochi × 5 livelli × 8 seed) delle regole attuali.
+- **Versione delle regole.** `RULES_VERSION` in `scoring.js` vale 2 (Chalk). Ogni risultato porta `rulesVersion` (1 = fino al quaderno v0.4, 2 = Chalk): i risultati vecchi restano nello storico, nel calendario e nella serie, ma record, classifica e «Oggi nel mondo» confrontano solo partite con la stessa versione. Una nuova modifica incompatibile: alzare `RULES_VERSION`, aggiungere una suite di impronte, una migrazione se cambia lo schema, e aggiornare questo paragrafo.
+- L'allenamento usa seed variabili e i livelli `beginner`, `easy`, `normal`, `hard`, `expert`, con differenze reali in dimensione, vincoli e complessità; evitare semplici cambi di etichetta.
+- **Punteggio** (`scoring.js`, provvisorio): fino a 1000 punti = precisione (≤ 500) + velocità rispetto a un tempo di riferimento per gioco e livello (≤ 300) + bonus 100 senza errori e 100 senza indizi − penalità per indizi, verifiche oltre la prima gratuita di Bilancia ed errori. I risultati precedenti (`scoringVersion` 0) non ricevono bonus. Il punteggio è sempre ricalcolato dai dati della partita, mai letto dal dato salvato.
 - Il timer e il salvataggio appartengono alla shell `showGame`, non al modulo. Il timer inizia dopo l'avvio della partita e usa `performance.now()`. `ctx.complete` deve avvenire solo a soluzione valida. Registrare errori/mosse con una semantica coerente, senza penalizzare ingiustamente esplorazione o deduzione.
 - La shell salva un solo risultato giornaliero per gioco/data nello stesso contesto locale; una seconda apertura mostra il risultato, oppure passa ad allenamento. Non considerare questa logica equivalente a una protezione server-side contro cheat o gare concorrenti tra tab.
 - `daily` e `practice` non devono contaminarsi. Separare le classifiche di allenamento per difficoltà.
@@ -213,7 +214,7 @@ export const game = {
 2. Aggiungere `games/<id>.js` rispettando il contratto. Esportare generatori/validatori puri e una funzione di cleanup.
 3. Importare e inserire il modulo in `categories` di `app.js`; aggiungere la vignetta in `ui/shell-icons.js`. Usare `paper()` del kit e i colori `--a`/`--ai`, provando i tre materiali, senza dipendenze globali inutili.
 4. Aggiungere il modulo alla lista `CORE` in `sw.js`; verificare `.assetsignore`, manifest/descrizione e testi del catalogo solo se necessario.
-5. Aggiungere test del generatore per più seed, determinismo, correttezza/risolvibilità e tre livelli. Aggiornare le aspettative di registro/asset in `tests/release-v4.mjs` (il grafo degli asset è calcolato: basta aggiungere il modulo a `CORE`) e i test di navigazione compatibili, non disabilitarli.
+5. Aggiungere test del generatore per più seed, determinismo, correttezza/risolvibilità e cinque livelli; il percorso di vittoria in `tests/gameplay-five-levels.mjs` e la ricetta in `dev/qa-browser.py`; le impronte in `tests/legacy-seeds-v4.mjs`; il tempo di riferimento in `scoring.js`. Aggiornare le aspettative di registro/asset in `tests/release-v6.mjs` (il grafo degli asset è calcolato: basta aggiungere il modulo a `CORE`) e i test di navigazione compatibili, non disabilitarli.
 6. Provare il gioco in tutte le modalità e su viewport mobile. Controllare timer, esito, preferiti, statistiche, calendario, audio e cleanup.
 
 ## 7. Modello dati e statistiche
@@ -223,9 +224,9 @@ Tutta la persistenza effettiva passa da `data.js`. Le chiavi correnti in `localS
 | Chiave | Contenuto |
 | --- | --- |
 | `brainboard:profile:v1` | Nickname locale (`name`), non login/autenticazione |
-| `brainboard:settings:v1` | `material` (v0.4), preferiti, `motion`, `sound`, `music`, `haptics`, `volume`, `musicVolume`; campi legacy `theme`, `background`, `pieces` |
+| `brainboard:settings:v1` | `material` (v0.6: sempre `chalk`), preferiti, `motion`, `sound`, `music`, `haptics`, `volume`, `musicVolume`; campi legacy `theme`, `background`, `pieces` |
 | `brainboard:results:v1` | Array dei risultati normalizzati |
-| `brainboard:sync:v1` | v0.5 (il Profilo offre «Cancella i dati da questo dispositivo»: `clearDeviceData()` rimuove solo le chiavi `brainboard:*`), solo con account: id dell'account collegato, coda degli id da inviare, cursore del server, date delle impostazioni, ultimo sync |
+| `brainboard:sync:v1` | Solo con account: id dell'account collegato, coda degli id da inviare, `guest` (partite giocate senza account in attesa della risposta «aggiungerle?»), cursore del server, date delle impostazioni, ultimo sync. «Cancella i dati da questo dispositivo» (`clearDeviceData()`) rimuove solo le chiavi `brainboard:*` |
 
 Un risultato tipico ha la forma seguente (esempio):
 
@@ -240,50 +241,53 @@ Un risultato tipico ha la forma seguente (esempio):
   "moves": 8,
   "errors": 1,
   "accuracy": 88,
+  "hints": 0,
+  "checks": 1,
+  "scoringVersion": 1,
+  "rulesVersion": 2,
   "name": "Ospite",
   "createdAt": "2026-12-20T21:00:00.000Z"
 }
 ```
 
-`time` è in secondi, `accuracy` in percentuale (0–100). La shell calcola l'accuratezza a partire da mosse ed errori. `date` identifica la sfida, mentre `createdAt` è l'istante di completamento effettivo: giocare oggi una sfida di ieri non deve far apparire una falsa attività di ieri. `getPlayedDate`, `getStreak` e `getAnalytics` trattano questa differenza. Le medie si riferiscono alle partite filtrate per periodo, modalità e livello; confrontare i tempi soprattutto a parità di gioco e difficoltà. La classifica locale ordina per correttezza, tempo, errori e mosse; l'interfaccia permette l'ordinamento per velocità.
+`time` è in secondi, `accuracy` in percentuale (0–100). La shell calcola l'accuratezza a partire da mosse ed errori. `date` identifica la sfida, mentre `createdAt` è l'istante di completamento effettivo: giocare oggi una sfida di ieri non deve far apparire una falsa attività di ieri. `getPlayedDate`, `getStreak` e `getAnalytics` trattano questa differenza. Le medie si riferiscono alle partite filtrate per periodo, modalità e livello; confrontare i tempi soprattutto a parità di gioco e difficoltà. `hints` e `checks` sono indizi e verifiche usati (limitati per gioco: `hintLimit`, `MAX_CHECKS` = 5). `score` (con `precision`, `speed`, `bonus`, `penalty`) **non è salvato come dato affidabile**: `normalizeResult` lo ricalcola sempre con `scoreResult`. La classifica locale ordina per punti, poi correttezza, tempo, errori e mosse; l'interfaccia permette l'ordinamento per correttezza o velocità.
 
-**Campo `material` (v0.4).** Valori `quadretti` (default), `avorio`, `puntini` (`MATERIAL_IDS`); un valore mancante o non valido torna a `quadretti`, quindi le impostazioni della v0.3 restano valide. **Campi legacy:** `theme`, `background` e `pieces` della v0.3 sono ancora normalizzati, letti e riscritti (non cancellati), ma la shell del quaderno non li usa più; potranno essere rimossi solo con una migrazione dichiarata.
+**Campo `material`.** In v0.6 l'unico valore è `chalk` (`MATERIAL_IDS`); `quadretti`, `avorio`, `puntini` (v0.4) o valori non validi tornano a `chalk`. **Campi legacy:** `theme`, `background` e `pieces` della v0.3 sono ancora normalizzati, letti e riscritti (non cancellati); potranno essere rimossi solo con una migrazione dichiarata.
 
 Le funzioni pubbliche di `data.js` includono `getProfile/setProfile`, `getSettings/setSettings`, `getFavorites/toggleFavorite`, `getResults/saveResult`, `getRanking`, `getStats/getAnalytics`, `filterResults/summarizeResults`. `stats.js` presenta il modello restituito da `getAnalytics` con `renderAnalytics`. La shell v0.4 usa inoltre `getStreak`, `getPlayedDate` e `summarizeResults` per copertina, calendario e pagina del gioco: nessun dato di esempio, solo i risultati veri del dispositivo.
 
-Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. Senza account non esiste sincronizzazione tra dispositivi/browser/origini.
+Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; senza i campi della v0.6 ricevono `hints`/`checks` 0, `scoringVersion` 0 e `rulesVersion` 1; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. Senza account non esiste sincronizzazione tra dispositivi/browser/origini.
 
-**Sincronizzazione (v0.5, branch `feature/account`, non attiva in produzione).** Con un account, `sync.js` invia i risultati (unione per `id`, idempotente) e le impostazioni (vince la più recente) al Worker e scarica quelli degli altri dispositivi; il dispositivo resta la fonte primaria e il gioco non aspetta mai la rete. Il server salva gli stessi campi tranne `name` (il nickname locale). Una seconda sfida giornaliera dello stesso gioco/data diventa allenamento anche sul server. Dettagli: [docs/backend.md](docs/backend.md) §5–6.
+**Sincronizzazione (branch `feature/chalk-account`, non attiva in produzione).** Con un account, `sync.js` invia i risultati (unione per `id`, idempotente) e le impostazioni (vince la più recente) al Worker e scarica quelli degli altri dispositivi; il dispositivo resta la fonte primaria e il gioco non aspetta mai la rete. Il server salva gli stessi campi tranne `name` (nickname locale) e **ricalcola il punteggio**: quello del client non viene inviato né letto. Un risultato non plausibile (per esempio un tempo sotto il minimo per quel gioco e livello) è rifiutato dal server e resta solo sul dispositivo. **Primo accesso su un telefono che ha già partite giocate senza account:** nulla parte da solo; il Profilo chiede «Vuoi aggiungerle al tuo account?» (sì → caricate; no → restano solo sul telefono). Su un telefono già collegato a un altro account le partite non vengono mai proposte. Una seconda sfida giornaliera dello stesso gioco/data diventa allenamento anche sul server. Dettagli: [docs/backend.md](docs/backend.md) §5–6.
 
 ## 8. PWA e offline
 
-`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precarica `CORE` nella cache `brainboard-shell-v5` (v0.5: shell, `sync.js`, `ui/*.js`, `ui/paper.css`, i 10 font in `fonts/`, i 17 giochi), aggiornamento network-first e fallback offline. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*`; `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/` restano esclusi. `tests/release-v5.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
+`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi, colori della lavagna (`#19322e`). `sw.js` precarica `CORE` nella cache `brainboard-shell-v6` (shell, `calendar.js`, `scoring.js`, `sync.js`, `ui/*.js`, `ui/paper.css`, i 13 font, i 17 giochi: 54 file), aggiornamento network-first e fallback offline. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*` e `brainboard-chalk-*` (queste ultime dell'anteprima Codex); `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `fonts/OFL-*.txt`, `calendar.js`, `scoring.js`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/`, `scripts/` restano esclusi. `tests/release-v6.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
 
 ## 9. Qualità e test
 
 Il report [`docs/QA-v03.md`](docs/QA-v03.md) contiene i risultati e i limiti del collaudo. Sono state verificate oltre 30.000 varianti di puzzle con test automatizzati, 136 impronte legacy, test DOM sostitutivo, WebAudio mock e configurazione PWA. In produzione sono stati avviati tutti i 17 giochi in modalità difficile e completata una partita di Lampo difficile con verifica dei risultati e del cambio tema. **Questo non equivale a una certificazione su tutti iPhone/Android:** offline reale, resa su schermo fisico, audio e touch richiedono ancora una prova dispositivo.
 
-Da eseguire nella root prima delle modifiche importanti e prima del merge:
+Da eseguire nella root prima delle modifiche importanti e prima del merge (Node 22+; `--experimental-sqlite` serve alle suite con D1 finto e non disturba le altre):
 
 ```bash
-node tests/puzzles.mjs
-node tests/logica-v2.mjs
-node tests/numeri-v2.mjs
-node tests/memoria-v2.mjs
-node tests/parole-v2.mjs
-node tests/difficulty-a.mjs
-node tests/difficulty-b.mjs
-node tests/legacy-seeds-v3.mjs
-node tests/data-v3.mjs
-node tests/audio-v3.mjs
-node tests/shell-v4.mjs
-node tests/release-v5.mjs
-node tests/worker-v5.mjs   # v0.5, richiede Node 22+ (node:sqlite)
-node tests/sync-v5.mjs     # v0.5, richiede Node 22+
+for t in puzzles logica-v2 numeri-v2 memoria-v2 parole-v2 difficulty-a difficulty-b \
+         legacy-seeds-v3 legacy-seeds-v4 five-levels gameplay-five-levels calendar category-filters \
+         data-v3 audio-foley shell-v6 release-v6 migration-v6 worker-v5 sync-v5; do
+  node --experimental-sqlite tests/$t.mjs || echo "FALLITO: $t"
+done
 ```
 
-`tests/integration-v2.mjs` è una verifica storica del layout v0.2 e **non** è la suite UI corrente. In v0.4 `shell-v3`/`release-v3` sono sostituite da `tests/shell-v4.mjs` (tutte le route su DOM sostitutivo, 17 cartelline per categoria, preferiti, calendario con giorno di gioco reale, una sfida di Sudoku giocata davvero dalla shell, risultato giornaliero unico, impostazioni, escaping, classifica) e `tests/release-v4.mjs` (registro, grafo degli asset = `CORE`, cache v4, pulizia limitata, allowlist senza dev/prototipi, manifest). `data-v3` copre anche il campo `material`. Per la verifica visiva: `dev/shot.py` e `dev/gioco.html` (non pubblicati). I test originali dei generatori rimangono regressioni valide. Aggiungere nuove suite versionate dove serve. **v0.5 (account):** `release-v4` è sostituita da `tests/release-v5.mjs` (cache v5, `sync.js` in CORE, `/api/*` mai in cache, allowlist con `legal/*.html` e senza `worker/`/`migrations/`, `wrangler.jsonc` con Worker, D1 e cron); `tests/worker-v5.mjs` esegue il Worker con un D1 finto (`tests/d1-fake.mjs`: node:sqlite + migrazioni vere) e un Google finto (RSA WebCrypto, `fetch` intercettata): health senza configurazione, login completo con PKCE, rifiuto di state/cookie/nonce/aud/iss/exp/iat/firma/alg/kid sbagliati, registrazione con e senza età/accettazione, nomi non validi/riservati/duplicati, claim di profilo Google mai salvati/loggati/restituiti, Paese (validazione, revoca, export, mai da IP) e statistiche per Paese (soglia 5, «altri Paesi», nessun nome), CSRF, limiti, sync idempotente e validazione, daily unica, export, eliminazione a cascata, logout, flag dei cookie, niente `sub` o token in chiaro nel DB, cron giornaliero con `last_seen_at`, riaccettazione dei termini; `tests/sync-v5.mjs` prova `sync.js` contro il vero Worker con due «dispositivi» (coda offline, unione, impostazioni, account diverso sullo stesso telefono, eliminazione).
-**Verifica v0.5 (21 dicembre 2026, branch).** Verificato: 14 suite PASS; `wrangler dev` 4.176 con D1 locale (migrazione applicata, health, start OAuth, callback errato, `/api/me`, termini, CSRF, sync con daily convertita, nome utente, export, cron `scheduled`, eliminazione; `worker/`, `migrations/`, `docs/` non serviti); screenshot Chromium 390×844 e 360×640 della sezione Account (fuori, dentro con eliminazione aperta, termini aggiornati) e di `#account-new` con API simulata. **Non verificato:** login con il vero Google (in particolare lo scope solo `openid`), D1 remoto in UE, cron su Cloudflare, deploy con la nuova configurazione, telefoni reali. **Verifica v0.4 (21 dicembre 2026, branch).** Verificato: 12 suite PASS; Chromium headless a 390×844, 360×640 e 768×1024 con screenshot di copertina (vuota e con dati), indice, sezione, pagina del gioco, partita, vittoria, calendario, preferiti, classifica, profilo e impostazioni nei tre materiali; una sfida di oggi di Sudoku vinta con tocchi reali dalla copertina (risultato salvato, crocetta nel calendario, serie a 1, seconda apertura → risultato, indietro del browser); i 17 giochi montati dalla shell in sfida e in allenamento difficile senza errori di console né scroll. **Non verificato:** Safari/iOS e Android reali (safe area, touch, fps della tracciatura), lettori di schermo, installazione PWA e offline reale con la cache v4, audio su dispositivo.
+Suite della v0.6: `shell-v6` (sostituisce `shell-v4`: tutte le route della lavagna su DOM sostitutivo, 5 livelli, una sfida di Sudoku giocata dalla shell, record separati per versione delle regole, account assente senza API, cancellazione dei dati locali), `release-v6` (sostituisce `release-v5`: grafo degli asset = `CORE`, cache v6, pulizia `brainboard-shell-*`/`brainboard-chalk-*`, account demo rimosso, `scoring.js` condiviso tra PWA e Worker), `migration-v6` (la migrazione 0003 conserva righe e `rowid`, cioè il cursore di sincronizzazione), `legacy-seeds-v4` (680 impronte), `five-levels` e `gameplay-five-levels` (Codex: 2.550 puzzle e 85 percorsi di vittoria nei 5 livelli; ora usano il validatore vero del Worker), `calendar`, `category-filters`, `audio-foley` (Codex; sostituisce `audio-v3`, rimossa perché i suoni sono cambiati). `difficulty-a` conserva i controlli dei generatori a 3 livelli (aggiornati per Sentiero e Mosaico); i suoi vecchi percorsi DOM sono sostituiti da `gameplay-five-levels`. `worker-v5` e `sync-v5` coprono anche i campi nuovi (5 livelli, indizi, verifiche, versioni, punteggio calcolato dal server, plausibilità, domanda sulle partite da ospite). `tests/integration-v2.mjs` è una verifica storica del layout v0.2, **non** corrente, e fallisce: non va contata.
+
+**Verifica v0.6 (21 dicembre 2026, branch `feature/chalk-account`).** Verificato:
+- 20 suite PASS (sopra).
+- Chromium headless con il Worker vero su `dev/local-api.mjs` (D1 in memoria con le 3 migrazioni, Google finto), `dev/qa-browser.py`: **34 partite vinte con tocchi reali, due per gioco**. A 390×844: 8 sfide di oggi da ospite, accesso, registrazione, domanda «aggiungere le partite?» → sì (nulla caricato prima della risposta), Paese, altre 9 sfide con l'account; 17 righe sul server con regole 2 e punteggio calcolato dal server. A 360×640, «secondo telefono»: stesso account, 17 risultati scaricati, nessuna domanda (nessuna partita locale), 17 sfide di ieri vinte dal calendario; 34 righe sul server. Nessun errore di console (a parte i 401 attesi di `/api/me` prima dell'accesso), nessuno scroll orizzontale, pagine di gioco senza scroll tranne Bilancia (vedi sezione 5). Screenshot di lavagna, categoria, gioco, allenamento, partite, vittoria, calendario, statistiche, classifica, amici, impostazioni, profilo (ospite, domanda, account), registrazione, informativa.
+- La QA ha trovato e fatto correggere due difetti: la composizione del punteggio («undefined») nella pagina della vittoria e una soglia di plausibilità troppo severa (scartava un Nonogram vinto in 4,9 s).
+
+**Non verificato (v0.6):** login con il vero Google, D1 remoto in UE, cron e deploy su Cloudflare con questa configurazione (né `wrangler dev`: non rieseguito dopo la fusione), migrazione 0003 su un D1 vero, telefoni reali (Safari iOS, Android, safe area, touch, prestazioni del gesso), PWA installata e offline reale con la cache v6, audio su dispositivo, lettori di schermo, 768×1024, «Oggi nel mondo» con dati veri (servono ≥ 5 giocatori per Paese), riaccettazione dei termini nella UI.
+
+Verifiche precedenti: v0.5 (account sul quaderno) e v0.4 (quaderno) sono documentate in [docs/HANDOFF-2026-12-21.md](docs/HANDOFF-2026-12-21.md) §2; v0.3 in [docs/QA-v03.md](docs/QA-v03.md).
 
 Prima della distribuzione eseguire anche un controllo visuale e un gioco completo su browser reale; annotare cosa non si è potuto testare. Non dichiarare PASS per test non eseguiti.
 
@@ -303,11 +307,11 @@ L'interfaccia attuale è giudicata troppo anonima. In [`prototypes/`](prototypes
 - tre home 3D con un cervello diviso nelle 5 aree (organico luminoso, costellazione su carta, lobi materici), in Three.js;
 - un quaderno/agenda disegnato a mano, con copertina-cervello, linguette colorate per sezioni, pagine-gioco con statistiche e quattro giochi ridisegnati e giocabili.
 
-**Stato (dicembre 2026): direzione D scelta e in integrazione** sul branch `feature/quaderno` (vedi sezione 5). Le direzioni A–C restano solo come riferimento. L'integrazione richiede un branch dedicato e il rispetto dei vincoli di questo documento: ID, seed, dati locali, `sw.js`, `.assetsignore`, test e doppio hosting. Prima del rilascio servirà una verifica su telefoni reali (fps, touch, Safari).
+**Stato (dicembre 2026):** direzione D (quaderno) integrata in `feature/quaderno`, poi sostituita dalla lavagna della Chalk Edition in `feature/chalk-account` (vedi sezione 5). Le direzioni A–C restano solo come riferimento. L'integrazione richiede un branch dedicato e il rispetto dei vincoli di questo documento: ID, seed, dati locali, `sw.js`, `.assetsignore`, test e doppio hosting. Prima del rilascio servirà una verifica su telefoni reali (fps, touch, Safari).
 
 ### Priorità B — utenti e classifiche online
 
-**In corso sul branch `feature/account` (v0.5):** account facoltativo con Google, nome utente, sincronizzazione di risultati e impostazioni su D1 (UE), export/eliminazione, informative IT/EN — implementati e testati, non attivi (vedi [docs/backend.md](docs/backend.md)). Restano da fare: attivazione da parte del proprietario, classifiche condivise, validazione server dei punteggi, moderazione e rate limit.
+**Sul branch `feature/chalk-account` (v0.6):** account facoltativo con Google, nome utente, sincronizzazione di risultati e impostazioni su D1 (UE), export/eliminazione, informative IT/EN, punteggio ricalcolato dal server con controlli di plausibilità — implementati e testati, non attivi (vedi [docs/backend.md](docs/backend.md)). Restano da fare: attivazione da parte del proprietario, classifiche condivise, **validazione completa del punteggio** (opzione C decisa per il futuro: seed assegnato dal server e controllo della partita mossa per mossa), moderazione e rate limit.
 
 Architettura per le classifiche, **non attiva oggi**: Cloudflare Worker con API e database D1 (SQL gestito), autenticazione affidabile e frontend PWA esistente. Possibile schema concettuale: `users`, `profiles`, `games`, `challenges`, `attempts`, `favorites` (e record delle preferenze); challenge ID legato a data, game ID, versione e livello; una chiave univoca per la prima prova giornaliera accettata. Definire migrazioni e indici, test di concorrenza, privacy, esportazione/eliminazione account e recupero dati. Il server deve determinare giorno/identità/seed, controllare e validare gli invii, filtrare duplicati e abuso, e non fidarsi ciecamente di timer/punteggi del client.
 

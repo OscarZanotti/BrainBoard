@@ -1,11 +1,13 @@
-# BrainBoard — account, database e privacy (v0.5)
+# BrainBoard — account, database e privacy (v0.5, aggiornato per la v0.6 Chalk + account)
+
+**Aggiornamento v0.6 (21/12/2026, branch `feature/chalk-account`):** lo stesso backend serve la Chalk Edition. Novità: migrazione `0003_chalk_scoring.sql` (5 livelli, indizi, verifiche, versioni delle regole e del punteggio, punteggio calcolato dal server), validazione e plausibilità dei nuovi campi, punteggio ricalcolato con `scoring.js` (lo stesso modulo della PWA), statistiche per Paese solo sulle regole attuali, export `brainboard-export-v2`, domanda nella PWA prima di caricare le partite giocate senza account. Tutto testato con D1 e Google finti (anche nel browser, `dev/local-api.mjs`); **ancora non attivo**.
 
 **Stato (21/12/2026):** progetto approvato dal proprietario il 21/12/2026 (login con Google, nome utente, salvataggio su server, conformità UE). **Implementato e testato sul branch `feature/account`; non attivo in produzione** finché il proprietario non esegue i passi di "Attivazione" (§9) e unisce il branch su `main`.
 
 | | Stato |
 | --- | --- |
 | Worker `worker/` (API, OAuth Google, sessioni, sync, export, eliminazione, cron) | Implementato. Test Node con D1 finto e Google finto (`tests/worker-v5.mjs`); giro reale con `wrangler dev` + D1 locale (v4.176) su health, start OAuth, callback errato, `/api/me`, termini, CSRF, sync, nome utente, export, cron, delete |
-| Migrazioni `migrations/0001_init.sql`, `0002_country.sql` | Implementate; applicate a D1 **locale** con `wrangler` e nei test Node (node:sqlite) |
+| Migrazioni `migrations/0001_init.sql`, `0002_country.sql`, `0003_chalk_scoring.sql` | 0001–0002 applicate a D1 **locale** con `wrangler` (v0.5); tutte e tre nei test Node (node:sqlite) e nel banco `dev/local-api.mjs`; 0003 **non** ancora provata con `wrangler` né su D1 remoto |
 | PWA `sync.js` + sezione Account nel Profilo + `#account-new` | Implementate; test contro il vero Worker (`tests/sync-v5.mjs`); screenshot Chromium 390×844 e 360×640 con API simulata |
 | Login reale con Google, D1 remoto in UE, cron su Cloudflare | **Non verificati** (servono le risorse del proprietario) |
 | Informative `legal/` | Scritte (IT/EN, versione 2026-12-21), da completare con i dati del titolare e far rivedere a un legale (vedi `legal/README.md`) |
@@ -69,6 +71,14 @@ CREATE TABLE oauth_states (state PRIMARY KEY, code_verifier, nonce, return_to, c
 -- 0002_country.sql
 ALTER TABLE users ADD COLUMN country TEXT NULL;        -- ISO 3166-1 alpha-2 (lista dei 249 codici nel Worker); NULL = non indicato
 ALTER TABLE users ADD COLUMN country_set_at TEXT NULL; -- istante della scelta (prova del consenso); NULL se revocato
+
+-- 0003_chalk_scoring.sql (v0.6): results ricostruita copiando le righe CON il loro rowid (cursore di sync)
+difficulty CHECK IN ('beginner','easy','normal','hard','expert')
+hints           INTEGER NOT NULL DEFAULT 0 CHECK 0–3   -- indizi usati
+checks          INTEGER NOT NULL DEFAULT 0 CHECK 0–5   -- verifiche usate
+scoring_version INTEGER NOT NULL DEFAULT 0 CHECK 0|1   -- 0 = risultato precedente (nessun bonus)
+rules_version   INTEGER NOT NULL DEFAULT 1 CHECK 1|2   -- 1 = fino al quaderno v0.4, 2 = Chalk
+score           INTEGER NULL CHECK 0–1000              -- calcolato dal SERVER; NULL (righe precedenti) = calcolato alla lettura
 ```
 
 Regole: `PRAGMA foreign_keys` attivo (D1 lo applica; il Worker cancella comunque esplicitamente risultati e sessioni prima dell'utente); una sfida giornaliera per utente/gioco/data (indice unico parziale), coerente con la regola locale; nomi utente riservati (admin, brainboard, support, ospite, …, anche con cifre/punti) e offensivi evidenti (lista IT/EN, anche con sostituzioni tipo `0→o`) rifiutati — non è una moderazione completa.
@@ -105,13 +115,15 @@ Protezioni: le scritture sono solo `POST/PUT/DELETE` con `Content-Type: applicat
 | `DELETE /api/me` | `{ confirm: username }` → elimina account, sessioni e risultati (irreversibile) |
 | `POST /api/auth/logout` | esci |
 
-Validazione dei risultati lato server: `id` `[A-Za-z0-9_-]{1,80}`; `gameId` tra i 17 ID; `mode`/`difficulty` ammessi (daily solo `normal`); `date` valida, dal 2020, non oltre domani (UTC); `time` 1 s–24 h; `moves`/`errors` interi 0–10000; `accuracy` 0–100 (arrotondata); `createdAt` ISO non oltre domani. Un risultato non valido è elencato in `rejected` e resta solo sul dispositivo. Un secondo `daily` dello stesso gioco/data diventa `practice` (come in locale) ed è segnalato in `adjusted`. Il pull restituisce al massimo 500 righe per chiamata (`more`). Impostazioni: solo i campi noti; `updatedAt` nel futuro è riportato all'istante attuale.
+**Punteggio (v0.6, opzione A decisa dal proprietario):** il client non invia il punteggio (e se lo invia è ignorato); il Worker lo calcola con `scoreResult` di `scoring.js`, lo stesso modulo della PWA (import `../scoring.js`, nessuna copia), e lo salva in `score`. Plausibilità per i risultati con `rulesVersion` 2: tempo ≥ `minPlausibleSeconds` (2% del tempo di riferimento del gioco e livello, almeno 1,5 s e almeno 0,12 s per mossa) e correttezza coerente con mosse ed errori (±1). **Non è una protezione contro chi inventa risultati** (serve l'opzione C: seed assegnato dal server e controllo della partita, roadmap); è adatta alle statistiche personali, non a classifiche competitive. Le statistiche per Paese usano solo risultati con le regole attuali.
+
+Validazione dei risultati lato server: `id` `[A-Za-z0-9_-]{1,80}`; `gameId` tra i 17 ID; `mode`/`difficulty` ammessi (5 livelli solo con `rulesVersion` 2; daily solo `normal`); `hints` 0–limite del gioco, `checks` 0–5, `scoringVersion` 0|1, `rulesVersion` 1|2 (assenti = risultato precedente: 0, 0, 0, 1); `date` valida, dal 2020, non oltre domani (UTC); `time` 1 s–24 h; `moves`/`errors` interi 0–10000; `accuracy` 0–100 (arrotondata); `createdAt` ISO non oltre domani. Un risultato non valido è elencato in `rejected` e resta solo sul dispositivo. Un secondo `daily` dello stesso gioco/data diventa `practice` (come in locale) ed è segnalato in `adjusted`. Il pull restituisce al massimo 500 righe per chiamata (`more`). Impostazioni: solo i campi noti; `updatedAt` nel futuro è riportato all'istante attuale.
 
 ## 6. Sincronizzazione nella PWA (`sync.js`)
 
 - Stato in `localStorage` `brainboard:sync:v1`: `{ linked, queue[id], cursor, settingsAt, settingsSentAt, lastSync }`. `data.js` espone `subscribe()` (eventi dopo `saveResult`/`setSettings`) e `mergeResults()` (unione per id).
 - Invio dopo ogni salvataggio (attesa 1,5 s), all'avvio, all'evento `online`, a ogni apertura del profilo; errori di rete → stato "offline", nuovo tentativo dopo 60 s o al prossimo evento; nulla si perde (la coda contiene solo id, i dati restano in `brainboard:results:v1`).
-- Primo accesso su un dispositivo mai collegato: tutti i risultati locali vanno sull'account (unione per `id`, nessuna cancellazione); si scaricano tutti i risultati del server. **Dispositivo già collegato a un altro account:** i dati locali non vengono caricati sul nuovo account (privacy sui telefoni condivisi); si sincronizzano solo le partite nuove.
+- Primo accesso su un dispositivo mai collegato: si scaricano tutti i risultati del server; **le partite locali giocate senza account non partono da sole** (v0.6): il Profilo chiede «Vuoi aggiungerle al tuo account?» (`acceptGuest` → in coda, unione per `id`; `declineGuest` → restano solo sul dispositivo). Gli id in attesa sono in `brainboard:sync:v1` (`guest`). **Dispositivo già collegato a un altro account:** i dati locali non vengono caricati sul nuovo account (privacy sui telefoni condivisi); si sincronizzano solo le partite nuove.
 - Impostazioni: vince la modifica più recente (`updatedAt`); impostazioni locali mai modificate dalla v0.5 contano come le più vecchie (un nuovo telefono riceve quelle dell'account); preferiti sconosciuti filtrati prima dell'invio.
 - Profilo → "Dati su questo dispositivo" → **"Cancella i dati da questo dispositivo"** (visibile anche senza account, con conferma): se c'è una sessione esegue prima il logout, poi `clearDeviceData()` di `data.js` rimuove solo le chiavi `brainboard:*` (risultati, impostazioni, profilo, coda di sincronizzazione). L'account sul server e i suoi dati restano.
 - `logout` lascia i dati sul dispositivo e il collegamento (la coda andrà allo stesso account). "Elimina account" chiede di digitare il nome utente, cancella sul server e azzera il collegamento; i dati locali restano.
