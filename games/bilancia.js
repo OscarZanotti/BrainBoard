@@ -7,7 +7,8 @@ const TOKENS=[
  {name:'Rombo',symbol:'◆',color:'#a35b36',bg:'#f6e5d7'},
  {name:'Stella',symbol:'★',color:'#a47b28',bg:'#fbefcc'},
  {name:'Quadrato',symbol:'■',color:'#705b9c',bg:'#eee8f9'},
- {name:'Luna',symbol:'☾',color:'#407d68',bg:'#def1e7'}
+ {name:'Luna',symbol:'☾',color:'#407d68',bg:'#def1e7'},
+ {name:'Triangolo',symbol:'▲',color:'#b8758d',bg:'#f3dfe7'}
 ];
 function rng(seed) {
  let s=(Number(seed)>>>0)||0xe67142;
@@ -34,10 +35,11 @@ export function countSolutions(puzzle){
  enumerate([]);return count;
 }
 export function createPuzzle(seed,difficulty="normal"){
- if(difficulty==="easy"||difficulty==="hard"){
-   const random=rng(seed),size=difficulty==="easy"?3:5;
+ if(difficulty!=="normal"){
+   const random=rng(seed),size=difficulty==="beginner"?2:difficulty==="easy"?3:difficulty==="expert"?6:5;
    const order=shuffled(Array.from({length:size},(_,i)=>i),random);
    const solution=[];order.forEach((shape,i)=>solution[shape]=i+1);
+   if(size===2)return {solution,clues:[{type:"lt",a:order[0],b:order[1]}]};
    if(size===3)return {solution,clues:shuffled([{type:"lt",a:order[0],b:order[1]},{type:"lt",a:order[1],b:order[2]}],random)};
    // Construct a pool of true relations and remove redundant clues until irreducible.
    const pool=[];
@@ -119,6 +121,7 @@ function shapePoly(kind, cx, cy, r) {
   if (kind === 1) return [[cx, cy - r * 1.12], [cx + r * .82, cy], [cx, cy + r * 1.12], [cx - r * .82, cy]];
   if (kind === 2) return ring(10, (a, k) => { const rr = k % 2 ? r * .46 : r * 1.12; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr + r * .08]; });
   if (kind === 3) { const q = r * .84; return [[cx - q, cy - q], [cx + q, cy - q], [cx + q, cy + q], [cx - q, cy + q]]; }
+  if (kind === 5) return [[cx,cy-r],[cx+r,cy+r*.82],[cx-r,cy+r*.82]];
   const pts = []; // luna: arco esterno e arco interno spostato
   for (let k = 0; k <= 12; k++) { const a = Math.PI * (.3 + 1.4 * k / 12); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
   for (let k = 12; k >= 0; k--) { const a = Math.PI * (.42 + 1.16 * k / 12); pts.push([cx + r * .42 + Math.cos(a) * r * .82, cy - r * .06 + Math.sin(a) * r * .82]); }
@@ -173,97 +176,112 @@ function hint(clue) {
   return `${tokenName(a)} e ${tokenName(b)} insieme pesano quanto ${tokenName(c)}.`;
 }
 
-function create(container, ctx) {
-  addCss('bilancia', STYLE);
-  const puzzle = createPuzzle(ctx.seed, ctx.difficulty), size = puzzle.solution.length, weights = Array(size).fill(0);
-  const nClues = puzzle.clues.length, rowsN = Math.ceil(nClues / 2), VH = rowsN * PH, ar = PW * 2 / VH;
-  const p = paper(container, { cls: 'bip bil-root', category: 'logica', aspect: ar, note: `Dai a ogni forma un peso da 1 a ${size}, senza ripeterlo. Le ${nClues} bilance sono gli indizi.` });
-  const svg = el('svg', { class: 'bil-scales', viewBox: `0 0 ${PW * 2} ${VH}`, 'aria-hidden': 'true' });
-  svg.style.setProperty('--ar', ar.toFixed(3));
-  const list = h('ol', 'sr bil-clues', null, { 'aria-label': 'Indizi della bilancia' });
-  puzzle.clues.forEach(c => list.append(h('li', 'bil-clue', hint(c))));
-  p.board.append(svg, list);
-  function drawBoard(solved) {
-    if (!canDraw()) return;
-    svg.replaceChildren();
-    puzzle.clues.forEach((c, k) => {
-      const row = Math.floor(k / 2), lastAlone = k === nClues - 1 && nClues % 2 === 1;
-      const ox = lastAlone ? PW / 2 : (k % 2) * PW, oy = row * PH, pen = new Pen(material().pen, 'bil' + k + c.type);
-      const gk = el('g', {}, svg);
-      if (c.type === 'lt') drawScale(gk, pen, ox, oy, k + 1, [c.a], [c.b], 1, solved);
-      else if (c.type === 'next') drawScale(gk, pen, ox, oy, k + 1, [c.a, 'w'], [c.b], 0, solved);
-      else if (c.type === 'double') drawScale(gk, pen, ox, oy, k + 1, [c.a, c.a], [c.b], 0, solved);
-      else drawScale(gk, pen, ox, oy, k + 1, [c.a, c.b], [c.c], 0, solved);
-    });
-  }
-  drawBoard(false);
-
-  const table = h('div', 'bil-table', null, { role: 'group', 'aria-label': 'Assegna i pesi' });
-  let done = false, moves = 0, errors = 0;
-  const rows = TOKENS.slice(0, size).map((token, i) => {
-    const row = h('div', 'bil-row');
-    const glyph = el('svg', { class: 'bil-glyph', viewBox: '0 0 40 40', 'aria-hidden': 'true' });
-    const rule = el('svg', { class: 'bil-rule', viewBox: '0 0 300 4', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-    const choices = h('div', 'bil-choices', null, { role: 'group', 'aria-label': `Peso ${token.name}` });
-    choices.style.setProperty('grid-template-columns', `repeat(${size},minmax(0,1fr))`);
-    const buttons = Array.from({ length: size }, (_, j) => j + 1).map(n => {
-      const b = h('button', 'bil-choice', null, { type: 'button', 'aria-label': `${token.name}, peso ${n}` });
-      b.dataset.shape = i; b.dataset.weight = n;
-      const ringSvg = el('svg', { class: 'bil-ring', viewBox: '0 0 60 44', 'aria-hidden': 'true' });
-      b.append(ringSvg, h('span', '', String(n))); b.ringSvg = ringSvg;
-      b.addEventListener('click', () => {
-        if (done) return;
-        weights[i] = weights[i] === n ? 0 : n; moves++;
-        if (weights[i] && weights.filter(w => w === n).length > 1) ctx.feedback?.('wrong');
-        render();
-      });
-      choices.append(b); return b;
-    });
-    row.append(glyph, choices, rule); table.append(row);
-    if (canDraw()) {
-      const pen = new Pen(material().pen, 'bilg' + i);
-      drawShape(glyph, pen, i, 20, 20, 12.5, { w: 1.1 });
-      ink(rule, pen.line(0, 2, 300, 2, { passes: 1, j: .4 }), { color: 'var(--ink-soft)', opacity: .35 }).forEach(e => e.setAttribute('vector-effect', 'non-scaling-stroke'));
-    }
-    return { row, buttons };
-  });
-  const tools = h('div', 'row-words bil-tools');
-  const reset = wordButton('azzera', 'bireset', { cls: 'small bil-reset' });
-  const check = wordButton('verifica', 'bicheck', { cls: 'big bil-check' });
-  reset.setAttribute('aria-label', 'Azzera i pesi'); check.setAttribute('aria-label', 'Verifica i pesi');
-  tools.append(reset, check);
-  p.tools.append(table, tools);
-
-  const duplicate = () => weights.filter(Boolean).length !== new Set(weights.filter(Boolean)).size;
-  const ringState = [];
-  function render(message = '', error = false) {
-    const dup = duplicate(), filled = weights.filter(Boolean).length;
-    rows.forEach(({ row, buttons }, i) => {
-      row.classList.toggle('bil-complete', done);
-      buttons.forEach((b, j) => {
-        const selected = weights[i] === j + 1, isDup = selected && weights.filter(w => w === j + 1).length > 1;
-        b.classList.toggle('bil-selected', selected); b.classList.toggle('bil-duplicate', isDup);
-        b.setAttribute('aria-pressed', String(selected)); b.disabled = done;
-        const st = isDup ? 'd' : selected ? 's' : '', k = i * size + j;
-        if (ringState[k] === st || !canDraw()) return;
-        ringState[k] = st; b.ringSvg.replaceChildren();
-        if (!st) return;
-        const pen = new Pen(material().pen, 'bring' + k + st);
-        ink(b.ringSvg, pen.circle(30, 22, 17, 15.5, { passes: 1 }), { color: st === 'd' ? 'var(--red)' : 'var(--ai)', scale: 1.25 * lineW(), trace: { dur: .25 } });
-        if (st === 'd') ink(b.ringSvg, pen.curve([[19, 39], [25, 36], [31, 40], [37, 36], [42, 39]], { passes: 1 }), { color: 'var(--red)', scale: lineW() });
-      });
-    });
-    p.say(message || (done ? 'Bilancia in equilibrio!' : dup ? 'Hai dato lo stesso peso a più forme.' : filled === size ? 'Tutti i pesi assegnati: verifica.' : `${filled} di ${size} pesi · ${moves} ${moves === 1 ? 'mossa' : 'mosse'}`), error || (dup && !done));
-    check.disabled = done || filled !== size; reset.disabled = done || filled === 0;
-  }
-  check.addEventListener('click', () => {
-    if (done || weights.some(w => !w)) return; moves++;
-    if (isSolved(puzzle, weights)) { done = true; render(); drawBoard(true); ctx.complete({ moves, errors }); }
-    else { errors++; ctx.feedback?.('wrong'); const valid = puzzle.clues.filter(c => clueSatisfied(c, weights)).length; render(duplicate() ? 'Ogni peso va usato una sola volta.' : `${valid} di ${puzzle.clues.length} indizi rispettati. Rileggili e riprova.`, true); }
-  });
-  reset.addEventListener('click', () => { if (done) return; const filled = weights.filter(Boolean).length; if (!filled) return; moves += filled; weights.fill(0); render('Pesi azzerati.'); });
-  render();
-  return () => { p.destroy(); };
+// Rank the shapes from heaviest to lightest across linked scales.
+// Every neighbouring pair must lean up to the right; before verification
+// the beams stay neutral so the UI never leaks which scales are correct.
+export function scaleMatches(puzzle, order){
+  return order.slice(0,-1).filter((a,i)=>a!==null&&order[i+1]!==null&&puzzle.solution[a]>puzzle.solution[order[i+1]]).length;
 }
+export function solvedScales(puzzle,order){
+  return order.length===puzzle.solution.length&&new Set(order).size===order.length&&order.every(i=>Number.isInteger(i)&&i>=0&&i<order.length)&&scaleMatches(puzzle,order)===order.length-1;
+}
+function create(container, ctx) {
+  addCss('bilancia', STYLE+`
+  .bip{max-width:760px;height:auto}
+  .bip .pp-board{display:block;flex:0 0 auto;aspect-ratio:auto;max-height:none;min-height:0;container-type:normal}
+  .bip .scale-layout{width:100%;display:flex;flex-direction:column;gap:10px;margin:0 auto}
+  .bip .scale-clues{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,45%),1fr));gap:5px 12px;color:var(--ink-soft)}
+  .bip .scale-clue{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;text-align:center;min-width:0;font-size:clamp(13px,1.9vmin,17px)}
+  .bip .scale-clue-picture{width:100%;max-width:185px;aspect-ratio:150/82;overflow:visible}
+  .bip .scale-clue-label{line-height:1.25}
+  .bip .scale-section-title{margin:2px 0;font:calc(21px*var(--note-k))/1.1 var(--f-note);color:var(--ink);text-align:center}
 
-export const game={id:'bilancia',title:'Bilancia',subtitle:'Deduzione in equilibrio',description:'Deduci il peso di ogni forma dagli indizi.',icon:'⚖',accent:'#aa773f',category:'logica',create};
+  .bip .scale-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,45%),1fr));gap:8px;justify-items:center}
+  .bip .scale-card{position:relative;width:100%;max-width:230px;aspect-ratio:140/116;border:1px dashed #e6ebd240;border-radius:4px}
+  .bip .scale-card>svg{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+  .bip .scale-card .scale-place{position:absolute;z-index:1;left:26.43%;top:43.1%;transform:translate(-50%,-50%);width:clamp(44px,6vmin,60px);height:clamp(44px,6vmin,60px);display:grid;place-items:center;font-size:clamp(24px,4.7vmin,39px);border:1px dashed var(--a);border-radius:5px;background:#1a332e;color:var(--ai);transition:top .28s}
+  .bip .scale-card .scale-place:last-of-type{left:73.57%}
+  .bip .scale-card.solved .scale-place:first-of-type{top:71.55%}
+  .bip .scale-card.solved .scale-place:last-of-type{top:14.66%}
+  .bip .scale-bank{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .bip .scale-token{width:clamp(44px,6vmin,60px);height:clamp(44px,6vmin,60px);display:grid;place-items:center;font-size:clamp(25px,4vmin,38px);border:1px dashed var(--ink-soft);border-radius:5px;touch-action:manipulation;color:var(--ai)}
+  .bip .scale-glyph{display:block;width:85%;height:85%;pointer-events:none}
+  .bip .scale-token[aria-pressed=true],.bip .scale-place[aria-pressed=true]{outline:2px solid #f3cc81;outline-offset:-3px}
+  .bip .scale-token.used{opacity:.5}
+  .bip .scale-tools{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+  `);
+  const puzzle=createPuzzle(ctx.seed,ctx.difficulty),size=puzzle.solution.length;
+  const order=Array(size).fill(null),buttons=[],cards=[];
+  let chosen=null,done=false,moves=0,errors=0;
+  const p=paper(container,{cls:'bip bil-root',category:'logica',aspect:1.55,note:'Dagli indizi deduci il peso relativo. Scegli una forma e tocca un piatto. Le posizioni condivise si aggiornano insieme. Premi Verifica: tutte le bilance devono salire di 45° verso destra.'});
+  const layout=h('div','scale-layout'),clues=h('ul','scale-clues',null,{'aria-label':'Indizi della bilancia'});
+  layout.append(h('h2','scale-section-title','Indizi'));
+  puzzle.clues.forEach((c,k)=>{
+    const item=h('li','scale-clue');
+    if(canDraw()){
+      const svg=el('svg',{class:'scale-clue-picture',viewBox:`0 0 ${PW} ${PH}`,'aria-hidden':'true'},item);
+      const pen=new Pen(material().pen,'bil'+k+c.type);
+      if(c.type==='lt')drawScale(svg,pen,0,0,k+1,[c.a],[c.b],1,false);
+      else if(c.type==='next')drawScale(svg,pen,0,0,k+1,[c.a,'w'],[c.b],0,false);
+      else if(c.type==='double')drawScale(svg,pen,0,0,k+1,[c.a,c.a],[c.b],0,false);
+      else drawScale(svg,pen,0,0,k+1,[c.a,c.b],[c.c],0,false);
+    }
+    item.append(h('span','scale-clue-label',hint(c)));
+    clues.append(item);
+  });
+  layout.append(clues,h('h2','scale-section-title','Le tue bilance'));
+  const scaleCards=h('div','scale-cards');layout.append(scaleCards);p.board.append(layout);
+  function slot(pos){
+    const b=h('button','scale-place','?',{type:'button','aria-label':`Posizione ${pos+1}`});
+    b.addEventListener('click',()=>{if(done)return;if(chosen!==null){place(chosen,pos);}else if(order[pos]!==null){chosen=order[pos];render();}});
+    buttons.push({b,pos});return b;
+  }
+  for(let i=0;i<size-1;i++){
+    const card=h('div','scale-card'),svg=el('svg',{viewBox:'0 0 140 116','aria-hidden':'true'},card);
+    card.append(slot(i),slot(i+1));scaleCards.append(card);cards.push({card,svg});
+  }
+  function paintToken(b,i){
+    b.textContent=i===null?'?':TOKENS[i].symbol;
+    if(i===null||!canDraw())return;
+    b.replaceChildren();
+    const glyph=el('svg',{class:'scale-glyph',viewBox:'0 0 40 40','aria-hidden':'true'},b);
+    drawShape(glyph,new Pen(material().pen,'bilancia-icon-'+i),i,20,20,15,{color:'var(--ai)',fill:'var(--a)'});
+  }
+  const bank=h('div','scale-bank',null,{role:'group','aria-label':'Forme da collocare'});
+  const tokens=TOKENS.slice(0,size).map((token,i)=>{
+    const b=h('button','scale-token',token.symbol,{type:'button','aria-label':token.name,'aria-pressed':'false'});
+    paintToken(b,i);b.addEventListener('click',()=>{if(!done){chosen=chosen===i?null:i;render();}});bank.append(b);return b;
+  });
+  const tools=h('div','scale-tools'),check=wordButton('Verifica','bil-check',{cls:'big'}),reset=wordButton('Svuota','bil-reset',{cls:'small'});
+  tools.append(check,reset);p.tools.append(bank,tools);
+  function drawBeam(svg,success,i){
+    if(!canDraw())return;svg.replaceChildren();
+    const pen=new Pen(material().pen,'scale'+i),y=70,d=success?33:0;
+    ink(svg,pen.line(37,y+d,103,y-d,{passes:2,w:1.9}),{color:success?'var(--ai)':'var(--ink)'});
+    for(const [x,ey] of [[37,y+d],[103,y-d]]) {
+      ink(svg,[...pen.line(x,ey,x,ey-7,{passes:1}),...pen.curve([[x-18,ey-9],[x-8,ey-7],[x+8,ey-7],[x+18,ey-9]],{passes:1,j:.3})],{color:'var(--ink)'});
+    }
+    ink(svg,pen.curve([[52,112],[70,74],[88,112],[52,112]],{closed:true,passes:1,w:1.2}),{color:'var(--ink-soft)'});
+    ink(svg,pen.circle(70,y,3,3,{passes:1}),{color:'var(--ink)'});
+  }
+  function render(msg='',bad=false){
+    buttons.forEach(({b,pos})=>{const i=order[pos];paintToken(b,i);b.disabled=done;b.setAttribute('aria-label',`Posizione ${pos+1}: ${i===null?'vuota':TOKENS[i].name}`);b.setAttribute('aria-pressed',String(i!==null&&chosen===i));});
+    tokens.forEach((b,i)=>{b.setAttribute('aria-pressed',String(chosen===i));b.classList.toggle('used',order.includes(i));b.disabled=done;});
+    cards.forEach(({card,svg},i)=>{card.classList.toggle('solved',done);drawBeam(svg,done,i);});
+    check.disabled=done||order.includes(null)||(ctx.remainingChecks?.()??1)===0;reset.disabled=done||order.every(i=>i===null);
+    p.say(msg||`${order.filter(i=>i!==null).length} di ${size} forme posizionate`,bad);
+  }
+  function place(shape,pos){const old=order.indexOf(shape);if(old!==pos){if(old>=0)order[old]=order[pos];order[pos]=shape;moves++;}chosen=null;render();}
+  check.addEventListener('click',()=>{
+    if(done||order.includes(null)||ctx.verify?.()===false)return;
+    moves++;
+    if(solvedScales(puzzle,order)){done=true;render('Tutte le bilance inclinate di 45°!');ctx.complete({moves,errors,holdMs:1400});return;}
+    errors++;ctx.feedback?.('wrong');const n=scaleMatches(puzzle,order);
+    const left=ctx.remainingChecks?.()??0;
+    render(`${n} di ${size-1} bilance corrette. ${left?left+' verifiche rimaste.':'Verifiche esaurite: esci e riprova.'}`,true);
+  });
+  reset.addEventListener('click',()=>{if(!done){order.fill(null);chosen=null;moves++;render();}});
+  ctx.setHint?.(()=>{const desired=Array.from({length:size},(_,i)=>i).sort((a,b)=>puzzle.solution[b]-puzzle.solution[a]);const i=order.findIndex((v,i)=>v!==desired[i]);if(i<0){p.say('L’ordine è corretto: premi Verifica.');return true;}place(desired[i],i);p.say(`Indizio: ${TOKENS[desired[i]].name} nella posizione ${i+1}.`);return true;});
+  render();return ()=>p.destroy();
+}
+export const game={id:'bilancia',title:'Bilancia',subtitle:'Deduzione in equilibrio',description:'Disponi le icone sui piatti e inclina tutte le bilance di 45°.',icon:'⚖',accent:'#aa773f',category:'logica',create};

@@ -24,8 +24,8 @@ const range = (n, fn) => Array.from({length:n}, (_, i) => fn(i));
 export function generatePuzzle(seed = 0, difficulty = 'normal') {
   const random = rng(seed);
   const integer = (low, high) => low + Math.floor(random() * (high - low + 1));
-  const easy=difficulty==='easy', hard=difficulty==='hard';
-  const types = easy ? ['increase','decrease','increase'] : hard
+  const easy=['beginner','easy'].includes(difficulty), hard=['hard','expert'].includes(difficulty);
+  const types = difficulty==='beginner'?['increase','decrease']:difficulty==='expert'?['stairs','alternate','double','fibonacci','multiplyadd','interleave','triangular','multiplyadd','interleave']:easy ? ['increase','decrease','increase'] : hard
     ? ['stairs','alternate','double','fibonacci','multiplyadd','interleave','triangular']
     : ['increase', 'decrease', 'alternate', 'double', 'stairs'];
   const rounds = types.map((type, ordinal) => {
@@ -198,6 +198,7 @@ function create(container, ctx) {
     choices.querySelectorAll('.srp-choice')[0]?.focus?.({ preventScroll: true });
   }
 
+  ctx.setHint?.(()=>{if(finished)return false;const r=puzzle.rounds[index];p.say(`La regola: ${r.hint} Il valore mancante è ${r.answer}.`);return true;});
   function render() {
     const round = puzzle.rounds[index], len = round.sequence.length;
     counter.textContent = `serie ${index + 1} di ${puzzle.rounds.length}`;

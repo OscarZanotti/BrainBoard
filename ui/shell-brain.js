@@ -68,7 +68,7 @@ export function drawBrain(g, m, o = {}) {
   const fills = el('g', { class: 'brain-fills' }, g);
   const lines = el('g', { class: 'brain-lines' }, g);
   if (m.pen.smudge) raw(lines, smooth(O.filter((_, i) => i % 4 === 0), true), { w: 8, opacity: 0.07, cls: 'smudge' });
-  if (m.id === 'quadretti') // un primo tentativo cancellato con la gomma
+  if (m.id === 'chalk') // un primo tentativo cancellato con la gomma
     ink(lines, new Pen(m.pen, 'ghost').curve(OUT.map(([x, y]) => [x * 0.97 + 9, y * 0.97 + 4]), { closed: true, passes: 1, j: 2 }), { opacity: 0.13, color: 'var(--ink-soft)' });
   ink(lines, pen.curve(O.filter((_, i) => i % 2 === 0), { closed: true, w: 1.5, per: 1 }), { trace: T(0, 0.75) });
   const sub = [[central, 0.35], [sylv, 0.45], [po, 0.55], [broca, 0.6]];

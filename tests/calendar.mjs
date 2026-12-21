@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { dateKey, parseDay, playableDay, weekStart, monthDays, monthOffset, calendarStep, normalizeView,calendarRoute } from '../calendar.js';
+const now='2026-12-21';
+assert.equal(dateKey(weekStart(parseDay('2026-12-27'))),'2026-12-21');
+assert.equal(dateKey(weekStart(parseDay('2027-01-01'))),'2026-12-28');
+assert.equal(monthDays(parseDay('2024-02-01')),29);
+assert.equal(monthDays(parseDay('2026-02-01')),28);
+assert.equal(monthOffset(parseDay('2026-12-01')),1);
+assert.equal(parseDay('2026-02-30'),null);
+assert.equal(playableDay('2026-12-22',now),now);
+assert.equal(calendarStep('2026-03-31','month',-1,now),'2026-02-28');
+assert.equal(calendarStep('2024-02-29','year',1,now),'2025-02-28');
+assert.equal(calendarStep(now,'day',1,now),null);
+assert.equal(calendarStep(now,'week',1,now),null);
+assert.equal(calendarStep('2026-12-20','week',1,now),now);
+assert.equal(calendarStep('2026-11-30','month',1,now),now);
+assert.equal(calendarStep('2025-12-31','year',1,now),now);
+assert.equal(calendarStep('1900-01-01','year',-1,now),null);
+assert.equal(normalizeView('junk'),'month');
+assert.equal(calendarRoute(now,'day'),'calendar/2026-12-21/day');
+console.log('Calendar: civil date, Monday start, leap year, boundary, view and future-date assertions passed.')

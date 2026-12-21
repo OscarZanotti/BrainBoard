@@ -24,7 +24,7 @@ function rng(seed) {
 }
 export function generatePuzzle(seed=1,difficulty='normal') {
   const random = rng(seed);
-  const hard=difficulty==='hard',easy=difficulty==='easy';
+  const hard=['hard','expert'].includes(difficulty),easy=['beginner','easy'].includes(difficulty);
   // Near-identical but visually distinct symbols for advanced scanning.
   const motifs = hard ? [
     [{sign:'↙',name:'freccia verso il basso a sinistra'},{sign:'↘',name:'freccia verso il basso a destra'}],
@@ -40,8 +40,8 @@ export function generatePuzzle(seed=1,difficulty='normal') {
     const j = Math.floor(random() * (i+1));
     [motifs[i],motifs[j]] = [motifs[j],motifs[i]];
   }
-  return motifs.slice(0,easy?3:hard?7:5).map((pair, r) => {
-    const side = easy?3:hard?5:r < 2 ? 3 : 4;
+  return motifs.slice(0,difficulty==='beginner'?2:easy?3:difficulty==='expert'?8:hard?7:5).map((pair, r) => {
+    const side = difficulty==='expert'?6:easy?3:hard?5:r < 2 ? 3 : 4;
     const flip = random() < 0.5;
     const base = pair[flip ? 1 : 0], odd = pair[flip ? 0 : 1];
     const target = Math.floor(random() * side * side);
@@ -138,6 +138,7 @@ function create(container,ctx) {
   const head = h('div', 'lmp-head'), count = h('span', 'lampo-count'), progress = h('span', 'lmp-progress', null, { 'aria-hidden': 'true' });
   head.append(count, progress); p.tools.append(head);
   let cells = [], g = null, sq = null, off = () => {};
+  ctx.setHint?.(()=>{if(done||locked)return false;const r=rounds[current],i=r.target;p.say(`Guarda riga ${Math.floor(i/r.side)+1}, colonna ${i%r.side+1}.`);return true;});
   function newRound() {
     const round = rounds[current], side = round.side;
     off();

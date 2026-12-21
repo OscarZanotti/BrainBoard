@@ -20,3 +20,11 @@
 !/fonts/
 /fonts/*
 !/fonts/*.woff2
+!/calendar.js
+!/scoring.js
+!/account.js
+!/demo-api.js
+!/demo-progress.js
+!/legal.js
+!/legal-config.js
+!/fonts/OFL-*.txt

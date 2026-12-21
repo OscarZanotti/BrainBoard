@@ -71,9 +71,9 @@ function shuffle(values,r) {
 }
 export function generatePuzzle(seed=0,difficulty='normal') {
   const r=rng(seed);
-  const easy=difficulty==='easy',hard=difficulty==='hard';
+  const easy=['beginner','easy'].includes(difficulty),hard=['hard','expert'].includes(difficulty);
   const pool=easy?WORDS.filter(([word])=>word.length<=5):hard?ADVANCED_WORDS:WORDS;
-  return {rounds:shuffle(pool,r).slice(0,easy?2:hard?4:3).map(([answer,clue])=>{
+  return {rounds:shuffle(pool,r).slice(0,difficulty==='beginner'?1:easy?2:difficulty==='expert'?5:hard?4:3).map(([answer,clue])=>{
     let letters=shuffle([...answer],r);
     if(letters.join('')===answer) {
       const j=letters.findIndex(c=>c!==letters[0]);
@@ -206,28 +206,29 @@ export const game={
       b.letterNode.textContent=letter;b.classList.toggle('filled',!!letter);
       b.disabled=(!letter)||solvedRound||done;
       b.setAttribute('aria-label',`Posizione ${i+1}: ${letter||'vuota'}${letter&&!solvedRound?', rimuovi lettera':''}`);
-      paintSlot(i,solvedRound?'ok':wrongShown&&full?'bad':i===selected.length?'next':letter?'filled':'');
+      paintSlot(i,solvedRound?'ok':i===selected.length?'next':letter?'filled':'');
     });
     p.say(statusMessage || `Trovate ${roundIndex} di ${rounds.length} parole`, tone==='wrong');
     label(check,solvedRound?'prossima parola →':'verifica');check.setAttribute('aria-label',solvedRound?'Prossima parola':'Verifica la parola');
-    check.disabled=done||(!solvedRound&&selected.length!==round.letters.length);clear.disabled=done||solvedRound||!selected.length;
+    check.disabled=done||(!solvedRound&&(selected.length!==round.letters.length||(ctx.remainingChecks?.()??1)===0));clear.disabled=done||solvedRound||!selected.length;
     check.hidden=done;
     later(()=>check.ring());
   }
   let clueText=null;
   function setClue(t){if(!clueText){clueText=h('span','ana-clue-t');clue.append(clueText);}clueText.textContent=t;}
-  function pick(i){if(done||solvedRound||selected.includes(i))return;selected.push(i);moves++;statusMessage='';tone='';wrongShown=false;render();}
+  function pick(i){if(done||solvedRound||selected.includes(i))return;selected.push(i);moves++;statusMessage='';tone='';wrongShown=false;const round=rounds[roundIndex];if(isSolved(round,selected.map(i=>round.letters[i]))){submit(true);return;}render();}
   function remove(i){if(done||solvedRound||selected[i]===undefined)return;selected.splice(i,1);moves++;statusMessage='';tone='';wrongShown=false;render();}
-  function submit(){
+  function submit(auto=false){
     if(done)return;
     if(solvedRound){roundIndex++;selected=[];solvedRound=false;statusMessage='';tone='';wrongShown=false;prepare();return;}
     const round=rounds[roundIndex];if(selected.length!==round.letters.length)return;
-    moves++;
-    if(!isSolved(round,selected.map(i=>round.letters[i]))) {errors++;ctx.feedback?.('wrong');tone='wrong';wrongShown=true;statusMessage='Non è la parola giusta: riordina.';render();return;}
+    if(auto!==true){if(ctx.verify?.()===false)return;moves++;}
+    if(!isSolved(round,selected.map(i=>round.letters[i]))) {errors++;ctx.feedback?.('wrong');tone='wrong';wrongShown=true;const n=selected.filter((v,i)=>round.letters[v]===round.answer[i]).length;statusMessage=`${n} di ${round.letters.length} lettere nella posizione giusta. ${ctx.remainingChecks?.()??0} verifiche rimaste.`;render();return;}
     solvedRound=true;tone='good';statusMessage='Parola corretta!';wrongShown=false;
     if(roundIndex===rounds.length-1){done=true;statusMessage='Tutte le parole ritrovate!';render();ctx.complete({moves,errors});return;}ctx.feedback?.('correct');render();
   }
   function onKey(event){if(done||solvedRound||event.ctrlKey||event.metaKey||event.altKey)return;const letter=event.key.toUpperCase();if(event.key==='Backspace'&&selected.length){event.preventDefault();remove(selected.length-1);}else if(event.key==='Enter'&&selected.length===rounds[roundIndex].letters.length){event.preventDefault();submit();}else if(/^[A-Z]$/.test(letter)){const i=rounds[roundIndex].letters.findIndex((v,i)=>v===letter&&!selected.includes(i));if(i>=0){event.preventDefault();pick(i);}}}
+  ctx.setHint?.(()=>{if(done||solvedRound)return false;const round=rounds[roundIndex],i=round.answer.split('').findIndex((v,i)=>v!==round.letters[selected[i]]);if(i<0)return false;p.say(`In posizione ${i+1} va la lettera ${round.answer[i]}.`);return true;});
   p.root.addEventListener('keydown',onKey);prepare();
   return ()=>{done=true;p.root.removeEventListener?.('keydown',onKey);p.destroy();};
  }

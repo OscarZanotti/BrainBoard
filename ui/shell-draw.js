@@ -68,6 +68,14 @@ const DRAW = {
     if (v === 'settings') { ink(svg, p.circle(15, 15, 6, 6, { passes: 1 })); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; ink(svg, p.line(15 + Math.cos(a) * 8, 15 + Math.sin(a) * 8, 15 + Math.cos(a) * 12, 15 + Math.sin(a) * 12, { passes: 1 })); } }
   },
   // la cartellina del gioco: linguetta sfalsata e corpo con una velatura del colore dell'area
+  chalkcard(b, M) {
+    const {s,w,h} = overlay(b, 'fart');
+    const p = new Pen(M.pen, 'chalk-card-' + b.dataset.game);
+    const c = areaColor(b.dataset.area);
+    ink(s, p.rect(3, 3, w-6, h-6, {passes:1,w:.85}), {color:c,opacity:.66});
+    ink(s, p.line(14, 33, w-15, 32, {passes:1,w:.48}), {color:c,opacity:.38});
+    raw(s, p.hatch([[5,8],[9,8],[10,h-8],[5,h-8]], {gap:3,zigzag:true}), {color:c,w:2,opacity:.75});
+  },
   folder(b, M) {
     const ftab = b.querySelector('.ftab'), i = Number(b.dataset.i) || 0, a = b.dataset.area;
     const { w: W, h: H } = box(b), tw = Math.min(150, ftab.offsetWidth + 34), tx0 = 6 + (i % 3) * ((W - tw - 12) / 2);
@@ -123,6 +131,12 @@ const DRAW = {
     el('text', { x: 24, y: 12, 'font-size': 14 }, svg).textContent = `max ${fmt(max)}`;
   },
   // calendario: righe e colonne a mano, crocette sui giorni giocati, oggi cerchiato, giorno scelto evidenziato
+  chalkgrid(grid, M) {
+    const {s,w,h}=overlay(grid,'cal-chalk-lines'), rows=Number(grid.dataset.rows)||1;
+    const pen=new Pen(M.pen,'chalk-calendar-'+grid.dataset.seed);
+    for(let i=0;i<=7;i++){const x=Math.max(1,Math.min(w-1,i*w/7));ink(s,pen.line(x,1,x,h-1,{passes:1,w:.75,j:.55}),{opacity:.42});}
+    for(let i=0;i<=rows;i++){const y=Math.max(1,Math.min(h-1,i*h/rows));ink(s,pen.line(1,y,w-1,y,{passes:1,w:.75,j:.55}),{opacity:.42});}
+  },
   calgrid(cal, M) {
     const grid = cal.querySelector('.cal-grid'), first = grid.querySelector('.day, .day-blank');
     const { s, w, h } = overlay(cal, 'cg'), p = new Pen(M.pen, 'cal' + cal.dataset.month);
@@ -155,6 +169,14 @@ const DRAW = {
     const pen = new Pen(M.pen, 'copertina' + M.id), animate = !!T(0, 1);
     const bg = el('g', { transform: 'translate(10 76) scale(.95)' }, svg);
     const br = drawBrain(bg, M, { trace: animate });
+    if (animate) {
+      const outline = bg.querySelector('.brain-lines path.trace');
+      if (outline) {
+        const nib = el('g', {class:'chalk-nib', 'aria-hidden':'true'}, bg);
+        el('rect', {x:0,y:-4,width:22,height:8,rx:2,fill:'#f1ead6',stroke:'#c0b9a2','stroke-width':.5,transform:'rotate(-35)'}, nib);
+        el('animateMotion', {path:outline.getAttribute('d'), dur:'.75s', rotate:'auto', fill:'freeze'}, nib);
+      }
+    }
     Object.values(br.fills).forEach(f => f.classList.add('on'));
     Object.values(br.fills).forEach((f, k) => f.querySelectorAll('.trace,.fade').forEach(q => q.style.setProperty('--d', (.75 + k * .1) + 's')));
     const LBL = { logica: [62, 24, 104, 110], numeri: [196, 18, 232, 92], visuale: [338, 30, 344, 140], parole: [58, 414, 76, 206], memoria: [200, 418, 196, 236] };

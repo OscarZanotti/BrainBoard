@@ -1,3 +1,9 @@
+# Anteprima alternativa: Chalk Edition
+
+Questa branch contiene il prototipo Codex (account e sincronizzazione demo, non produzione). [Avvio, specifica, QA e integrazione](docs/CHALK-CODEX.md).
+
+---
+
 # BrainBoard
 
 **Il quaderno — v0.4 (in integrazione sul branch `feature/quaderno`)** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. La v0.3 «Quiet Play» resta quella pubblicata su `main` finché il proprietario non autorizza il rilascio.

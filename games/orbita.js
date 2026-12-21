@@ -80,8 +80,8 @@ export function countSolutions(puzzle, limit = 2) {
 }
 
 export function generatePuzzle(seed = 1, difficulty = "normal") {
-  const SIZE=difficulty==="easy"?3:difficulty==="hard"?6:4, TOTAL=SIZE*SIZE;
-  const target=difficulty==="easy"?5:difficulty==="hard"?10:7;
+  const SIZE=["beginner","easy"].includes(difficulty)?3:["hard","expert"].includes(difficulty)?6:4, TOTAL=SIZE*SIZE;
+  const target=difficulty==="beginner"?7:difficulty==="easy"?5:difficulty==="hard"?14:difficulty==="expert"?8:7;
   const rand = randomGenerator(seed ^ 0x53F31);
   // A bounded shuffle ensures a balanced board with no empty/full rows.
   let solution;
@@ -231,6 +231,7 @@ function create(container, ctx) {
     g.mark(0, (mg, pn) => drawPlanet(mg, pn, M + c * .5, M + c * .5, c * .62, { color: 'var(--ink-soft)', fill: 'var(--ink-soft)' }));
   }
 
+  ctx.setHint?.(()=>{const i=cells.findIndex((v,i)=>!puzzle.givens[i]&&v!==puzzle.solution[i]);if(i<0)return false;place(i,puzzle.solution[i]);if(!finished)p.say(`Indizio: riga ${Math.floor(i/SIZE)+1}, colonna ${i%SIZE+1}.`);return true;});
   let dragTarget = null;
   function place(i, next) {
     if (finished || puzzle.givens[i] || next === cells[i]) return;

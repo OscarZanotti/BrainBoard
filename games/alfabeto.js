@@ -39,11 +39,11 @@ function shuffle(values,r){const a=[...values];for(let i=a.length-1;i>0;i--){con
 export function sortWords(words){return [...words].sort((a,b)=>a.localeCompare(b,'it'));}
 export function generatePuzzle(seed=0,difficulty='normal'){
  const r=rng(seed);
- const easy=difficulty==='easy',hard=difficulty==='hard';
- const rounds=easy?shuffle(GROUPS.slice(0,10),r).slice(0,2):hard?shuffle(ADVANCED_GROUPS,r).slice(0,4)
+ const easy=['beginner','easy'].includes(difficulty),hard=['hard','expert'].includes(difficulty);
+ const rounds=easy?shuffle(GROUPS.slice(0,10),r).slice(0,difficulty==='beginner'?1:2):hard?shuffle(ADVANCED_GROUPS,r).slice(0,difficulty==='expert'?5:4)
  :[shuffle(GROUPS.slice(0,10),r)[0],...shuffle(GROUPS.slice(10),r).slice(0,2)];
  return {rounds:rounds.map(([category,words],i)=>{
-  let options=shuffle(words,r).slice(0,easy?3:hard?6:i===0?4:5),answer=sortWords(options);
+  let options=shuffle(words,r).slice(0,difficulty==='beginner'?2:easy?3:hard?6:i===0?4:5),answer=sortWords(options);
   if(options.every((w,i)=>w===answer[i]))[options[0],options[1]]=[options[1],options[0]];
   return {category,options,answer};
  })};
@@ -106,76 +106,91 @@ function highlight(node, seed) {
 }
 
 export const game={
- id:'alfabeto',title:'Alfabeto',subtitle:'Dalla A alla Z',description:'Metti in ordine alfabetico le parole, una alla volta.',icon:'A→Z',accent:'#557e99',category:'parole',
+ id:'alfabeto',title:'Alfabeto',subtitle:'Dalla A alla Z',description:'Trascina le parole nelle righe, dalla A alla Z.',icon:'A→Z',accent:'#557e99',category:'parole',
  create(container,ctx){
-  css('alfabeto', STYLE);
+  css('alfabeto', STYLE + `
+    .alfp .alf-slot{width:100%;text-align:left;touch-action:none;cursor:pointer}
+    .alfp .alf-option{touch-action:none}
+    .alfp .alf-option.selected,.alfp .alf-slot.selected{outline:2px dashed var(--ai);outline-offset:-3px}
+    .alfp .alf-slot.drag-target{background:#ffffff16}
+    .alfp .alf-ghost{position:fixed;z-index:1000;pointer-events:none;background:#203d34;border:1px dashed var(--ai);padding:6px 12px;color:var(--ink);border-radius:5px;transform:translate(-50%,-50%);white-space:nowrap}
+    .alfp .alf-foot{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  `);
   const {rounds}=generatePuzzle(ctx.seed,ctx.difficulty);
-  let current=0,placed=[],moves=0,errors=0,lastWrong=-1,solvedRound=false,done=false,message='',tone='';
-  const p=paper(container,{cls:'alfp',category:'parole',note:'Tocca le parole in ordine alfabetico. Se iniziano allo stesso modo, guarda la lettera dopo.'});
+  let current=0,placed=[],moves=0,errors=0,solvedRound=false,done=false,chosen=null,drag=null,ghost=null,suppress=false;
+  const p=paper(container,{cls:'alfp',category:'parole',note:'Trascina una parola sulla riga giusta, oppure selezionala e tocca la riga. Verifica: massimo 5 in tutta la partita.'});
   const head=h('div','alf-head'),caption=h('span','alf-caption'),progress=h('span','alf-progress',null,{'aria-hidden':'true'});head.append(caption,progress);
   const cat=h('p','alf-cat'),category=h('span','');cat.append(category);
-  const slots=h('div','alf-slots',null,{role:'list','aria-label':'Parole in ordine'});
+  const slots=h('div','alf-slots',null,{role:'group','aria-label':'Righe in ordine alfabetico'});
   const bank=h('div','alf-bank',null,{role:'group','aria-label':'Parole tra cui scegliere'});
   p.board.append(head,cat,slots,bank);
-  const foot=h('div','alf-foot');
-  const next=wordButton('prossimo round →','alf-next',{cls:'alf-next'});next.setAttribute('aria-label','Prossimo round');
-  foot.append(next);p.tools.append(foot);
-  let nodes=[],list=[],slotSeen=[],optSeen=[],unHi=()=>{};
+  const foot=h('div','alf-foot'),check=wordButton('Verifica','alf-check',{cls:'alf-next'}),next=wordButton('Prossimo round →','alf-next',{cls:'alf-next'});
+  foot.append(check,next);p.tools.append(foot);
+  let nodes=[],list=[],unHi=()=>{};
   function prepare(){
-    bank.replaceChildren();slots.replaceChildren();list=[];slotSeen=[];optSeen=[];
-    rounds[current].options.forEach((_,i)=>{
-      const s=h('div','alf-slot',null,{role:'listitem'}),num=h('small','',(i+1)+'.'),word=h('span','alf-word','');s.append(num,word);slots.append(s);list.push({s,word});slotSeen.push(null);
+    const round=rounds[current];placed=Array(round.options.length).fill(null);chosen=null;bank.replaceChildren();slots.replaceChildren();list=[];
+    round.options.forEach((_,i)=>{
+      const s=h('button','alf-slot',null,{type:'button'}),num=h('small','',(i+1)+'.'),word=h('span','alf-word','');s.dataset.slot=i;s.append(num,word);slots.append(s);list.push({s,word});
+      s.addEventListener('click',()=>{if(suppress||done||solvedRound)return;if(chosen!==null)assign(chosen,i);else if(placed[i]){chosen=placed[i];render();}});
+      s.addEventListener('pointerdown',e=>startDrag(e,placed[i]));
     });
-    nodes=rounds[current].options.map((word,i)=>{
+    nodes=round.options.map((word,i)=>{
       const b=h('button','alf-option',null,{type:'button'});b.append(h('span','alf-w',word));
-      b.style.setProperty('--rot',((hashStr('alf'+ctx.seed+current+i)%30)/10-1.5).toFixed(1)+'deg');
-      b.addEventListener('click',()=>pick(i));bank.append(b);optSeen.push(null);return b;
+      b.addEventListener('click',()=>{if(suppress||done||solvedRound)return;chosen=chosen===word?null:word;render();});
+      b.addEventListener('pointerdown',e=>startDrag(e,word));bank.append(b);return b;
     });
-    
-    unHi();unHi=highlight(cat,'alfcat'+current);
-    render();
+    unHi();unHi=highlight(cat,'alfcat'+current);render();
   }
-  function paintSlot(i,state){
-    if(slotSeen[i]===state)return;slotSeen[i]=state;
-    const s=list[i].s;s.querySelector?.('svg')?.remove();
-    if(!canDraw())return;
-    const sv=svgBox(s),pen=new Pen(material().pen,'alfl'+current+'-'+i);
-    const hot=state==='next'||state==='ok';ink(sv,pen.line(9,94,99,92,{passes:1,j:.4}),{color:hot?'var(--ai)':'var(--ink-soft)',scale:hot?1.8:1,opacity:hot?.9:.45});
+  function startDrag(e,word){if(!word||done||solvedRound||e.button>0)return;drag={word,x:e.clientX,y:e.clientY,id:e.pointerId,started:false};try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}}
+  function moveDrag(e){
+    if(!drag||drag.id!==e.pointerId)return;
+    if(!drag.started&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
+    if(!drag.started){drag.started=true;ghost=h('div','alf-ghost',drag.word);p.root.append(ghost);}
+    ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';
+    const target=document.elementFromPoint?.(e.clientX,e.clientY)?.closest?.('[data-slot]');
+    list.forEach(({s})=>s.classList.toggle('drag-target',s===target));
   }
-  function paintOpt(i,state){
-    if(optSeen[i]===state)return;optSeen[i]=state;
-    const b=nodes[i];b.querySelectorAll?.('svg').forEach(x=>x.remove());
-    if(!canDraw())return;
-    const sv=svgBox(b),pen=new Pen(material().pen,'alfo'+current+'-'+i);
-    ink(sv,pen.rect(4,8,92,84,{passes:1,j:.5}),{opacity:state==='used'?.35:.75});
-    const w=b.querySelector?.('.alf-w');
-    if(state==='used'&&w)ink(svgBox(w),pen.line(-6,58,106,52,{passes:1,j:.3}),{color:'var(--ink)',scale:1.5,opacity:.8});
-    if(state==='wrong'&&w)ink(svgBox(w),pen.curve([[0,112],[25,104],[50,114],[75,104],[100,112]],{passes:1,j:.3}),{color:'var(--red)',scale:1.5});
+  function endDrag(e){
+    if(!drag||drag.id!==e.pointerId)return;
+    const d=drag;drag=null;ghost?.remove();ghost=null;list.forEach(({s})=>s.classList.remove('drag-target'));
+    if(!d.started)return;
+    suppress=true;setTimeout(()=>suppress=false,0);
+    if(e.type==='pointercancel')return;
+    const target=document.elementFromPoint?.(e.clientX,e.clientY)?.closest?.('[data-slot]');
+    if(target&&slots.contains(target))assign(d.word,Number(target.dataset.slot));
+    else if(document.elementFromPoint?.(e.clientX,e.clientY)?.closest?.('.alf-bank')){const i=placed.indexOf(d.word);if(i>=0){placed[i]=null;moves++;chosen=null;render();}}
   }
-  function render(){
+  p.root.addEventListener('pointermove',moveDrag);p.root.addEventListener('pointerup',endDrag);p.root.addEventListener('pointercancel',endDrag);
+  function render(msg='',bad=false){
     const round=rounds[current];caption.textContent=`round ${current+1} di ${rounds.length}`;category.textContent=round.category;
     progress.replaceChildren(...rounds.map((_,i)=>h('span',i===current?'current':i<current?'finished':'')));
     slots.classList.toggle('solved',solvedRound);
-    list.forEach(({s,word},i)=>{const value=placed[i];word.textContent=value||'';s.classList.toggle('filled',!!value);const nx=i===placed.length&&!solvedRound;s.classList.toggle('next',nx);s.setAttribute('aria-label',`Posizione ${i+1}: ${value||'vuota'}`);paintSlot(i,solvedRound?'ok':nx?'next':value?'filled':'');});
-    nodes.forEach((b,i)=>{const used=placed.includes(round.options[i]),bad=lastWrong===i&&!used;b.classList.toggle('used',used);b.classList.toggle('wrong',lastWrong===i);b.disabled=done||solvedRound||used;b.setAttribute('aria-label',round.options[i]+(used?', inserita':bad?', non è la prossima':''));paintOpt(i,used?'used':bad?'wrong':'');});
-    p.say(message||`Ordinate ${placed.length} di ${round.options.length} parole`,tone==='bad');
-    next.hidden=!solvedRound||done;
-    if(!next.hidden)later(()=>next.ring());
+    list.forEach(({s,word},i)=>{const v=placed[i];word.textContent=v||'···';s.classList.toggle('filled',!!v);s.classList.toggle('selected',!!v&&v===chosen);s.disabled=done||solvedRound;s.setAttribute('aria-label',`Riga ${i+1}: ${v||'vuota'}`);});
+    nodes.forEach((b,i)=>{const v=round.options[i],used=placed.includes(v);b.classList.toggle('used',used);b.classList.toggle('selected',v===chosen);b.disabled=done||solvedRound||used;b.setAttribute('aria-label',v+(used?', inserita':''));});
+    const filled=placed.filter(Boolean).length;
+    p.say(msg||`${filled} di ${round.options.length} parole posizionate`,bad);
+    next.hidden=!solvedRound||done;check.hidden=solvedRound||done;
+    check.disabled=filled!==round.options.length||(ctx.remainingChecks?.()??1)===0;
   }
-  function pick(i){
-    const round=rounds[current],word=round.options[i];if(done||solvedRound||placed.includes(word))return;
-    moves++;
-    if(word!==round.answer[placed.length]){errors++;ctx.feedback?.('wrong');lastWrong=i;tone='bad';message='C’è una parola che viene prima. Riprova!';render();return;}
-    placed.push(word);lastWrong=-1;tone='';message='';
-    if(isSolved(round,placed)){
-      solvedRound=true;tone='good';message='Tutto in ordine!';
-      if(current===rounds.length-1){done=true;message='Tutte le liste in ordine!';render();ctx.complete({moves,errors});return;}
+  function assign(v,i){
+    if(done||solvedRound||!rounds[current].options.includes(v)||i<0||i>=placed.length)return;
+    const old=placed.indexOf(v);if(old===i){chosen=null;render();return;}
+    if(old>=0)placed[old]=placed[i];placed[i]=v;chosen=null;moves++;if(v!==rounds[current].answer[i])errors++;
+    if(isSolved(rounds[current],placed)){
+      solvedRound=true;ctx.feedback?.('correct');
+      if(current===rounds.length-1){done=true;render('Tutte le liste in ordine!');ctx.complete({moves,errors});return;}
+      render('Tutto in ordine!');return;
     }
-    ctx.feedback?.('correct');
     render();
   }
-  next.addEventListener('click',()=>{if(!solvedRound||done)return;current++;solvedRound=false;lastWrong=-1;placed=[];tone='';message='';prepare();});
+  check.addEventListener('click',()=>{
+    if(done||solvedRound||placed.some(v=>!v)||ctx.verify?.()===false)return;
+    moves++;const n=placed.filter((w,i)=>w===rounds[current].answer[i]).length;
+    render(`${n} di ${placed.length} parole al posto giusto. ${ctx.remainingChecks?.()??0} verifiche rimaste.`,true);
+  });
+  next.addEventListener('click',()=>{if(solvedRound&&!done){current++;solvedRound=false;prepare();}});
+  ctx.setHint?.(()=>{if(done||solvedRound)return false;const i=placed.findIndex((v,i)=>v!==rounds[current].answer[i]);if(i<0)return false;const v=rounds[current].answer[i];render(`Alla riga ${i+1} va «${v}».`);return true;});
   prepare();
-  return ()=>{done=true;unHi();p.destroy();};
+  return ()=>{done=true;unHi();ghost?.remove();p.destroy();};
  }
 };

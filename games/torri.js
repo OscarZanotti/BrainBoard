@@ -1,4 +1,4 @@
-import { paper, gridBoard, pointerCells, wordButton, later, css, h, ink, raw, el, Pen, material, canDraw } from '../ui/kit.js';
+import { paper, gridBoard, dualPointerCells, wordButton, later, css, h, ink, raw, el, Pen, material, canDraw } from '../ui/kit.js';
 import { smooth } from '../ui/pencil.js';
 
 /*
@@ -30,7 +30,7 @@ function shuffle(items, random) {
 }
 
 export function generatePuzzle(seed = 1, difficulty = "normal") {
-  const SIZE = difficulty === "easy" ? 3 : difficulty === "hard" ? 6 : 4, CELLS=SIZE*SIZE;
+  const SIZE = difficulty==="expert"?7:difficulty==="hard"?6:["beginner","easy"].includes(difficulty)?3:4, CELLS=SIZE*SIZE;
   const rand = randomGenerator(seed);
   const rows = shuffle(Array.from({length:SIZE},(_,i)=>i), rand);
   const cols = shuffle(Array.from({length:SIZE},(_,i)=>i), rand);
@@ -45,7 +45,7 @@ export function generatePuzzle(seed = 1, difficulty = "normal") {
       extras.push(rows[i] * SIZE + cols[j]);
     }
   }
-  const picked = shuffle(extras, rand).slice(0, difficulty==="easy"?2:difficulty==="hard"?15:5);
+  const picked = shuffle(extras, rand).slice(0, difficulty==="beginner"?1:difficulty==="easy"?2:difficulty==="hard"?15:difficulty==="expert"?21:5);
   for (const cell of picked) allowed[cell] = true;
   return { allowed, solution: solution.sort((a, b) => a - b) };
 }
@@ -152,9 +152,9 @@ function create(container, ctx) {
   css('torri', STYLE);
   const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
   const SIZE = Math.sqrt(puzzle.allowed.length), CELLS = SIZE * SIZE;
-  const selected = new Set();
+  const selected = new Set(), empty = new Set();
   let moves = 0, errors = 0, finished = false;
-  const p = paper(container, { cls: 'trp', category: 'logica', aspect: 1, note: `Metti ${SIZE} torri: una sola per riga e per colonna. Sulle pietre non si costruisce.` });
+  const p = paper(container, { cls: 'trp', category: 'logica', aspect: 1, note: `Metti ${SIZE} torri: una sola per riga e per colonna. Doppio tocco o tasto destro: segna vuoto. Sulle pietre non si costruisce.` });
   const sq = h('div', 'torri-board'); p.board.append(sq);
   const g = gridBoard(sq, SIZE, 'torri' + SIZE, { cellClass: 'torri-cell', label: `Scacchiera ${SIZE} per ${SIZE}` });
   const buttons = g.cells;
@@ -165,6 +165,7 @@ function create(container, ctx) {
     moves++;
     if (selected.has(i)) selected.delete(i);
     else {
+      empty.delete(i);
       const col = i % SIZE, row = Math.floor(i / SIZE);
       const conflict = [...selected].some(j => j % SIZE === col || Math.floor(j / SIZE) === row);
       if (conflict) { errors++; ctx.feedback?.('wrong'); } else if (selected.size < SIZE - 1) ctx.feedback?.('correct');
@@ -177,15 +178,20 @@ function create(container, ctx) {
       ctx.complete({ moves, errors });
     }
   }
-  const off = pointerCells(sq, g, { down: i => toggle(i) });
+  function markEmpty(i){
+    if(finished||!puzzle.allowed[i])return;
+    if(empty.has(i))empty.delete(i);else{empty.add(i);selected.delete(i);}moves++;render();
+  }
+  const off = dualPointerCells(sq,g,{primary:toggle,alternate:markEmpty});
+  ctx.setHint?.(()=>{const i=puzzle.solution.find(i=>!selected.has(i));if(i===undefined)return false;p.say(`Una torre va nella riga ${Math.floor(i/SIZE)+1}, colonna ${i%SIZE+1}.`);return true;});
 
   const tools = h('div', 'trp-tools');
   const reset = wordButton('svuota', 'trreset', { cls: 'small torri-reset' });
   reset.setAttribute('aria-label', 'Togli tutte le torri');
   reset.addEventListener('click', () => {
-    if (finished || !selected.size) return;
-    moves += selected.size;
-    selected.clear();
+    if (finished || (!selected.size&&!empty.size)) return;
+    moves += selected.size+empty.size;
+    selected.clear();empty.clear();
     render();
   });
   tools.append(reset); p.tools.append(tools);
@@ -198,21 +204,22 @@ function create(container, ctx) {
     p.root.classList.toggle('is-solved', finished);
     for (let i = 0; i < CELLS; i++) {
       const row = Math.floor(i / SIZE), col = i % SIZE;
-      const isTower = selected.has(i), isRuin = !puzzle.allowed[i];
+      const isTower = selected.has(i), isEmpty=empty.has(i), isRuin = !puzzle.allowed[i];
       const isConflict = isTower && (rowCounts[row] > 1 || colCounts[col] > 1);
       const cell = buttons[i];
       cell.classList.toggle('ruin', isRuin);
-      cell.classList.toggle('tower', isTower);
+      cell.classList.toggle('tower', isTower);cell.classList.toggle('marked-empty',isEmpty);
       cell.classList.toggle('conflict', isConflict);
       cell.disabled = isRuin || finished;
-      cell.setAttribute('aria-label', `Riga ${row + 1}, colonna ${col + 1}: ${isRuin ? 'pietre' : isTower ? 'torre' : 'libera'}${isConflict ? ', conflitto' : ''}`);
+      cell.setAttribute('aria-label', `Riga ${row + 1}, colonna ${col + 1}: ${isRuin ? 'pietre' : isTower ? 'torre' : isEmpty?'segnata vuota':'libera'}${isConflict ? ', conflitto' : ''}`);
       if (!isRuin) cell.setAttribute('aria-pressed', String(isTower));
-      const key = isRuin ? 'r' : isTower ? (isConflict ? 'x' : finished ? 'w' : 't') : '';
+      const key = isRuin ? 'r' : isTower ? (isConflict ? 'x' : finished ? 'w' : 't') : isEmpty?'e':'';
       if (drawn[i] === key) continue;
       const first = drawn[i] === undefined; drawn[i] = key;
       g.mark(i, (mg, pen) => {
         const [cx, cy] = g.center(i), s = g.c;
-        if (isRuin) drawStones(mg, pen, cx, cy, s);
+        if(isEmpty)ink(mg,pen.cross(cx,cy,s*.19),{color:'var(--ink-soft)',scale:1.2});
+        else if (isRuin) drawStones(mg, pen, cx, cy, s);
         else if (isTower) drawTower(mg, pen, cx, cy + s * .03, s * 1.12, {
           color: isConflict ? 'var(--red)' : 'var(--ai)', fill: isConflict ? 'var(--red)' : 'var(--a)',
           fillOpacity: isConflict ? .45 : 1, trace: !first && key === 't', flag: finished,
@@ -235,7 +242,7 @@ function create(container, ctx) {
           .forEach(e => e.setAttribute('stroke-dasharray', '5 4'));
       }
     }
-    reset.disabled = finished || !selected.size;
+    reset.disabled = finished || (!selected.size&&!empty.size);
     p.say(finished ? 'Ottimo, tutte le torri sono al sicuro!' :
       conflicts ? 'Due torri sono sulla stessa linea.' :
       `${selected.size} di ${SIZE} torri · ${moves} ${moves === 1 ? 'mossa' : 'mosse'}`, conflicts && !finished);

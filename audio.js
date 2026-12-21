@@ -10,7 +10,7 @@ let pendingCue = null, visibilityEpoch = 0;
 const voices = new Set();
 const lastCue = new Map();
 const ampFloor = 0.0001;
-const supportedCues = new Set(['tap', 'correct', 'wrong', 'complete']);
+const supportedCues = new Set(['tap','correct','wrong','complete','chalk-write','erase','board-wipe']);
 const clamp = (value, fallback) => typeof value === 'number' && Number.isFinite(value)
   ? Math.max(0, Math.min(1, value)) : fallback;
 
@@ -93,6 +93,56 @@ function tone(bus, frequency, at, length, level, options = {}) {
   }
 }
 
+/* Original foley synthesis: filtered noise mimics the irregular friction of
+ * chalk grains; short low transients give the impression of a rigid cover.
+ * The sound is generated locally rather than playing copyrighted recordings. */
+let foleyBuffer = null;
+function chalkNoise(at, length, level, fromHz, toHz, attack = .035, q = .65) {
+  if (!ctx || ctx.state !== 'running' || voices.size >= 28) return;
+  let source, filter, gain, record;
+  try {
+    if (!foleyBuffer) {
+      foleyBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 1.5), ctx.sampleRate);
+      const samples = foleyBuffer.getChannelData(0);
+      let slow = 0;
+      for (let k = 0; k < samples.length; k++) {
+        const white = Math.random() * 2 - 1;
+        slow = .86 * slow + .14 * white;
+        // The small random amplitude variations simulate chalk grains.
+        samples[k] = (white * .68 + slow * .32) * (.8 + Math.random() * .2);
+      }
+    }
+    source = ctx.createBufferSource(); source.buffer = foleyBuffer;
+    filter = ctx.createBiquadFilter(); filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(fromHz, at);
+    filter.frequency.exponentialRampToValueAtTime(toHz, at + length * .82);
+    gain = ctx.createGain();
+    gain.gain.setValueAtTime(ampFloor, at);
+    gain.gain.linearRampToValueAtTime(level, at + Math.min(attack,length * .38));
+    gain.gain.linearRampToValueAtTime(level * .45, at + length * .62);
+    gain.gain.exponentialRampToValueAtTime(ampFloor, at + length);
+    source.connect(filter); filter.connect(gain); gain.connect(effects);
+    record = {osc: source, gain, bus: effects}; voices.add(record);
+    source.onended = () => { voices.delete(record); try { source.disconnect(); filter.disconnect(); gain.disconnect(); } catch {} };
+    source.start(at, Math.random() * Math.max(0,foleyBuffer.duration - length -.02)); source.stop(at + length + .006);
+  } catch {
+    if (record) voices.delete(record);
+    try { source?.disconnect(); filter?.disconnect(); gain?.disconnect(); } catch {}
+  }
+}
+function chalkStroke(at, variant = 0, level = 1, duration = .12) {
+  // A powdery, intermittent scrape with quiet resonances from the slate.
+  const hz = 1700 + variant * 170;
+  chalkNoise(at,duration,.16*level,hz,2850,.012,.9);
+  chalkNoise(at+.012,duration*.75,.065*level,3900,2200,.009,1.3);
+}
+function wipe(at,level=1){
+  // Felt, not paper: low, broad friction and a tiny second pass.
+  chalkNoise(at,.27,.25*level,490,850,.039,.65);
+  chalkNoise(at+.046,.21,.105*level,970,470,.025,.5);
+  chalkNoise(at+.18,.20,.16*level,740,380,.027,.8);
+}
 function stopVoices(bus, delay) {
   if (!ctx || !bus) return;
   for (const voice of voices) {
@@ -184,31 +234,36 @@ function playCue(kind, variant = 0) {
   const p = preferences();
   if (!p.sound || p.volume <= 0 || !ctx || ctx.state !== 'running' || !visible()) return;
   const now = time();
-  const throttle = kind === 'tap' ? 45 : 70;
+  const throttle = kind === 'tap' ? 45 : kind === 'chalk-write' || kind === 'erase' ? 145 : 70;
   if (now - (lastCue.get(kind) ?? -Infinity) < throttle) return;
   lastCue.set(kind, now);
   const at = ctx.currentTime + 0.008;
   const color = cueVariant(variant);
-  const shift = [0, 2, -2, 4][color];
   if (kind === 'tap') {
-    // A soft water drop, using a downward pitch sweep and a short second partial.
-    const pitch = 960 + color * 55;
-    tone(effects, pitch, at, 0.115, 0.083, {attack: 0.004, endFrequency: pitch * 0.68});
-    tone(effects, pitch * 1.5, at + 0.004, 0.055, 0.021, {attack: 0.003, endFrequency: pitch * 1.08});
+    // The dry knock of a chalk tip touching the slate.
+    tone(effects, 690 + color * 40, at, .039, .043, {attack:.003,endFrequency:350});
+    chalkNoise(at,.055,.15,2100,800,.004,.8);
+  } else if (kind === 'chalk-write') {
+    chalkStroke(at,color,.85,.14);
+  } else if (kind === 'erase') {
+    wipe(at,.8);
+  } else if (kind === 'board-wipe') {
+    wipe(at,.72);
+    chalkStroke(at+.305,color,.63,.18);
   } else if (kind === 'correct') {
-    tone(effects, midi(72 + shift), at, 0.22, 0.098, {attack: 0.008});
-    tone(effects, midi(79 + shift), at + 0.075, 0.34, 0.065, {attack: 0.012});
+    chalkStroke(at,color,.83,.075);
+    chalkStroke(at+.085,color,.93,.125);
   } else if (kind === 'wrong') {
-    // A muted, rounded 'plop', not an abrasive negative buzzer.
-    tone(effects, 350 + color * 16, at, 0.18, 0.07, {attack: 0.014, endFrequency: 260});
-    tone(effects, 460 + color * 19, at + 0.045, 0.18, 0.025, {attack: 0.02, endFrequency: 315});
+    wipe(at,.52);
   } else if (kind === 'complete') {
-    [62, 69, 76, 81].forEach((note, i) => tone(effects, midi(note + shift), at + i * 0.095, 0.65 + i * 0.06, 0.09 - i * 0.01, {attack: 0.025}));
+    chalkStroke(at,color,.92,.11);
+    chalkStroke(at+.13,(color+1)%4,.95,.16);
+    tone(effects,780,at+.31,.056,.055,{attack:.004,endFrequency:420});
   }
 }
 
 /** Semantic game feedback; calling without a browser gesture cannot start audio.
- * The correct/wrong cue replaces the same click's generic water-drop cue. */
+ * The correct/wrong cue replaces the same click's generic pencil cue. */
 export function feedback(kind = 'tap', variant = 0) {
   if (!supportedCues.has(kind)) return;
   if (kind !== 'tap') cancelTap();
@@ -232,10 +287,13 @@ function onClick(event) {
   const target = event.target?.closest?.('button, [role="button"], a[href], select, input[type="checkbox"], input[type="radio"]');
   if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true' || target.closest('[data-silent]')) return;
   cancelTap();
+  // Navigation plays its own paper/cover sound when the route changes.
+  if (target.closest('[data-nav],[data-back],[data-rank],[data-play],[data-result]')) return;
   // Allow the game's semantic feedback handler to replace this cue on the
   // same interaction instead of stacking two sounds over each other.
   const variant = target.closest('[data-audio-variant]')?.dataset?.audioVariant ?? (target.textContent?.length ?? 0) % 4;
-  tapTimer = setTimeout(() => { tapTimer = null; feedback('tap', variant); }, 28);
+  const erasing = /cancella|togli tutte|azzera|svuota|gomma|cancellino|reset/i.test((target.getAttribute('aria-label')||'')+' '+(target.textContent||''));
+  tapTimer = setTimeout(() => { tapTimer = null; feedback(erasing?'erase':'tap', variant); }, 28);
 }
 function onVisibility() {
   visibilityEpoch++;

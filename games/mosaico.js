@@ -21,13 +21,13 @@ export function swapTiles(values,a,b){const next=values.slice();[next[a],next[b]
 export function countMatches(puzzle,tiles){return tiles.filter((id,i)=>id===puzzle.target[i]).length;}
 export function isSolved(puzzle,tiles){return Array.isArray(tiles)&&tiles.length===puzzle.target.length&&countMatches(puzzle,tiles)===puzzle.target.length;}
 export function createPuzzle(seed,difficulty="normal"){
- if(difficulty==="hard"){
+ if(["hard","expert"].includes(difficulty)){
    const random=rng(seed),size=4,total=16;
    const target=shuffled(Array.from({length:total},(_,i)=>i),random);
-   const order=shuffled(Array.from({length:total},(_,i)=>i),random);
+   const order=shuffled(Array.from({length:total},(_,i)=>i),random).slice(0,difficulty==="expert"?16:12);
    const initial=target.slice();
    // One 16-cycle: all pieces dislocated and at least 15 swaps necessary.
-   order.forEach((i,j)=>initial[i]=target[order[(j+1)%total]]);
+   order.forEach((i,j)=>initial[i]=target[order[(j+1)%order.length]]);
    return {target,initial,size};
  }
  const random=rng(seed),composition=COMPOSITIONS[Math.floor(random()*COMPOSITIONS.length)], paletteMap=shuffled([0,1,2],random), shapeMap=shuffled([0,1,2],random);
@@ -37,7 +37,7 @@ export function createPuzzle(seed,difficulty="normal"){
  const shuffledIndices=shuffled(Array.from({length:TOTAL},(_,i)=>i),random);
  // Four disjoint swaps alter eight tiles, solvable in exactly four optimal moves.
  let initial=target.slice();
- for(let k=0;k<(difficulty==="easy"?4:8);k+=2)initial=swapTiles(initial,shuffledIndices[k],shuffledIndices[k+1]);
+ for(let k=0;k<(difficulty==="beginner"?2:difficulty==="easy"?4:8);k+=2)initial=swapTiles(initial,shuffledIndices[k],shuffledIndices[k+1]);
  return {target,initial,size:SIZE};
 }
 
@@ -61,6 +61,15 @@ const STYLE = `
 .mosp .mos-button{border-radius:6px}
 .mosp .mos-button:focus-visible{outline:2px dashed var(--ink);outline-offset:-5px}
 .mosp .mos-button:disabled{cursor:default}
+.mosp .mos-wrap{--W:min(100cqw,100cqh);justify-content:center}
+.mosp .mos-top{display:none}
+.mosp.mos-peek .mos-top{display:flex;flex-direction:column;height:auto;width:100%;gap:8px}
+.mosp.mos-peek .mos-model{width:min(90cqw,58cqh);height:auto;aspect-ratio:1}
+.mosp.mos-peek .mos-cap{align-items:center;text-align:center}
+.mosp .mos-board[hidden]{display:none}
+.mosp .mos-model[hidden]{display:none}
+.mosp .mos-close{padding:6px 16px}
+
 `;
 
 const inside = (x, y, poly) => { let o = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
@@ -100,14 +109,21 @@ function create(container, ctx) {
   css('mosaico', STYLE);
   const puzzle = createPuzzle(ctx.seed, ctx.difficulty), SIZE = puzzle.size, TOTAL = SIZE * SIZE, m = material(), draw = canDraw();
   let tiles = puzzle.initial.slice(), selected = -1, pressed = -1, wasSel = false, hover = -1, done = false, moves = 0, errors = 0;
-  const p = paper(container, { cls: 'mosp', category: 'visuale', aspect: 1 / 1.44,
-    note: 'Ricomponi il mosaico come nel modello: tocca due tessere per scambiarle, oppure trascinane una sull’altra.' });
+  const p = paper(container, { cls: 'mosp', category: 'visuale', aspect: 1,
+    note: 'Memorizza il modello, poi ricomponilo scambiando le tessere. Puoi rivederlo usando un indizio.' });
   const wrap = h('div', 'mos-wrap'), top = h('div', 'mos-top');
   const model = h('div', 'mos-model', null, { role: 'img', 'aria-label': 'Modello: ' + puzzle.target.map((id, i) => `riga ${Math.floor(i / SIZE) + 1} colonna ${i % SIZE + 1} ${tileLabel(id, SIZE)}`).join('; ') });
   const cap = h('div', 'mos-cap'), capT = h('b', '', 'il modello'), count = h('span', 'mos-count'), movesEl = h('span', 'mos-moves');
   cap.append(capT, count, movesEl); top.append(model, cap);
   const sq = h('div', 'mos-board');
   wrap.append(top, sq); p.board.append(wrap);
+  let modelVisible=true, peekTimer=null;
+  const hideModel=()=>{clearTimeout(peekTimer);modelVisible=false;p.root.classList.remove('mos-peek');model.setAttribute('aria-hidden','true');model.hidden=true;sq.hidden=false;};
+  const showModel=(free=false)=>{if(done||(!free&&modelVisible))return false;modelVisible=true;p.root.classList.add('mos-peek');model.removeAttribute('aria-hidden');model.hidden=false;sq.hidden=true;clearTimeout(peekTimer);peekTimer=setTimeout(hideModel,free?6500:4000);return true;};
+  const closeModel=wordButton('Inizia a ricomporre','mos-close',{cls:'mos-close'});
+  cap.append(closeModel);closeModel.addEventListener('click',hideModel);
+  ctx.setHint?.(()=>showModel());
+  showModel(true);
   const g = gridBoard(sq, SIZE, 'mosaico' + SIZE, { cellClass: 'mos-tile mos-button', label: 'Mosaico da ricomporre', noLines: true });
   let dragG;
   if (draw) {
@@ -127,7 +143,7 @@ function create(container, ctx) {
   const fresh = new Set();
   function render(message = '', error = false) {
     g.cells.forEach((b, i) => {
-      const ok = tiles[i] === puzzle.target[i];
+      const ok = done;
       b.className = `cell mos-tile mos-button${ok ? ' mos-matched' : ''}${selected === i ? ' mos-selected' : ''}`;
       b.disabled = done;
       b.setAttribute('aria-label', `Riga ${Math.floor(i / SIZE) + 1}, colonna ${i % SIZE + 1}: ${tileLabel(tiles[i], SIZE)}${ok ? ', al posto giusto' : ''}`);
@@ -141,7 +157,7 @@ function create(container, ctx) {
     });
     fresh.clear();
     const n = countMatches(puzzle, tiles);
-    count.textContent = `${n} di ${TOTAL} al posto giusto`;
+    count.textContent = done?`${TOTAL} tessere ricomposte`:'Memorizza forme e trame';
     movesEl.textContent = moves === 1 ? '1 scambio' : `${moves} scambi`;
     if (done) capT.textContent = 'ricomposto!';
     p.say(message || (done ? 'Mosaico ricostruito!' : selected >= 0 ? 'Ora tocca la tessera con cui scambiarla.' : 'Tocca una tessera per iniziare.'), error);
@@ -161,8 +177,7 @@ function create(container, ctx) {
     const now = countMatches(puzzle, tiles), error = now <= previous;
     if (error) errors++;
     if (isSolved(puzzle, tiles)) { done = true; render(); ctx.complete({ moves, errors }); return; }
-    ctx.feedback?.(error ? 'wrong' : 'correct');
-    render(error ? 'Lo scambio non ha avvicinato il mosaico al modello.' : 'Bene: più vicino al modello.', error);
+    render('Scambio effettuato.');
   }
   // tocco-tocco per scambiare; oppure trascina una tessera sull'altra
   const off = pointerCells(sq, g, {
@@ -199,6 +214,6 @@ function create(container, ctx) {
     render('Mosaico ripristinato.');
   });
   render();
-  return () => { off(); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
+  return () => { clearTimeout(peekTimer);off(); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
 }
 export const game={id:'mosaico',title:'Mosaico',subtitle:'Ricostruisci la stampa',description:'Scambia le tessere per ricreare il modello di forme e colori.',icon:'◆',accent:'#8866a3',category:'visuale',create};

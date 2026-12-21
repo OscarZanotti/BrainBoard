@@ -16,8 +16,8 @@ function rng(seed) {
 
 export function generatePuzzle(seed = 1, difficulty = 'normal') {
   const random = rng(seed);
-  const size=difficulty==='hard'?4:SIZE;
-  const lengths=difficulty==='easy'?[2,3]:difficulty==='hard'?[5,7,9,10]:[3,4,5];
+  const size=['hard','expert'].includes(difficulty)?4:SIZE;
+  const lengths=difficulty==='beginner'?[2,2]:difficulty==='easy'?[2,3]:difficulty==='hard'?[5,7,9,10]:difficulty==='expert'?[7,9,11,13]:[3,4,5];
   return lengths.map(length => {
     const positions = Array.from({length: size * size}, (_, i) => i);
     for (let i = positions.length - 1; i > 0; i--) {
@@ -52,6 +52,7 @@ const STYLE = `
 .ecp .ecp-tick.ok{background:var(--ai)}
 .ecp .ecp-tick.next{background:var(--ink)}
 .ecp .ecp-ctl{font-size:calc(20px*var(--title-k));padding:8px 28px}
+.ecp .eco-covered{background:repeating-linear-gradient(45deg,#dce5d113 0 2px,transparent 2px 9px);border:2px dashed var(--a);border-radius:8px;opacity:.7}
 .ecp .ecp-ctl[hidden]{display:none}
 `;
 
@@ -60,10 +61,10 @@ function placeBefore(ref, node) { if (ref.before) ref.before(node); else ref.par
 function create(container, ctx) {
   css('eco', STYLE);
   const rounds = generatePuzzle(ctx.seed, ctx.difficulty);
-  const size = ctx.difficulty === 'hard' ? 4 : SIZE;
-  let round = 0, prefix = [], reveal = true, replaying = false;
+  const size = ['hard','expert'].includes(ctx.difficulty) ? 4 : SIZE;
+  let round=0,prefix=[],reveal=false,waiting=true,replaying=false,revealTimer=null;
   let moves = 0, errors = 0, wrong = null, done = false;
-  const p = paper(container, { cls: 'ecp', category: 'memoria', note: `Memorizza l’ordine delle caselle, poi nascondile e ripetilo. ${rounds.length} sequenze, sempre un po’ più lunghe.` });
+  const p = paper(container, { cls: 'ecp', category: 'memoria', note: `Gira la carta: hai 4 secondi per memorizzare l’ordine, poi ripetilo. ${rounds.length} sequenze, sempre un po’ più lunghe.` });
   const head = h('div', 'ecp-head'), roundT = h('span', 'ecp-round'), phase = h('span', 'ecp-phase');
   head.append(roundT, phase); placeBefore(p.board, head);
   const sq = h('div', 'ecp-board'); p.board.append(sq);
@@ -80,7 +81,7 @@ function create(container, ctx) {
   const tools = h('div', 'ecp-tools'); tools.append(track, ctl); p.tools.append(tools);
 
   function select(i) {
-    if (reveal || done || prefix.includes(i)) return;
+    if (waiting || reveal || done || prefix.includes(i)) return;
     moves++;
     if (!isCorrectNext(rounds[round], prefix, i)) {
       errors++; ctx.feedback?.('wrong'); wrong = i;
@@ -96,33 +97,34 @@ function create(container, ctx) {
         return;
       }
       ctx.feedback?.('correct');
-      round++; prefix = []; reveal = true; replaying = false;
-      draw('Bene! Ecco la prossima sequenza.');
+      round++; prefix=[]; reveal=false; waiting=true; replaying=false;
+      draw('Bene! Tocca per girare la prossima carta.');
       return;
     }
     ctx.feedback?.('correct');
     draw(`Esatto! Ora il ${prefix.length + 1}° numero.`);
   }
   const off = pointerCells(sq, g, { down: select });
-  ctl.addEventListener('click', () => {
-    if (done) return;
-    wrong = null;
-    if (reveal) { reveal = false; draw(`Tocca la casella del ${prefix.length + 1}° numero.`); return; }
-    // Rivedere è sempre possibile, ma costa come un tentativo sbagliato.
-    moves++; errors++; ctx.feedback?.('wrong');
-    replaying = true; reveal = true;
-    draw('Riguarda con calma, finché ti serve.');
-  });
+  function revealForFour(){
+    if(done||reveal)return false;
+    waiting=false;reveal=true;wrong=null;draw('Memorizza: 4 secondi!');
+    clearTimeout(revealTimer);
+    revealTimer=setTimeout(()=>{reveal=false;draw(`Tocca la casella del ${prefix.length+1}° numero.`);},4000);
+    return true;
+  }
+  ctx.setHint?.(()=>waiting?false:revealForFour());
+  ctl.addEventListener('click',()=>{if(done||reveal)return;if(waiting)revealForFour();else ctx.useHint?.(revealForFour);});
 
   function draw(msg, bad = false) {
     const seq = rounds[round], m = material();
     roundT.textContent = `sequenza ${round + 1}/${rounds.length} · ${seq.length} caselle`;
-    phase.textContent = done ? 'fatto' : reveal ? 'memorizza' : 'ripeti';
+    phase.textContent=done?'fatto':waiting?'carta coperta':reveal?'4 secondi':'ripeti';
+    sq.classList.toggle('eco-covered',waiting);
     g.cells.forEach((b, i) => {
       const cue = seq.indexOf(i), found = prefix.indexOf(i), showCue = reveal && cue >= 0, showFound = !reveal && found >= 0, isWrong = !reveal && i === wrong;
       b.textContent = showCue ? String(cue + 1) : showFound ? String(found + 1) : '';
       b.className = 'cell ecp-cell' + (showCue ? ' cue' : '') + (showFound ? ' found' : '') + (isWrong ? ' bad' : '');
-      b.disabled = reveal || done || showFound;
+      b.disabled = waiting || reveal || done || showFound;
       b.setAttribute('aria-label', `Riga ${Math.floor(i / size) + 1}, colonna ${i % size + 1}${showCue ? ', numero ' + (cue + 1) : showFound ? ', trovata, numero ' + (found + 1) : isWrong ? ', scelta sbagliata' : ', vuota'}`);
       g.mark(i, (mg, pen) => {
         const [x, y] = g.center(i), r = g.c * 0.3;
@@ -133,16 +135,16 @@ function create(container, ctx) {
     });
     track.replaceChildren();
     seq.forEach((_, i) => track.append(h('span', 'ecp-tick' + (i < prefix.length ? ' ok' : !reveal && i === prefix.length ? ' next' : ''))));
-    p.say(msg || (reveal ? 'Osserva con calma dove sono i numeri.' : 'Tocca le caselle nell’ordine.'), bad);
-    ctl.hidden = done; ctl.disabled = done;
+    p.say(msg || (waiting?'Tocca «gira la carta» quando sei pronto.':reveal?'Memorizza i numeri.':'Tocca le caselle nell’ordine.'), bad);
+    ctl.hidden=done;ctl.disabled=done||reveal||(!waiting&&(ctx.remainingHints?.()??1)===0);
     const t = ctl.querySelector ? ctl.querySelector('.word-t') : null;
-    const label = reveal ? (replaying ? 'nascondi di nuovo' : 'pronto, nascondi') : 'rivedi (+1 errore)';
+    const label=waiting?'gira la carta':reveal?'memorizza…':'rivedi (indizio)';
     if (t) t.textContent = label; else ctl.textContent = label;
-    ctl.setAttribute('aria-label', reveal ? 'Nascondi la sequenza e inizia a ripeterla' : 'Rivedi la sequenza: costa un errore');
+    ctl.setAttribute('aria-label',label);
     ctl.ring?.(!done);
   }
   draw();
-  return () => { off(); p.destroy(); };
+  return () => { clearTimeout(revealTimer);off();p.destroy(); };
 }
 
 export const game = {

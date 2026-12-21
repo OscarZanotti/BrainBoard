@@ -24,10 +24,10 @@ export function equivalent(a, b) {return a.n*b.d === b.n*a.d;}
 
 export function generatePuzzle(seed = 0, difficulty = 'normal') {
   const random = rng(seed);
-  if (difficulty==='hard') {
+  if (['hard','expert'].includes(difficulty)) {
     // Abstract equivalents: close numerical distractors and no visual bars.
     const candidates=[{n:2,d:3},{n:3,d:4},{n:3,d:7},{n:5,d:7},{n:5,d:8},{n:7,d:9},{n:4,d:9},{n:5,d:11},{n:7,d:12},{n:11,d:12}];
-    const rounds=shuffle(candidates,random).slice(0,7).map(f=>{
+    const rounds=shuffle(candidates,random).slice(0,difficulty==='expert'?10:7).map(f=>{
       const scale=3+Math.floor(random()*2);
       const target={n:f.n*scale,d:f.d*scale},correct={...f};
       const near=[];
@@ -45,8 +45,8 @@ export function generatePuzzle(seed = 0, difficulty = 'normal') {
     {n:1,d:2},{n:1,d:3},{n:2,d:3},{n:1,d:4},{n:3,d:4},
     {n:1,d:5},{n:2,d:5},{n:3,d:5},{n:4,d:5}
   ];
-  const rounds = shuffle(base, random).slice(0, difficulty==='easy'?3:5).map((fraction, index) => {
-    const targetScale = difficulty!=='easy' && index > 1 && random() < .5 ? 2 : 1;
+  const rounds = shuffle(base, random).slice(0, difficulty==='beginner'?2:difficulty==='easy'?3:5).map((fraction, index) => {
+    const targetScale = !['easy','beginner'].includes(difficulty) && index > 1 && random() < .5 ? 2 : 1;
     const correctScale = targetScale === 2 ? 1 : 2;
     const target = {n:fraction.n*targetScale,d:fraction.d*targetScale};
     const correct = {n:fraction.n*correctScale,d:fraction.d*correctScale};
@@ -61,7 +61,7 @@ export function generatePuzzle(seed = 0, difficulty = 'normal') {
     const distractors=[];
     for(const f of shuffle(pool, random)) {
       if(equivalent(f,correct)||distractors.some(known=>equivalent(known,f))) continue;
-      distractors.push(f);if(distractors.length===(difficulty==='easy'?1:2))break;
+      distractors.push(f);if(distractors.length===(['easy','beginner'].includes(difficulty)?1:2))break;
     }
     const choices=shuffle([correct,...distractors],random);
     return {target,choices,solution:choices.findIndex(f=>equivalent(f,target))};
@@ -170,7 +170,7 @@ function bar(f, seed, trace) {
 function create(container, ctx) {
   css('frazioni', STYLE);
   const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
-  const hard = ctx.difficulty === 'hard';
+  const hard = ['hard','expert'].includes(ctx.difficulty);
   let index = 0, moves = 0, errors = 0, finished = false;
   const undo = [];
   const p = paper(container, { cls: 'frp', category: 'numeri', aspect: 2, note: hard ? 'Trova la frazione equivalente all’obiettivo, anche se numeratore e denominatore sono diversi.' : 'Trova la figura con la stessa quantità colorata dell’obiettivo, anche se è divisa in un numero diverso di parti.' });
@@ -216,6 +216,7 @@ function create(container, ctx) {
     p.say('Esatto! Cerca la prossima quantità.');
     choices.querySelectorAll('.frp-choice')[0]?.focus?.({ preventScroll: true });
   }
+  ctx.setHint?.(()=>{if(finished)return false;const r=puzzle.rounds[index],f=r.choices[r.solution];p.say(`Cerca la frazione equivalente ${f.n}/${f.d}.`);return true;});
   function render() {
     const round = puzzle.rounds[index], kind = kindOf(index), t = round.target;
     counter.textContent = `quantità ${index + 1} di ${puzzle.rounds.length}`;

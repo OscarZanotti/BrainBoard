@@ -1,4 +1,4 @@
-import { paper, gridBoard, pointerCells, wordButton, later, css, h, el, ink, raw, Pen, canDraw, material } from '../ui/kit.js';
+import { paper, gridBoard, dualPointerCells, wordButton, later, css, h, el, ink, raw, Pen, canDraw, material } from '../ui/kit.js';
 const N = 5;
 const PATTERNS = [
   ["01110","11011","11111","01110","00100"],
@@ -78,8 +78,8 @@ export function generatePuzzle(seed = 0, difficulty="normal") {
   x = Math.imul(x ^ (x >>> 15), 0x735a2d97) >>> 0;
   x ^= x >>> 15;
   let solution;
-  if(difficulty==="easy"||difficulty==="hard"){
-    const N=difficulty==="easy"?4:7;
+  if(difficulty!=="normal"){
+    const N=difficulty==="beginner"?3:difficulty==="easy"?4:difficulty==="expert"?8:7;
     let state=x>>>0;
     const random=()=>{state=(state+0x6d2b79f5)>>>0;let t=Math.imul(state^(state>>>15),1|state);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296;};
     // Generate a balanced solvable design, and bound the generation work.
@@ -153,7 +153,7 @@ export const game = {
     const mr = Math.max(...rows.map(r => r.length)), mc = Math.max(...cols.map(c => c.length));
     const kx = (mr * 0.42 + 0.34) / N, ky = (mc * 0.46 + 0.3) / N;
     const p = paper(container, { cls: 'ngp', category: 'visuale', aspect: (1 + kx) / (1 + ky),
-      note: 'I numeri sono gruppi di caselle piene, separati da almeno una vuota. Trascina per colorarne molte.' });
+      note: 'I numeri sono gruppi di caselle piene, separati da almeno una vuota. Trascina per colorare; doppio tocco o tasto destro per segnare vuoto.' });
     const wrap = h('div', 'ng'), corner = h('div', 'ng-corner', `${N}×${N}`, { 'aria-hidden': 'true' });
     const colBox = h('div', 'ng-cols'), rowBox = h('div', 'ng-rows'), sq = h('div', 'ng-board');
     wrap.style.setProperty('--kx', kx.toFixed(4)); wrap.style.setProperty('--ky', ky.toFixed(4)); wrap.style.setProperty('--n', N);
@@ -229,26 +229,23 @@ export const game = {
       }
     }
     // tocco: alterna la casella; trascinando, tutte le caselle attraversate prendono lo stesso valore della prima
-    const off = pointerCells(sq, g, {
-      down: i => { strokeWrong = false; const r = Math.floor(i / N), c = i % N; target = grid[r][c] === mode ? 0 : mode; set(i, target); },
-      move: i => set(i, target),
+    const toggleEmpty=i=>{strokeWrong=false;const r=Math.floor(i/N),c=i%N;set(i,grid[r][c]===2?0:2);};
+    const off = dualPointerCells(sq,g,{
+      primary: i => { strokeWrong=false;const r=Math.floor(i/N),c=i%N;target=grid[r][c]===mode?0:mode;set(i,target); },
+      alternate:toggleEmpty,
+      move:i=>set(i,target)
     });
-    const onMenu = e => { // tasto destro: segna vuoto
-      e.preventDefault?.(); if (!draw) return;
-      const i = g.cellAt(e); if (i < 0) return;
-      strokeWrong = false; const r = Math.floor(i / N), c = i % N; set(i, grid[r][c] === 2 ? 0 : 2);
-    };
-    sq.addEventListener('contextmenu', onMenu);
+    ctx.setHint?.(()=>{const i=solution.flat().findIndex((v,i)=>grid[Math.floor(i/N)][i%N]!== (v?1:2));if(i<0)return false;const r=Math.floor(i/N),c=i%N;set(i,solution[r][c]?1:2);if(!solved)p.say(`Indizio: riga ${r+1}, colonna ${c+1}.`);return true;});
     function onKey(e) {
       if (solved || e.altKey || e.metaKey || e.ctrlKey) return;
       const k = g.cells.indexOf(e.target); if (k < 0) return;
       const d = {ArrowUp: -N, ArrowDown: N, ArrowLeft: -1, ArrowRight: 1}[e.key];
       if (d) { e.preventDefault(); g.cells[(k + d + N * N) % (N * N)].focus?.(); }
-      else if (e.key === 'x' || e.key === 'X') { e.preventDefault(); strokeWrong = false; set(k, grid[Math.floor(k / N)][k % N] === 2 ? 0 : 2); }
+
     }
     p.root.addEventListener('keydown', onKey);
     for (let i = 0; i < N * N; i++) paintCell(i);
     setMode(1); lines();
-    return () => { unLater(); off(); sq.removeEventListener?.('contextmenu', onMenu); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
+    return () => { unLater(); off(); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
   },
 };

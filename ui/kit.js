@@ -14,10 +14,10 @@ export const V = 300, M = 6; // viewBox delle tavole e margine della griglia
 /** true nel browser vero, false nel DOM sostitutivo dei test */
 export const canDraw = () => typeof document !== 'undefined' && typeof document.createElementNS === 'function' && typeof window !== 'undefined';
 
-let currentMaterial = 'quadretti';
+let currentMaterial = 'chalk';
 /** la shell chiama setMaterial al cambio di impostazioni; i giochi leggono material() */
 export function setMaterial(id) { if (MATERIALS[id]) currentMaterial = id; }
-export const material = () => MATERIALS[currentMaterial] || MATERIALS.quadretti;
+export const material = () => MATERIALS[currentMaterial] || MATERIALS.chalk;
 
 /** esegue fn dopo il layout (solo nel browser). Restituisce una funzione di annullamento. */
 export function later(fn) {
@@ -183,3 +183,31 @@ export function pointerCells(sq, board, { down, move, up }) {
 }
 
 export const fmtTime = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+/** One touch = primary action; two on the same cell = empty marker.
+ * Wait only on touch/pen, never mouse or keyboard. Drag starts immediately.
+ * Right-click and the X key provide the same alternative for desktop users. */
+export function dualPointerCells(sq,board,{primary,alternate,move}) {
+  let pending=null, stroke=null;
+  function flush() { if(!pending)return;const {i,timer}=pending;clearTimeout(timer);pending=null;primary(i); }
+  const off=pointerCells(sq,board,{
+    down(i,e){
+      if(e?.pointerType==='touch'||e?.pointerType==='pen'){stroke={i,moved:false};return;}
+      flush();stroke=null;primary(i);
+    },
+    move(i,prev,e){
+      if(stroke&&!stroke.moved){flush();primary(stroke.i);stroke.moved=true;}
+      move?.(i,prev,e);
+    },
+    up(i,e){
+      const t=stroke;stroke=null;
+      if(!t||t.moved||e?.type==='pointercancel')return;
+      if(pending?.i===t.i){clearTimeout(pending.timer);pending=null;alternate(t.i);return;}
+      flush();pending={i:t.i,timer:setTimeout(flush,280)};
+    }
+  });
+  const menu=e=>{e.preventDefault?.();const i=board.cellAt(e);if(i>=0){flush();alternate(i);}};
+  const key=e=>{if(e.key?.toLowerCase()==='x'){const i=board.cells.indexOf(e.target);if(i>=0){e.preventDefault();flush();alternate(i);}}};
+  sq.addEventListener('contextmenu',menu);sq.addEventListener('keydown',key);
+  return ()=>{if(pending)clearTimeout(pending.timer);pending=null;off();sq.removeEventListener?.('contextmenu',menu);sq.removeEventListener?.('keydown',key);};
+}

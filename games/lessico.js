@@ -71,9 +71,9 @@ function rng(seed){let s=Number(seed)>>>0;return ()=>{s=(s+0x6d2b79f5)>>>0;let x
 function shuffle(values,r){const arr=[...values];for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
 export function generatePuzzle(seed=0,difficulty='normal') {
  const r=rng(seed);
- const easy=difficulty==='easy',hard=difficulty==='hard';
+ const easy=['beginner','easy'].includes(difficulty),hard=['hard','expert'].includes(difficulty);
  const pool=hard?ADVANCED_GROUPS:GROUPS;
- return {rounds:shuffle(pool,r).slice(0,easy?3:hard?7:5).map(([category,members,intruders])=>{
+ return {rounds:shuffle(pool,r).slice(0,difficulty==='beginner'?2:easy?3:difficulty==='expert'?9:hard?7:5).map(([category,members,intruders])=>{
   const answer=intruders[Math.floor(r()*intruders.length)];
   return {category,answer,options:shuffle([...shuffle(members,r).slice(0,easy?2:hard?5:3),answer],r)};
  })};
@@ -171,6 +171,7 @@ export const game={
       if(state==='no'){const w=b.querySelector?.('.lex-w');if(w)ink(svgBox(w),pen.line(-4,58,104,50,{passes:2,j:.3}),{color:'var(--ink)',scale:1.7,opacity:.85});}
     }
   }
+  ctx.setHint?.(()=>{if(done||solvedRound)return false;const r=rounds[current];p.say(`La parola da escludere inizia con «${r.answer.slice(0,2)}».`);return true;});
   function render(){
     const round=rounds[current];
     progress.replaceChildren(...rounds.map((_,i)=>h('span',i===current?'current':i<current?'finished':'')));

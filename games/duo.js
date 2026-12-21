@@ -32,7 +32,8 @@ function shuffle(values, random) {
 }
 export function generatePuzzle(seed = 1, difficulty = 'normal') {
   const random = seeded(seed);
-  const selected = shuffle(PAIRS,random).slice(0,difficulty==='easy'?4:difficulty==='hard'?8:6);
+  const extra=[{id:'foglia',icon:'◇',word:'FOGLIA',name:'foglia',tint:'#418778',bg:'#ddf5ec'},{id:'casa',icon:'⌂',word:'CASA',name:'casa',tint:'#a47b28',bg:'#fbefcc'}];
+  const selected = shuffle(difficulty==='expert'?[...PAIRS,...extra]:PAIRS,random).slice(0,difficulty==='beginner'?3:difficulty==='easy'?4:difficulty==='hard'?8:difficulty==='expert'?10:6);
   return shuffle(selected.flatMap(p => [
     {...p, type:'symbol'},
     {...p, type:'word'}
@@ -120,6 +121,10 @@ function figure(id, g, pen) {
     for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 5, x = 50 + Math.cos(a) * 15, y = 47 + Math.sin(a) * 15; round(circlePts(x, y, 9.5, 0, Math.PI * 2, 9).slice(0, -1)); }
     round(circlePts(50, 47, 6.5, 0, Math.PI * 2, 7).slice(0, -1), { color: 'var(--ai)' });
     ink(g, pen.curve([[50, 62], [48, 72], [51, 84]], { passes: 1, j: 0.4 }), { scale: S });
+  } else if(id==='foglia'){
+    round([[27,73],[27,44],[44,25],[74,20],[72,49],[55,69]]);line(30,75,68,28);line(47,54,40,40);
+  } else if(id==='casa'){
+    shape([[28,48],[50,24],[72,48],[72,78],[28,78]]);line(45,78,45,59);line(45,59,57,59);line(57,59,57,78);
   } else if (id === 'freccia') {
     shape([[20, 44], [55, 44], [55, 31], [80, 50], [55, 69], [55, 56], [20, 56]]);
   }
@@ -179,9 +184,10 @@ function create(container, ctx) {
       locked = false;
       timer = null;
       draw('Prova un’altra coppia.');
-    },ctx.difficulty==='hard'?750:ctx.difficulty==='easy'?1500:1100);
+    },ctx.difficulty==='expert'?550:ctx.difficulty==='hard'?750:ctx.difficulty==='easy'?1500:ctx.difficulty==='beginner'?1800:1100);
   }
   /** disegna una carta solo quando cambia stato (coperta, girata, trovata, sbagliata) */
+  ctx.setHint?.(()=>{if(done||locked)return false;const i=turned[0]??cards.findIndex((_,i)=>!found.has(i));if(i<0)return false;const j=cards.findIndex((_,j)=>j!==i&&!found.has(j)&&isPair(cards,i,j));if(j<0)return false; p.say(`Le carte ${i+1} e ${j+1} formano una coppia (in ordine di lettura).`);return true;});
   function paint(i, state) {
     const card = cards[i], button = buttons[i], open = state !== 'down';
     const wasDown = seen[i] === 'down' || seen[i] === '';

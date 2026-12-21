@@ -11,38 +11,16 @@ export const AREAS = [
 ];
 
 export const MATERIALS = {
-  quadretti: {
-    id: 'quadretti', name: 'Quaderno a quadretti', tool: 'matita HB, pastelli e gomma',
-    paper: '#fbfbf7', paperEdge: '#e9e9e2', ink: '#3b3d43', inkSoft: '#666a72', faint: 'rgba(59,61,67,.33)', red: '#b9412f',
-    grain: 0.20, fill: 'hatch',
-    pen: { width: 1.3, jitter: 1.1, bow: 0.012, bowMax: 3, over: 4, under: 0.8, passes: 2, seg: 14, second: 0.5, hook: 0.6 },
-    area: { logica: '#3d6db0', visuale: '#2c8a7a', numeri: '#cf8a1d', memoria: '#8758b3', parole: '#c95f8c' },
-    areaInk: { logica: '#2f5791', visuale: '#22705f', numeri: '#9c6510', memoria: '#6b4192', parole: '#93365f' },
-    tabs: { calendario: '#9aa3ad', preferiti: '#d9a0a6', profilo: '#b9b09a' },
-    fonts: { title: "'Kalam'", note: "'Reenie Beanie'", body: "'Klee One'", num: "'Klee One'" },
-    titleW: 700, numW: 600, titleScale: 1, noteScale: 1.35, numScale: 1,
-  },
-  avorio: {
-    id: 'avorio', name: 'Sketchbook avorio', tool: 'grafite morbida 4B e acquerello',
-    paper: '#f1e7d2', paperEdge: '#e2d3b4', ink: '#352f29', inkSoft: '#6a5f52', faint: 'rgba(53,47,41,.3)', red: '#a4442f',
-    grain: 0.34, fill: 'wash',
-    pen: { width: 1.75, jitter: 1.5, bow: 0.016, bowMax: 4, over: 5, under: 1, passes: 3, seg: 12, second: 0.32, hook: 0.9, smudge: true },
-    area: { logica: '#4f7fb6', visuale: '#3f9583', numeri: '#d69a32', memoria: '#966aae', parole: '#c06688' },
-    areaInk: { logica: '#33608f', visuale: '#2b6d5f', numeri: '#93661a', memoria: '#6c4986', parole: '#87395a' },
-    tabs: { calendario: '#a9a08c', preferiti: '#cf9b8f', profilo: '#b7a47e' },
-    fonts: { title: "'Caveat'", note: "'Shadows Into Light Two'", body: "'Klee One'", num: "'Caveat'" },
-    titleW: 700, numW: 700, titleScale: 1.18, noteScale: 1.05, numScale: 1.3,
-  },
-  puntini: {
-    id: 'puntini', name: 'Taccuino a puntini', tool: 'penna stilografica ed evidenziatori',
-    paper: '#f7f6f1', paperEdge: '#e6e4dc', ink: '#1d2a4b', inkSoft: '#4c5878', faint: 'rgba(29,42,75,.3)', red: '#c0392b',
-    grain: 0.1, fill: 'marker',
-    pen: { width: 1.2, jitter: 0.45, bow: 0.006, bowMax: 1.5, over: 1.6, under: 0.3, passes: 1, seg: 18, second: 0.6, hook: 0.3, blot: true },
-    area: { logica: '#7cc0ff', visuale: '#74e0b0', numeri: '#ffe04a', memoria: '#d7a3ff', parole: '#ff98b6' },
-    areaInk: { logica: '#1f5f9e', visuale: '#177554', numeri: '#8a6c00', memoria: '#6d3aa5', parole: '#a2367a' },
-    tabs: { calendario: '#c9d2dc', preferiti: '#ffc2d1', profilo: '#e3dccb' },
-    fonts: { title: "'Nanum Pen Script'", note: "'Nanum Pen Script'", body: "'Patrick Hand'", num: "'Patrick Hand'" },
-    titleW: 400, numW: 400, titleScale: 1.38, noteScale: 1.3, numScale: 1.12,
+  chalk: {
+    id: 'chalk', name: 'Ardesia verde', tool: 'Gessetti e cancellino in feltro',
+    paper: '#19322e', paperEdge: '#132723', ink: '#f1ead6', inkSoft: '#c4cdbd', faint: 'rgba(230,235,215,.25)', red: '#f6a0a1',
+    grain: .105, fill: 'hatch',
+    pen: { width: 2.0, jitter: .92, bow: .011, bowMax: 3, over: 2.4, under: .8, passes: 2, seg: 12, second: .37, hook: .65, smudge: true },
+    area: { logica: '#9dc7f2', visuale: '#91d9ba', numeri: '#f3cc81', memoria: '#c9b0ee', parole: '#efacbd' },
+    areaInk: { logica: '#b4d8ff', visuale: '#a5e5c7', numeri: '#ffde9e', memoria: '#d9c6fb', parole: '#ffc0d0' },
+    tabs: { calendario: '#e5cda3', preferiti: '#efacbd', profilo: '#bad2c6' },
+    fonts: { title: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Script'", note: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Print'", body: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Print'", num: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Script'" },
+    titleW: 400, numW: 400, titleScale: 1.17, noteScale: 1.18, numScale: 1.16,
   },
 };
 
@@ -55,7 +33,7 @@ function grainURL(m) { // grana statica generata una volta (canvas), niente filt
     const v = r.r();
     const light = v > 0.86; // granelli chiari che "rompono" la grafite
     img.data[i] = img.data[i + 1] = img.data[i + 2] = light ? 255 : 40;
-    img.data[i + 3] = light ? 255 * (v - 0.86) * 5 * 0.9 : (v < 0.08 ? 60 * (0.08 - v) / 0.08 : 0);
+    img.data[i + 3] = light ? 245 * (v - 0.86) * 5 * .8 : (v < .10 ? 100 * (.10 - v) / .10 : 0);
   }
   x.putImageData(img, 0, 0);
   if (m.id === 'avorio') { // fibre della carta
@@ -66,8 +44,8 @@ function grainURL(m) { // grana statica generata una volta (canvas), niente filt
 }
 
 export function applyMaterial(id) {
-  if (typeof document === 'undefined' || !document.documentElement?.style) return MATERIALS[id] || MATERIALS.quadretti;
-  const m = MATERIALS[id] || MATERIALS.quadretti, s = document.documentElement.style;
+  if (typeof document === 'undefined' || !document.documentElement?.style) return MATERIALS[id] || MATERIALS.chalk;
+  const m = MATERIALS[id] || MATERIALS.chalk, s = document.documentElement.style;
   document.documentElement.dataset.material = m.id;
   const v = {
     paper: m.paper, 'paper-edge': m.paperEdge, ink: m.ink, 'ink-soft': m.inkSoft, faint: m.faint, red: m.red,
@@ -86,7 +64,7 @@ export function applyMaterial(id) {
 export function areaFill(g, poly, color, m, seed, o = {}) {
   const pen = new Pen(m.pen, seed), sc = o.scale || 1;
   if (m.fill === 'hatch') {
-    raw(g, pen.hatch(poly, { angle: o.angle ?? -38, gap: 3.4 * sc, zigzag: true, inset: sc }), { color, w: 1.1 * sc, opacity: 0.75, trace: o.trace, cls: 'fill' });
+    raw(g, pen.hatch(poly, { angle: o.angle ?? -38, gap: 4.1 * sc, zigzag: true, inset: sc }), { color, w: 2.25 * sc, opacity: 0.62, trace: o.trace, cls: 'fill' });
   } else if (m.fill === 'wash') {
     const b = bbox(poly), cx = b.cx, cy = b.cy;
     const shrink = (k, dx, dy) => poly.map(([x, y]) => [cx + (x - cx) * k + dx, cy + (y - cy) * k + dy]);

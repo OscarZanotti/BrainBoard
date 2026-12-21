@@ -24,11 +24,11 @@ function shuffle(items, random) {
 
 export function generatePuzzle(seed = 0, difficulty = 'normal') {
   const random = rng(seed);
-  const easy = difficulty === 'easy', hard = difficulty === 'hard';
-  const rounds = Array.from({length: easy ? 3 : hard ? 6 : 4}, (_, round) => {
+  const easy=['beginner','easy'].includes(difficulty),hard=['hard','expert'].includes(difficulty);
+  const rounds = Array.from({length:difficulty==='beginner'?2:easy?3:difficulty==='expert'?8:hard?6:4}, (_, round) => {
     const pool = hard ? Array.from({length:24}, (_,i)=>i+2) : [1,2,3,4,5,6,7,8,9];
     const values = shuffle(pool, random).slice(0, easy ? 6 : hard ? 12 : 8);
-    const count = easy ? 2 : hard ? (round < 2 ? 3 : 4) : round < 2 ? 2 : 3;
+    const count = easy ? 2 : hard ? (difficulty==='expert'?4:round < 2 ? 3 : 4) : round < 2 ? 2 : 3;
     const solution = shuffle(values.map((_, i) => i), random).slice(0, count).sort((a, b) => a - b);
     const target = solution.reduce((sum, i) => sum + values[i], 0);
     return {values, count, solution, target};
@@ -119,16 +119,16 @@ function create(container, ctx) {
       if (k) eq.append(h('span', 'op', '+'));
       eq.append(k < sel.length ? h('span', 'v', String(round.values[sel[k]])) : h('span', 'blank'));
     }
-    const ok = full && total === round.target;
-    eq.append(h('span', 'op eqs', wrongShown ? '≠' : '='), h('span', 'tot' + (ok ? ' ok' : ''), String(total)));
+    const ok = finished;
+    eq.append(h('span', 'op eqs', wrongShown ? '≠' : '='), h('span', 'tot' + (ok ? ' ok' : ''), String(finished?total:'?')));
     eq.classList.toggle('bad', wrongShown);
-    eq.setAttribute('aria-label', `${sel.length} tessere su ${round.count}, totale ${total}, obiettivo ${round.target}`);
+    eq.setAttribute('aria-label', `${sel.length} tessere su ${round.count}, obiettivo ${round.target}`);
     g.cells.forEach((b, i) => {
       const on = selected.has(i);
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', `Tessera ${round.values[i]}${on ? ', scelta' : ''}`);
     });
-    check.disabled = finished || !full;
+    check.disabled = finished || !full || (ctx.remainingChecks?.()??1)===0;
     if (!check.disabled) check.ring?.(); // il cerchio va ridisegnato quando torna attivo
   }
   function paint(i) {
@@ -148,32 +148,38 @@ function create(container, ctx) {
     update();
   }
   // tocco: aggiunge o toglie; trascinando il dito si continua nello stesso senso
-  let dragAdd = true;
+  let dragAdd = true,blockStroke=false;
   function toggle(i, force) {
-    if (finished) return false;
+    if (finished||blockStroke) return false;
     const round = puzzle.rounds[index], on = selected.has(i);
     if (force !== undefined && force === on) return false;
     if (on) selected.delete(i);
     else if (selected.size < round.count) selected.add(i);
     else { p.say('Hai già scelto ' + round.count + ' tessere: togline una prima di sceglierne un’altra.'); return false; }
-    wrongShown = false; p.say('');
+    moves++;wrongShown = false; p.say('');
     paint(i); update();
+    if(isRoundSolved(round,[...selected])){blockStroke=true;advance();}
     return true;
   }
   const off = pointerCells(sq, g, {
-    down: i => { dragAdd = !selected.has(i); toggle(i); },
-    move: i => toggle(i, dragAdd),
+    down: i => { blockStroke=false;dragAdd = !selected.has(i); toggle(i); },
+    move: i => toggle(i, dragAdd),up:()=>{blockStroke=false;},
   });
-  check.addEventListener('click', () => {
-    if (finished || check.disabled) return;
-    moves++;
-    const round = puzzle.rounds[index];
-    if (!isRoundSolved(round, [...selected])) {
-      errors++; ctx.feedback?.('wrong');
-      wrongShown = true; update();
-      p.say('La somma non coincide. Cambia qualche tessera e riprova.', true);
-      return;
+  function closest(round){
+    let best=0;
+    function visit(start,chosen,total,overlap){
+      if(chosen===round.count){if(total===round.target)best=Math.max(best,overlap);return;}
+      if(total>=round.target)return;
+      for(let j=start;j<round.values.length;j++)visit(j+1,chosen+1,total+round.values[j],overlap+(selected.has(j)?1:0));
     }
+    visit(0,0,0,0);return best;
+  }
+  check.addEventListener('click',()=>{
+    if(finished||check.disabled||ctx.verify?.()===false)return;
+    moves++;errors++;ctx.feedback?.('wrong');wrongShown=true;update();
+    const round=puzzle.rounds[index];p.say(`${closest(round)} di ${round.count} tessere compatibili con una soluzione. ${ctx.remainingChecks?.()??0} verifiche rimaste.`,true);
+  });
+  function advance(){
     if (++index === puzzle.rounds.length) {
       finished = true; index--;
       g.cells.forEach(b => { b.disabled = true; });
@@ -186,7 +192,8 @@ function create(container, ctx) {
     ctx.feedback?.('correct');
     newRound();
     p.say('Esatto! Nuovo obiettivo.');
-  });
+  }
+  ctx.setHint?.(()=>{if(finished)return false;const r=puzzle.rounds[index],i=r.solution.find(i=>!selected.has(i));if(i===undefined)return false;p.say(`Una soluzione usa la tessera ${r.values[i]}.`);return true;});
   newRound();
   return () => { off(); p.destroy(); };
 }

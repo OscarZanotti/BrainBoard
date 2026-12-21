@@ -23,8 +23,8 @@ function seededRandom(seed) {
 }
 
 export function createPuzzle(seed,difficulty="normal") {
-  const N=difficulty==="hard"?6:5;
-  const bank=difficulty==="hard"?[
+  const N=difficulty==="beginner"?4:difficulty==="expert"?7:difficulty==="hard"?6:5;
+  const bank=difficulty==="beginner"?[[0,1,5,6,7,11,10,14,15]]:difficulty==="expert"?[[0,1,2,3,4,5,6,13,12,11,10,9,16,17,18,19,20,27,26,25,24,23,22,29,30,31,32,33,34,41,40,39,38,37,44,45,46,47,48]]:difficulty==="hard"?[
     [0,1,2,8,7,6,12,13,14,15,9,10,16,22,21,20,19,25,24,30,31,32,33,27,28,34,35],
     [0,6,12,18,19,13,7,8,14,20,26,25,24,30,31,32,33,27,21,15,9,3,4,10,16,22,28,34,35]
   ]:routes;
@@ -40,19 +40,19 @@ export function createPuzzle(seed,difficulty="normal") {
   };
   const solution = route.map(transform);
   if (random() < 0.5) solution.reverse();
-  const checkpoints = (difficulty==="hard"?[.15,.30,.48,.65,.82]:difficulty==="easy"?[.30,.65]:[0.23, 0.49, 0.74]).map(p => solution[Math.round(p * (solution.length - 1))]);
+  const checkpoints = (difficulty==="expert"?[.2,.43,.65,.83]:difficulty==="hard"?[.15,.30,.48,.65,.82]:difficulty==="beginner"?[.25,.5,.75]:difficulty==="easy"?[.2,.4,.6,.8]:[0.23, 0.49, 0.74]).map(p => solution[Math.round(p * (solution.length - 1))]);
   const available = Array.from({length: N * N}, (_, i) => i).filter(i => !solution.includes(i));
   for (let i = available.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [available[i], available[j]] = [available[j], available[i]];
   }
-  return {size: N, start: solution[0], finish: solution.at(-1), checkpoints, blocked: available.slice(0,difficulty==="easy"?10:difficulty==="hard"?5:6), solution};
+  return {size: N, start: solution[0], finish: solution.at(-1), checkpoints, blocked: available, solution};
 }
 
 // Pure route validation; useful for deterministic QA and future server validation.
 export function isSolved(puzzle, path) {
   const N=puzzle.size;
-  return path.length > 1 && path[0] === puzzle.start && path.at(-1) === puzzle.finish &&
+  return path.length === N*N-puzzle.blocked.length && path[0] === puzzle.start && path.at(-1) === puzzle.finish &&
     path.every((i, j) => Number.isInteger(i) && i >= 0 && i < N*N && !puzzle.blocked.includes(i) && (!j || adjacent(path[j-1], i,N))) &&
     new Set(path).size === path.length &&
     puzzle.checkpoints.every((i, j) => path.includes(i) && (!j || path.indexOf(puzzle.checkpoints[j-1]) < path.indexOf(i)));
@@ -97,7 +97,7 @@ export const game = {
     const N = P.size, steps = P.checkpoints.length, m = material();
     let path = [P.start], moves = 0, errors = 0, done = false, wrong = null;
     const p = paper(container, { cls: 'spp', category: 'visuale',
-      note: `Parti dal pallino, passa dai segnali ${Array.from({ length: steps }, (_, i) => i + 1).join(', ')} in ordine e arriva alla bandierina. Trascina il dito o tocca una casella alla volta.` });
+      note: `Parti dal pallino, passa dai segnali ${Array.from({ length: steps }, (_, i) => i + 1).join(', ')} in ordine, attraversa tutte le caselle libere e arriva alla bandierina. Trascina il dito o tocca una casella alla volta.` });
     const sq = h('div', 'sp-board'); p.board.append(sq);
     const g = gridBoard(sq, N, 'sentiero' + N, { cellClass: 'sp-cell', label: 'Griglia del Sentiero' });
     const draw = canDraw();
@@ -154,7 +154,7 @@ export const game = {
       }
       g.cells.forEach((b, i) => {
         const blk = P.blocked.includes(i), wp = P.checkpoints.indexOf(i), vis = path.includes(i);
-        const reach = !done && adj(i, cur, N) && !blk && !vis && (wp < 0 || wp === nx) && (i !== P.finish || nx < 0);
+        const reach = !done && adj(i, cur, N) && !blk && !vis && (wp < 0 || wp === nx) && (i !== P.finish || (nx < 0 && path.length===N*N-P.blocked.length-1));
         b.disabled = blk || done;
         b.textContent = wp >= 0 ? String(wp + 1) : '';
         b.className = 'cell sp-cell' + (blk ? ' sp-blocked' : '') + (wp >= 0 ? ' sp-waypoint' : '') + (wp >= 0 && vis ? ' got' : '') +
@@ -178,7 +178,7 @@ export const game = {
         chain.append(node);
       }
       undoB.disabled = resetB.disabled = done || path.length === 1;
-      p.say(msg || (done ? 'Percorso completato!' : nx >= 0 ? `Prossimo segnale: ${nx + 1}` : 'Tutti i segnali presi: vai alla bandierina!'), bad);
+      p.say(msg || (done ? 'Percorso completato!' : nx >= 0 ? `Prossimo segnale: ${nx + 1}` : `Caselle visitate: ${path.length}/${N*N-P.blocked.length} · raggiungi la bandierina per ultima`), bad);
     }
     function reject(i, msg) { moves++; errors++; ctx.feedback?.('wrong'); wrong = i; render(msg, true); }
     function undo() { if (done || path.length === 1) return; path.pop(); moves++; wrong = null; render(); }
@@ -191,6 +191,7 @@ export const game = {
       if (path.includes(i)) { reject(i, 'Non puoi ripassare sul sentiero: usa «indietro».'); return false; }
       const nx = next(), wp = P.checkpoints.indexOf(i);
       if (wp >= 0 && wp !== nx) { reject(i, `Prima il segnale ${nx + 1}.`); return false; }
+      if(i===P.finish&&path.length!==N*N-P.blocked.length-1){reject(i,'Prima attraversa tutte le caselle libere.');return false;}
       if (i === P.finish && nx >= 0) { reject(i, 'Raccogli tutti i segnali prima del traguardo.'); return false; }
       path.push(i); moves++;
       if (isSolved(P, path)) { done = true; render(); ctx.complete({ moves, errors }); return true; }
@@ -217,6 +218,7 @@ export const game = {
       else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
     }
     p.root.addEventListener('keydown', onKey);
+    ctx.setHint?.(()=>{let k=0;while(k<path.length&&P.solution[k]===path[k])k++;if(k<path.length){p.say(`Torna indietro fino alla casella ${Math.max(1,k)} del percorso.`);return true;}const i=P.solution[k];if(i===undefined)return false;p.say(`Prossima casella: riga ${Math.floor(i/N)+1}, colonna ${i%N+1}.`);return true;});
     render();
     return () => { off(); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
   }
