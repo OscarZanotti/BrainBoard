@@ -3,6 +3,7 @@
 !/styles.css
 !/app.js
 !/data.js
+!/sync.js
 !/audio.js
 !/stats.js
 !/manifest.webmanifest
@@ -20,3 +21,6 @@
 !/fonts/
 /fonts/*
 !/fonts/*.woff2
+!/legal/
+/legal/*
+!/legal/*.html

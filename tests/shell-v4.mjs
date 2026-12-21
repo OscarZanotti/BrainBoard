@@ -190,4 +190,21 @@ assert(app.querySelector(`[data-result="${saved.id}"]`), 'ranking lists the save
 navigate('result/sudoku/nonexistent'); assert.match(app.className, /view-home/);
 navigate('unknown'); assert.match(app.className, /view-home/);
 navigate('practice/nonexistent'); assert.match(app.className, /view-home/);
+// v0.5: senza API (DOM sostitutivo, nessun document.baseURI) l'account non compare; link a privacy e termini sempre presente.
+navigate('profile'); await sleep(10); navigate('profile');
+assert(app.querySelector('[href="legal/privacy-it.html"]') && app.querySelector('[href="legal/termini-it.html"]'), 'privacy and terms links in profile');
+assert(!app.querySelector('[data-account="login"]'), 'no sign-in without a configured API');
+// v0.5: cancella i dati da questo dispositivo, con conferma
+data.saveResult({ gameId: 'eco', date: today, mode: 'practice', difficulty: 'easy', moves: 3, errors: 0, time: 9, accuracy: 100 });
+store.set('unrelated', 'keep');
+press(button('[data-device="clear-open"]')); assert(app.querySelector('[data-device="clear-confirm"]'), 'confirmation shown');
+assert.match(app.innerHTML, /Non si può annullare/); assert(data.getResults().length > 0, 'nothing deleted before confirming');
+press(button('[data-device="clear-close"]')); assert(!app.querySelector('[data-device="clear-confirm"]'));
+press(button('[data-device="clear-open"]')); press(button('[data-device="clear-confirm"]')); await sleep(20);
+assert.deepEqual(data.getResults(), []); assert.equal(data.getProfile().name, 'Ospite'); assert.equal(store.get('unrelated'), 'keep');
+assert(![...store.keys()].some(k => k.startsWith('brainboard:')), 'no brainboard:* key left');
+assert.match(app.innerHTML, /Nessuna partita ancora/);
+navigate('account-new'); assert.match(app.innerHTML, /Nuovo account/); assert.equal(tabs.querySelector('[data-tab="profilo"]').classList.contains('on'), true);
+assert.doesNotMatch(app.innerHTML, /signup-form/, 'no signup form when the account is unavailable');
+assert(app.querySelector('[href="legal/privacy-it.html"]') && app.querySelector('[href="legal/termini-it.html"]'), 'privacy and terms links on #account-new');
 console.log('PASS v0.4 — notebook shell: every route, 17 folders by category, favorites, calendar with real play day, a real Sudoku daily played through the shell, single daily result, material/motion/sound settings, escaping and ranking (DOM stub).');

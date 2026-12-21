@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_SETTINGS, getSettings, setSettings, getFavorites, toggleFavorite, setFavorite,
+  clearDeviceData, DEFAULT_SETTINGS, getSettings, setSettings, getFavorites, toggleFavorite, setFavorite,
   setProfile, getProfile, getResults, saveResult, getRanking, getStats, getAnalytics, getPlayedDate
 } from '../data.js';
 import {renderAnalytics} from '../stats.js';
@@ -139,4 +139,25 @@ assert.equal(getRanking('eco',null,'practice','easy')[0].id,record.id);
 assert.equal(getResults()[0].id,'old');
 assert.equal(saveResult({gameId:'eco',date:'2026-01-03',moves:0,errors:1}).accuracy,0);
 assert.throws(() => saveResult({gameId:'<invalid>', time:10}),TypeError);
-console.log('PASS: v0.3 settings, favorites, storage failure, v0.2 migration, difficulty, real-day streak, filtered personal analytics and safe markup.');
+// v0.5: «Cancella i dati da questo dispositivo» — solo le chiavi brainboard:*, anche senza storage enumerabile.
+readBlocked = false; writeBlocked = false;
+globalThis.localStorage.removeItem = key => { storage.delete(key); };
+storage.set('brainboard:sync:v1', '{"v":1}'); storage.set('brainboard:future:v9', 'x'); storage.set('other-app', 'keep'); storage.set('brainboardish', 'keep');
+setProfile('Ada'); setSettings({material:'avorio'});
+assert(getResults().length > 0);
+clearDeviceData();
+for (const k of ['brainboard:profile:v1', 'brainboard:results:v1', 'brainboard:settings:v1', 'brainboard:sync:v1']) assert(!storage.has(k), 'cleared ' + k);
+assert.equal(storage.get('other-app'), 'keep'); assert.equal(storage.get('brainboardish'), 'keep');
+assert.deepEqual(getResults(), []); assert.equal(getProfile().name, 'Ospite'); assert.deepEqual(getSettings(), DEFAULT_SETTINGS);
+// con uno storage enumerabile cancella anche chiavi brainboard:* non note
+const enumerable = new Map([['brainboard:future:v9', 'x'], ['brainboard:results:v1', '[]'], ['other-app', 'keep']]);
+const saved = globalThis.localStorage;
+globalThis.localStorage = { get length() { return enumerable.size; }, key: i => [...enumerable.keys()][i] ?? null, getItem: k => enumerable.get(k) ?? null, setItem: (k, v) => enumerable.set(k, String(v)), removeItem: k => enumerable.delete(k) };
+const removed = clearDeviceData();
+assert(removed.includes('brainboard:future:v9')); assert.deepEqual([...enumerable.keys()], ['other-app']);
+// storage bloccato: nessuna eccezione, la memoria di riserva viene svuotata
+globalThis.localStorage = { getItem() { throw Error('blocked'); }, setItem() { throw Error('blocked'); }, removeItem() { throw Error('blocked'); } };
+setProfile('Memo'); assert.equal(getProfile().name, 'Memo');
+clearDeviceData(); assert.equal(getProfile().name, 'Ospite');
+globalThis.localStorage = saved;
+console.log('PASS: v0.3 settings, favorites, storage failure, v0.2 migration, difficulty, real-day streak, filtered personal analytics, safe markup and device data clearing (brainboard:* only).');

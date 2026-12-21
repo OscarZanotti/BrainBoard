@@ -5,6 +5,10 @@ const RESULTS_KEY = 'brainboard:results:v1';
 const SETTINGS_KEY = 'brainboard:settings:v1';
 const memory = new Map();
 const memoryOnly = new Set();
+// v0.5: avvisi per la sincronizzazione facoltativa (sync.js). Un errore di un ascoltatore non blocca mai il gioco.
+const listeners = new Set();
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+function emit(event) { for (const fn of listeners) { try { fn(event); } catch (e) { console.warn('sync listener', e); } } }
 
 export const THEMES = Object.freeze(['sage', 'lavender', 'sand', 'ocean', 'rose']);
 export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
@@ -86,9 +90,10 @@ function normalizeSettings(raw) {
 export function getSettings() {
   return normalizeSettings(read(SETTINGS_KEY, null));
 }
-export function setSettings(patch) {
+export function setSettings(patch, options = {}) {
   const settings = normalizeSettings({...getSettings(), ...(patch && typeof patch === 'object' ? patch : {})});
   write(SETTINGS_KEY, settings);
+  emit({type: 'settings', source: options.source || 'local'});
   return settings;
 }
 export function getFavorites() {
@@ -102,6 +107,25 @@ export function setFavorite(gameId, enabled = true) {
 }
 export function toggleFavorite(gameId) {
   return setFavorite(gameId, !getFavorites().includes(gameId));
+}
+
+// v0.5: «Cancella i dati da questo dispositivo». Rimuove SOLO le chiavi brainboard:* (risultati, impostazioni,
+// profilo, coda di sincronizzazione…) da localStorage e dalla memoria di riserva; le altre chiavi del sito restano.
+const KNOWN_KEYS = [PROFILE_KEY, RESULTS_KEY, SETTINGS_KEY, 'brainboard:sync:v1'];
+export function clearDeviceData() {
+  const keys = new Set(KNOWN_KEYS);
+  for (const k of memory.keys()) if (k.startsWith('brainboard:')) keys.add(k);
+  const storage = globalThis.localStorage;
+  try {
+    const n = Number(storage?.length) || 0;
+    for (let i = 0; i < n; i++) { const k = storage.key?.(i); if (typeof k === 'string' && k.startsWith('brainboard:')) keys.add(k); }
+  } catch { /* storage non enumerabile: bastano le chiavi note */ }
+  for (const k of keys) {
+    memory.delete(k); memoryOnly.delete(k);
+    try { storage?.removeItem?.(k); } catch { /* storage bloccato */ }
+  }
+  emit({type: 'cleared'});
+  return [...keys].sort();
 }
 
 export function getProfile() {
@@ -153,7 +177,30 @@ export function saveResult(result) {
   if (!entry) throw new TypeError('Invalid game result');
   items.push(entry);
   write(RESULTS_KEY, items);
+  emit({type: 'result', result: entry});
   return entry;
+}
+
+// v0.5: unisce i risultati arrivati dal server (unione per id, nessuna cancellazione).
+// Un id già presente cambia solo la modalità, se il server l'ha corretta (seconda sfida giornaliera → allenamento).
+export function mergeResults(incoming) {
+  if (!Array.isArray(incoming) || !incoming.length) return {added: 0, updated: 0};
+  const items = getResults(), byId = new Map(items.map(r => [r.id, r]));
+  const name = getProfile().name;
+  let added = 0, updated = 0;
+  for (const raw of incoming) {
+    if (!raw || typeof raw.id !== 'string') continue;
+    const known = byId.get(raw.id);
+    if (known) {
+      if ((raw.mode === 'daily' || raw.mode === 'practice') && known.mode !== raw.mode) { known.mode = raw.mode; updated++; }
+      continue;
+    }
+    const entry = normalizeResult({...raw, name});
+    if (!entry) continue;
+    items.push(entry); byId.set(entry.id, entry); added++;
+  }
+  if (added || updated) { write(RESULTS_KEY, items); emit({type: 'merge', added, updated}); }
+  return {added, updated};
 }
 
 // A separate list for each game, day, play mode and optional difficulty.

@@ -18,12 +18,13 @@ import { game as lampo } from './games/lampo.js';
 import { game as anagrammi } from './games/anagrammi.js';
 import { game as lessico } from './games/lessico.js';
 import { game as alfabeto } from './games/alfabeto.js';
-import { getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults } from './data.js';
+import { clearDeviceData, getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults } from './data.js';
 import { renderAnalytics } from './stats.js';
 import { initAudio, updateAudio, feedback } from './audio.js';
 import { MATERIALS, applyMaterial } from './ui/materials.js';
 import { setMaterial, canDraw } from './ui/kit.js';
 import { decorate } from './ui/shell-draw.js';
+import { initSync, account, refresh, login, register, changeUsername, logout, deleteAccount, acceptTerms, exportUrl, USERNAME_RE } from './sync.js';
 
 const categories = [
   { id: 'logica', title: 'Logica', short: 'Logica', lobe: 'lobo frontale', subtitle: 'Ragiona e deduci', games: [torri, orbita, circuito, bilancia] },
@@ -36,13 +37,14 @@ const games = categories.flatMap(c => c.games);
 const categoryOf = g => categories.find(c => c.games.includes(g));
 const levels = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
 const levelWord = { easy: 'facile', normal: 'normale', hard: 'difficile' };
-const VERSION = 'v0.4';
+const VERSION = 'v0.5';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabsEl = $('#tabs'), toastEl = $('#toast'), book = $('#book');
 let dispose = () => {}, toastId = 0, previousRoute = '', firstRender = true, M = MATERIALS.quadretti;
 let rankingGame = 'torri', rankingMode = 'daily', rankingOrder = 'accuracy', rankingPeriod = 'today', rankingDifficulty = 'normal', rankingDate = null;
 const analyticsOpts = { mode: 'all', difficulty: 'all', period: 'all' };
+let deleteOpen = false, accountBusy = false, clearOpen = false;
 
 /* ---------------- utilità ---------------- */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -345,7 +347,109 @@ function renderRanking() {
 function materialPicker(s) {
   return `<div class="mats" role="radiogroup" aria-label="Materiale del quaderno">${Object.values(MATERIALS).map(m => `<button type="button" class="mat" role="radio" data-material="${m.id}" data-ink="mat" aria-checked="${m.id === s.material}" aria-label="${esc(m.name)}: ${esc(m.tool)}"><span class="swatch sw-${m.id}"><svg viewBox="0 0 100 110" aria-hidden="true" focusable="false"></svg></span><span class="mn" style="font-family:${m.fonts.title},cursive">${esc(m.name)}</span><span class="mt">${esc(m.tool)}</span></button>`).join('')}</div>`;
 }
-function renderProfile() {
+/* ---------------- account (facoltativo, v0.5) ---------------- */
+const ACCOUNT_ERRORS = {
+  username_taken: 'Questo nome utente è già preso: prova con un altro.',
+  username_reserved: 'Questo nome utente non è disponibile: prova con un altro.',
+  username_invalid: 'Da 3 a 20 caratteri: lettere minuscole, numeri, punto e trattino basso (non all\'inizio o alla fine).',
+  no_pending_signup: 'La registrazione è scaduta: accedi di nuovo con Google.',
+  age_required: 'Per creare un account devi avere almeno 16 anni.',
+  terms_required: 'Per creare un account devi accettare i termini.',
+  confirm_required: 'Il nome scritto non corrisponde.',
+  offline: 'Sei offline: riprova quando torna la connessione.',
+};
+const accountError = e => ACCOUNT_ERRORS[e?.code] || 'Qualcosa non ha funzionato: riprova tra poco.';
+const syncLine = a => {
+  const when = a.lastSync ? new Date(a.lastSync) : null;
+  const t = when && Number.isFinite(+when) ? `${dateKey(when) === dateKey() ? 'oggi' : shortDate(dateKey(when))} alle ${pad(when.getHours())}:${pad(when.getMinutes())}` : '';
+  const q = a.queued ? ` · ${plural(a.queued, 'partita', 'partite')} in attesa` : '';
+  if (a.status === 'syncing') return 'sincronizzo…' + q;
+  if (a.status === 'offline') return 'offline: invio appena torna la rete' + q;
+  if (a.status === 'error') return 'sincronizzazione non riuscita, riprovo più tardi' + q;
+  return (t ? 'sincronizzato ' + t : 'pronto a sincronizzare') + q;
+};
+// informative: italiano oggi; inglese quando l'interfaccia sarà in inglese (<html lang="en">)
+function legalHref(kind) {
+  const en = /^en\b/i.test(globalThis.document?.documentElement?.getAttribute?.('lang') || '');
+  return kind === 'privacy' ? (en ? 'legal/privacy-en.html' : 'legal/privacy-it.html') : (en ? 'legal/terms-en.html' : 'legal/termini-it.html');
+}
+const legalLinks = (cls = 'linkish', newTab = false) => {
+  const t = newTab ? ' target="_blank" rel="noopener"' : '';
+  return `<a class="${cls}" href="${legalHref('privacy')}"${t}>informativa privacy</a><a class="${cls}" href="${legalHref('terms')}"${t}>termini d'uso</a>`;
+};
+function accountSection(errorRoute) {
+  const a = account(), legal = legalLinks();
+  if (a.available !== true) return `${rule('pr4')}<div class="row-words left">${legal}</div>`;
+  const err = errorRoute ? '<p class="note" role="alert">Accesso non riuscito. Puoi riprovare quando vuoi.</p>' : '';
+  if (!a.user) return `${rule('pr4')}
+  <h2 class="h2" id="account">Account <small>facoltativo</small></h2>
+  <p class="body">Accedi per salvare i progressi anche online e ritrovarli su un altro telefono. Senza account il quaderno funziona lo stesso, solo su questo dispositivo.</p>${err}
+  ${a.pending ? `<div class="row-words left">${word('completa la registrazione', 'data-nav="account-new"')}</div>` : `<div class="row-words left">${word('Accedi con Google', 'data-account="login" data-seed="google"', 'google')}</div>`}
+  <p class="note">Da Google riceviamo solo un codice anonimo: niente email, nome o foto.</p>
+  <div class="row-words left">${legal}</div>`;
+  const u = a.user;
+  const terms = u.termsOutdated ? `<div class="terms-box" data-ink="box" data-seed="termini" role="region" aria-label="Termini aggiornati"><p class="h2">Termini aggiornati</p>
+    <p class="body">Abbiamo aggiornato i termini d'uso e l'informativa privacy. Leggili e accettali per continuare a usare l'account; il gioco funziona comunque.</p>
+    <p class="note legal-links">${legalLinks('', true).replace('</a><a', '</a> · <a')}</p>
+    <p class="note" id="terms-msg" role="alert"></p>
+    <div class="row-words left">${word('accetto i nuovi termini', 'data-account="accept-terms"')}</div></div>` : '';
+  return `${rule('pr4')}
+  <h2 class="h2" id="account">Account <small>salvato online</small></h2>${terms}
+  <form class="nametag" id="account-form" data-ink="box" data-seed="account" novalidate><label for="account-name">nome utente</label><span class="name-row"><input id="account-name" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u.username)}" aria-describedby="account-msg"><button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button></span></form>
+  <p class="note" id="account-msg" role="status" aria-live="polite"></p>
+  <p class="body" id="sync-line">${esc(syncLine(a))}</p>
+  <div class="row-words left">${word('esporta i miei dati', 'data-account="export"', 'small')}${word('esci', 'data-account="logout"', 'small')}${word('elimina account', `data-account="delete-open" aria-expanded="${deleteOpen}" aria-controls="delete-form"`, 'small')}</div>
+  ${deleteOpen ? `<form class="danger-box" id="delete-form" data-ink="box" data-seed="elimina" novalidate>
+    <p class="body">Elimina per sempre l'account, i risultati e le impostazioni salvati online. Le partite su questo telefono restano. <b>Non si può annullare.</b></p>
+    <label class="field wide"><span>per confermare scrivi <b>${esc(u.username)}</b></span><input id="delete-confirm" type="text" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="note" id="delete-msg" role="alert"></p>
+    <div class="row-words left"><button type="submit" class="word small danger" data-ink="ring" data-color="var(--red)"><span class="word-t">elimina per sempre</span></button>${word('annulla', 'data-account="delete-close"', 'small')}</div>
+  </form>` : ''}
+  <div class="row-words left">${legal}</div>`;
+}
+function deviceSection() {
+  const online = account().user;
+  return `${rule('pr5')}
+  <h2 class="h2" id="device-data">Dati su questo dispositivo</h2>
+  <p class="body">Risultati, impostazioni e nome del quaderno stanno in questo browser.</p>
+  <div class="row-words left">${word('cancella i dati da questo dispositivo', `data-device="clear-open" aria-expanded="${clearOpen}" aria-controls="clear-box"`, 'small wrap')}</div>
+  ${clearOpen ? `<div class="danger-box" id="clear-box" data-ink="box" data-seed="cancella" role="group" aria-labelledby="clear-title">
+    <p class="h2" id="clear-title">Cancellare tutto da qui?</p>
+    <p class="body">Da questo dispositivo spariscono risultati, statistiche, preferiti, impostazioni, nome del quaderno e coda di sincronizzazione. <b>Non si può annullare.</b></p>
+    <p class="body">${online ? 'Prima esci dall\'account: <b>l\'account e i dati salvati online restano</b> e li ritrovi accedendo di nuovo.' : 'Se hai un account, i dati salvati online restano.'}</p>
+    <div class="row-words left"><button type="button" class="word small danger" data-ink="ring" data-color="var(--red)" data-device="clear-confirm"><span class="word-t">cancella tutto</span></button>${word('annulla', 'data-device="clear-close"', 'small')}</div>
+  </div>` : ''}`;
+}
+async function clearDevice() {
+  if (account().user) { try { await logout(); } catch { /* offline: il cookie scadrà da solo; si cancella comunque il locale */ } }
+  clearDeviceData();
+  clearOpen = false; deleteOpen = false;
+  applySettings(); updateAudio(); renderTabs(); drawTabs();
+  notify('Dati cancellati da questo dispositivo');
+  rerender();
+  markTab('profilo');
+}
+function renderAccountNew() {
+  const a = account();
+  const head = `${crumbs([{ t: 'Profilo', r: 'profile' }, { t: 'Nuovo account' }], false)}${title('Nuovo account', null, 'due conferme e un nome, poi si gioca')}`;
+  const foot = `<div class="row-words left">${legalLinks()}</div>`;
+  if (a.user) return `${head}<p class="body">Hai già un account: <b>${esc(a.user.username)}</b>.</p><div class="row-words left">${word('al profilo', 'data-nav="profile"')}</div>${foot}`;
+  if (a.available === false) return `${head}<p class="body">L'account non è disponibile qui. Puoi giocare comunque: i progressi restano su questo dispositivo.</p><div class="row-words left">${word('al profilo', 'data-nav="profile"')}</div>${foot}`;
+  const check = (key, label, hint) => `<button type="button" class="toggle" role="checkbox" data-check="${key}" data-ink="toggle" aria-checked="false"><span class="tg-box" aria-hidden="true"></span><span class="tg-t"><b>${label}</b><small>${hint}</small></span></button>`;
+  return `${head}
+  <form id="signup-form" class="signup" novalidate>
+    ${check('age', 'Ho almeno 16 anni', 'sotto i 16 anni si gioca lo stesso, senza account')}
+    ${check('terms', 'Accetto i termini d\'uso', 'e ho letto l\'informativa sulla privacy')}
+    <p class="note legal-links">da leggere: ${legalLinks('', true).replace('</a><a', '</a> · <a')}</p>
+    <div class="nametag" data-ink="box" data-seed="nuovo"><label for="signup-name">scegli un nome utente</label><span class="name-row"><input id="signup-name" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="es. mario_88" aria-describedby="signup-hint signup-msg"></span></div>
+    <p class="caption" id="signup-hint">3–20 caratteri: lettere minuscole, numeri, «.» e «_». Sarà visibile solo a te, per ora.</p>
+    <p class="note" id="signup-msg" role="alert"></p>
+    <div class="row-words left"><button type="submit" class="word" data-ink="ring" data-seed="crea"><span class="word-t">crea l'account</span></button>${word('annulla', 'data-account="cancel"', 'small')}</div>
+  </form>
+  <p class="note">Salviamo solo nome utente, risultati e impostazioni del quaderno, in Europa. Puoi scaricarli o cancellarli quando vuoi dal profilo.</p>`;
+}
+
+function renderProfile(sub) {
   const profile = getProfile(), stats = getStats(), s = getSettings();
   return `${crumbs([{ t: 'Profilo' }])}${title('Profilo', null, 'e impostazioni del quaderno')}
   <form class="nametag" id="profile-form" data-ink="box" data-seed="nome"><label for="profile-name">questo quaderno è di</label><span class="name-row"><input id="profile-name" type="text" maxlength="40" autocomplete="nickname" value="${esc(profile.name === 'Ospite' ? '' : profile.name)}" placeholder="il tuo nome">${'<button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button>'}</span></form>
@@ -359,7 +463,9 @@ function renderProfile() {
   ${rule('pr3')}
   <h2 class="h2">Sul telefono</h2>
   <p class="body">Su iPhone, in Safari: Condividi → «Aggiungi alla schermata Home». Su Android usa il menu del browser. Dopo il primo caricamento puoi giocare anche offline.</p>
-  <p class="note">I progressi restano in questo browser. BrainBoard ${VERSION}</p>`;
+  ${accountSection(sub === 'errore-accesso')}
+  ${deviceSection()}
+  <p class="note">${account().user ? 'I progressi restano in questo browser e, con l\'account, anche online.' : 'I progressi restano in questo browser.'} BrainBoard ${VERSION}</p>`;
 }
 function toggle(key, label, hint, s) {
   return `<button type="button" class="toggle" role="switch" data-setting="${key}" data-ink="toggle" aria-checked="${Boolean(s[key])}"><span class="tg-box" aria-hidden="true"></span><span class="tg-t"><b>${label}</b><small>${hint}</small></span></button>`;
@@ -393,7 +499,7 @@ function applySettings() {
 }
 
 /* ---------------- router ---------------- */
-const DEPTH = { home: 0, index: 1, category: 2, calendar: 2, favorites: 2, profile: 2, practice: 3, ranking: 3, settings: 3, play: 4, result: 4 };
+const DEPTH = { home: 0, index: 1, category: 2, calendar: 2, favorites: 2, profile: 2, practice: 3, ranking: 3, settings: 3, 'account-new': 3, play: 4, result: 4 };
 let pageView = 'home';
 function setPage(view, area, html) {
   pageView = view;
@@ -405,7 +511,7 @@ function viewTab(page, parts) {
   if (page === 'home') return 'cover';
   if (page === 'category') return parts[1];
   if (['practice', 'play', 'result'].includes(page)) { const g = games.find(x => x.id === parts[1]); return g ? categoryOf(g).id : ''; }
-  return { calendar: 'calendario', favorites: 'preferiti', profile: 'profilo', settings: 'profilo', ranking: 'profilo' }[page] || '';
+  return { calendar: 'calendario', favorites: 'preferiti', profile: 'profilo', settings: 'profilo', ranking: 'profilo', 'account-new': 'profilo' }[page] || '';
 }
 let renderToken = 0, introTimer = 0;
 function render(opts = {}) {
@@ -425,13 +531,15 @@ function render(opts = {}) {
   else if (page === 'calendar') setPage('calendar', '', renderCalendar(parts[1]));
   else if (page === 'favorites') setPage('favorites', '', renderFavorites());
   else if (page === 'ranking') setPage('ranking', '', renderRanking());
-  else if (page === 'profile') setPage('profile', '', renderProfile());
+  else if (page === 'profile') setPage('profile', '', renderProfile(parts[1]));
+  else if (page === 'account-new') setPage('account', '', renderAccountNew());
   else if (page === 'settings') setPage('settings', '', renderSettings());
   else page = 'home';
   if (page === 'home') setPage('home', '', renderCover());
   book?.classList?.toggle('playing', page === 'play');
   markTab(viewTab(page, parts));
   bindPage(page);
+  if ((page === 'profile' || page === 'account-new') && changed && !opts.still) { deleteOpen = false; clearOpen = false; refresh(); }
   const intro = page === 'home' && firstRender && motionAllowed() && canDraw();
   if (canDraw()) {
     app.scrollTop = opts.keepScroll ?? 0;
@@ -461,8 +569,11 @@ function turnPage(old, back, fromCover) {
 function bindPage(page) {
   if (page === 'profile') {
     app.querySelector('#profile-form')?.addEventListener('submit', e => { e.preventDefault(); setProfile(app.querySelector('#profile-name').value); notify('Nome salvato'); rerender(); });
+    app.querySelector('#account-form')?.addEventListener('submit', e => { e.preventDefault(); submitUsername(); });
+    app.querySelector('#delete-form')?.addEventListener('submit', e => { e.preventDefault(); submitDelete(); });
     for (const type of ['mode', 'period', 'difficulty']) app.querySelector('#analytics-' + type)?.addEventListener('change', e => { analyticsOpts[type] = e.target.value; rerender(); app.querySelector('#analytics-' + type)?.focus?.({ preventScroll: true }); });
   }
+  if (page === 'account-new') app.querySelector('#signup-form')?.addEventListener('submit', e => { e.preventDefault(); submitSignup(); });
   if (page === 'ranking') {
     app.querySelector('#rank-game')?.addEventListener('change', e => { rankingGame = e.target.value; rerender(); });
     app.querySelector('#rank-period')?.addEventListener('change', e => { rankingPeriod = e.target.value; rerender(); });
@@ -470,6 +581,47 @@ function bindPage(page) {
   }
   if (page === 'settings') for (const input of app.querySelectorAll('[data-volume]')) input.addEventListener('input', e => { setSettings({ [e.target.dataset.volume]: Number(e.target.value) }); updateAudio(); });
 }
+/* ---------------- azioni dell'account ---------------- */
+const say = (id, text) => { const n = app.querySelector('#' + id); if (n) n.textContent = text; };
+async function busy(fn) { if (accountBusy) return; accountBusy = true; try { await fn(); } finally { accountBusy = false; } }
+function submitSignup() {
+  const checked = k => app.querySelector(`[data-check="${k}"]`)?.getAttribute('aria-checked') === 'true';
+  const name = String(app.querySelector('#signup-name')?.value || '').trim().toLowerCase();
+  if (!checked('age')) return say('signup-msg', ACCOUNT_ERRORS.age_required);
+  if (!checked('terms')) return say('signup-msg', ACCOUNT_ERRORS.terms_required);
+  if (!USERNAME_RE.test(name) || /[_.]{2}/.test(name)) return say('signup-msg', ACCOUNT_ERRORS.username_invalid);
+  say('signup-msg', 'un attimo…');
+  busy(async () => {
+    try { await register(name); notify('Account creato'); replaceRoute('profile'); }
+    catch (e) { say('signup-msg', accountError(e)); }
+  });
+}
+function submitUsername() {
+  const name = String(app.querySelector('#account-name')?.value || '').trim().toLowerCase();
+  if (name === account().user?.username) return say('account-msg', 'È già il tuo nome utente.');
+  if (!USERNAME_RE.test(name) || /[_.]{2}/.test(name)) return say('account-msg', ACCOUNT_ERRORS.username_invalid);
+  busy(async () => {
+    try { await changeUsername(name); notify('Nome utente salvato'); rerender(); }
+    catch (e) { say('account-msg', accountError(e)); }
+  });
+}
+function submitDelete() {
+  const u = account().user, typed = String(app.querySelector('#delete-confirm')?.value || '').trim().toLowerCase();
+  if (!u || typed !== u.username.toLowerCase()) return say('delete-msg', ACCOUNT_ERRORS.confirm_required);
+  busy(async () => {
+    try { await deleteAccount(typed); deleteOpen = false; notify('Account eliminato. Le partite su questo telefono restano.'); rerender(); }
+    catch (e) { say('delete-msg', accountError(e)); }
+  });
+}
+function accountAction(kind, button) {
+  if (kind === 'login') { notify('Apro Google…'); login(); return; }
+  if (kind === 'accept-terms') { busy(async () => { try { await acceptTerms(); notify('Grazie: termini accettati'); rerender(); } catch (e) { say('terms-msg', accountError(e)); } }); return; }
+  if (kind === 'export') { const url = exportUrl(); if (url) location.assign(url); return; }
+  if (kind === 'logout') { busy(async () => { try { await logout(); notify('Sei uscito. Le partite restano su questo telefono.'); } catch { notify('Uscita non riuscita: riprova.'); } rerender(); }); return; }
+  if (kind === 'delete-open' || kind === 'delete-close') { deleteOpen = kind === 'delete-open' ? !deleteOpen : false; rerender(); if (deleteOpen) app.querySelector('#delete-confirm')?.focus?.(); return; }
+  if (kind === 'cancel') { busy(async () => { try { await logout(); } catch {} replaceRoute('profile'); }); return; }
+}
+
 /** ridisegna la pagina corrente senza animazioni, mantenendo lo scroll */
 function rerender() { const keepScroll = app.scrollTop || 0; previousRoute = location.hash.slice(1) || 'home'; render({ still: true, keepScroll }); }
 
@@ -505,6 +657,14 @@ document.addEventListener('click', e => {
     if (pageView === 'favorites') rerender(); else if (canDraw()) decorate(button, M, { animate: added && motionAllowed() });
     return;
   }
+  if (d.account) { accountAction(d.account, button); return; }
+  if (d.device) {
+    if (d.device === 'clear-confirm') { busy(clearDevice); return; }
+    clearOpen = d.device === 'clear-open' ? !clearOpen : false; rerender();
+    if (clearOpen) app.querySelector('[data-device="clear-close"]')?.focus?.(); // mai il fuoco sul pulsante distruttivo
+    return;
+  }
+  if (d.check) { const on = button.getAttribute('aria-checked') !== 'true'; button.setAttribute('aria-checked', String(on)); if (canDraw()) decorate(button, M, {}); return; }
   if (d.result) { go('result/' + d.game + '/' + encodeURIComponent(d.result)); return; }
   if (d.play) {
     const mode = d.mode === 'practice' ? 'practice' : 'daily';
@@ -547,6 +707,18 @@ window.addEventListener('resize', () => {
 applySettings();
 renderTabs();
 initAudio(getSettings);
+// account e sincronizzazione: facoltativi, mai bloccanti; senza API (hosting statico, offline) non compare nulla
+initSync({
+  gameIds: games.map(g => g.id),
+  onChange(kind) {
+    if (kind === 'settings') { applySettings(); updateAudio(); renderTabs(); markTab(viewTab((location.hash.slice(1) || 'home').split('/')[0], (location.hash.slice(1) || 'home').split('/'))); drawTabs(); }
+    if (pageView === 'play') return; // mai interrompere una partita
+    const typing = document.activeElement?.closest?.('#app input, #app select');
+    if (kind === 'state' && !['profile', 'account'].includes(pageView)) return;
+    if (!typing) rerender();
+    else if (pageView === 'profile') { const line = app.querySelector('#sync-line'); if (line && account().user) line.textContent = syncLine(account()); }
+  },
+});
 render();
 drawTabs();
 if ('serviceWorker' in (globalThis.navigator || {})) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline non disponibile', e));

@@ -1,9 +1,10 @@
-/* v0.4 quaderno: shell, kit a matita (ui/) e font locali sono tutti precaricati per l'offline.
+/* v0.5: shell del quaderno, kit a matita (ui/), font locali e sync.js precaricati per l'offline.
+   Le API /api/* (account, sincronizzazione) non passano MAI dalla cache: rete diretta, gestite dal browser.
    La pulizia all'attivazione tocca solo le cache brainboard-shell-* (mai localStorage).
    Scope-relative paths allow the same PWA to run under a GitHub Pages project subdirectory. */
-const CACHE = 'brainboard-shell-v4';
+const CACHE = 'brainboard-shell-v5';
 const CORE = [
-  './', './index.html', './styles.css', './app.js', './data.js', './audio.js', './stats.js',
+  './', './index.html', './styles.css', './app.js', './data.js', './sync.js', './audio.js', './stats.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css',
   './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js',
@@ -18,6 +19,8 @@ const CORE = [
 ];
 const BASE = self.registration.scope;
 const knownAssets = new Set(CORE.map(path => new URL(path, BASE).href));
+const API = new URL('api/', BASE).href;
+const isApi = url => url.startsWith(API) || new URL(url).pathname.startsWith('/api/');
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
@@ -31,6 +34,8 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
+  // API: network only, nessuna risposta in cache (dati personali, cookie, redirect OAuth)
+  if (isApi(req.url)) return;
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return;
   if (req.mode === 'navigate') {
     // Prefer fresh documents; offline always fall back to the installed application shell.

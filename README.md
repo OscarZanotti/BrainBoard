@@ -5,6 +5,7 @@
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
 - **Stato:** PWA funzionante; 17 giochi × 3 livelli di allenamento, cinque categorie. Sul branch `feature/quaderno` l'interfaccia diventa un quaderno disegnato a mano (direzione D dei prototipi) con tre materiali di carta; non ancora rilasciata.
+- **Account e sincronizzazione (v0.5, branch `feature/account`):** accesso facoltativo con Google, nome utente, salvataggio dei progressi su Cloudflare D1 in UE, informative IT/EN. Implementato e testato con D1 e Google simulati e con `wrangler dev` locale; **non attivo** finché il proprietario non crea database e credenziali ([docs/backend.md](docs/backend.md) §9).
 - **Ultimo collaudo funzionale documentato:** 20 dicembre 2026, [QA v0.3](docs/QA-v03.md) (produzione). La v0.4 del branch è verificata solo in Chromium headless (vedi sezione 9).
 
 Questo documento è la fonte di riferimento tecnica per chi sviluppa il progetto, compresi Claude e altri agenti di coding. Distingue ciò che esiste già da ciò che è solamente previsto.
@@ -46,7 +47,7 @@ flowchart TD
 | Esecuzione dei giochi | Nel browser del giocatore | Attiva |
 | Offline/installazione | PWA, Service Worker e manifest | Implementata; collaudo su dispositivo fisico da completare |
 | Persistenza | `localStorage`, fallback in memoria | Attiva, locale all'origine browser |
-| Backend API, database e account | Nessuno | Previsti, non implementati |
+| Backend API, database e account | Worker `worker/` + D1 `brainboard-db` (UE) + Google OpenID Connect | Implementati sul branch `feature/account`, **non attivi** (database, segreti e client Google da creare: [docs/backend.md](docs/backend.md)) |
 | Classifiche globali | Nessuna API condivisa | Da sviluppare |
 | iOS App Store / Google Play | Nessun pacchetto nativo pubblicato | Da valutare |
 
@@ -77,7 +78,8 @@ BrainBoard/
 ├── index.html             # Libro: pagina #app, linguette #tabs, filtro acquerello #wc, font precaricati
 ├── app.js                 # Registro dei giochi, router, pagine del quaderno, ciclo di vita della partita
 ├── styles.css             # Stile della shell: carta, copertina, linguette, cartelline, pagine
-├── data.js                # Persistenza, normalizzazione, classifiche e aggregazioni
+├── data.js                # Persistenza, normalizzazione, classifiche e aggregazioni (+ subscribe/mergeResults per il sync)
+├── sync.js                # v0.5: account facoltativo, coda offline brainboard:sync:v1, sincronizzazione
 ├── stats.js               # Statistiche personali (markup usato nel Profilo)
 ├── audio.js               # Effetti e musica originale via WebAudio
 ├── ui/                    # Kit a matita condiviso e moduli della shell
@@ -94,17 +96,20 @@ BrainBoard/
 ├── sw.js                  # Service worker, cache offline e aggiornamenti
 ├── manifest.webmanifest   # Metadati PWA, scope/start_url relativi
 ├── icon.svg / icon-*.png  # Identità e icone PWA
-├── wrangler.jsonc         # Configurazione Cloudflare
+├── worker/                # v0.5: Worker delle API /api/* (OAuth Google, sessioni, sync, export) — non pubblicato come asset
+├── migrations/            # v0.5: schema D1 (0001_init.sql) — non pubblicato
+├── legal/                 # v0.5: informativa privacy e termini IT/EN (pubblicati solo i .html)
+├── wrangler.jsonc         # Configurazione Cloudflare (JSONC: Worker, assets, D1, cron)
 ├── .assetsignore          # Allowlist degli asset Cloudflare
 ├── .nojekyll              # Compatibilità GitHub Pages
 ├── tests/                 # Suite Node, senza dipendenze npm richieste
-├── docs/                  # QA storica e di rilascio
+├── docs/                  # QA storica e di rilascio; backend.md = specifica account/database/privacy
 ├── prototypes/            # Proposte di nuova home/identità (non servite); la D è in integrazione
 ├── README.md              # Architettura, contratti, regole di sviluppo
 └── CLAUDE.md              # Guida breve per gli agenti Claude Code
 ```
 
-Non c'è `package.json`, toolchain React, framework server o database remoto da configurare. Le dipendenze runtime sono le API native del browser. Un futuro refactoring deve essere motivato da un beneficio reale e mantenere compatibilità con il sistema di deployment.
+Non c'è `package.json`, toolchain React o framework server. Il Worker v0.5 non ha dipendenze npm (solo API standard); `wrangler` serve solo per provarlo in locale e per il deploy. Le dipendenze runtime sono le API native del browser. Un futuro refactoring deve essere motivato da un beneficio reale e mantenere compatibilità con il sistema di deployment.
 
 ## 4. Esecuzione in locale
 
@@ -137,7 +142,8 @@ Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona)
 | `#play/<gameId>/<daily\|practice>/<easy\|normal\|hard>/<date>` | Partita: intestazione a matita (‹ indietro, titolo, modalità/livello, timer) e contenitore a tutta altezza; linguette nascoste |
 | `#result/<gameId>/<resultId>` | Vittoria: «Fatto!» (o «Record!») cerchiato, tempo, mosse, errori, correttezza; «allenati/ancora», «alla pagina», classifica |
 | `#ranking` | Classifica personale (modalità, gioco, periodo, livello, ordinamento) |
-| `#profile` | Nome sul cartellino, riepilogo, materiali, statistiche (`stats.js`) |
+| `#profile` | Nome sul cartellino, riepilogo, materiali, statistiche (`stats.js`); v0.5: sezione **Account** (solo se `/api/health` → `auth:true`): «Accedi con Google», nome utente, stato del sync, esporta, esci, elimina con conferma scritta, avviso «Termini aggiornati»; link a informativa privacy e termini sempre presenti. `#profile/errore-accesso` dopo un login fallito |
+| `#account-new` | v0.5: registrazione dopo il primo accesso con Google: «ho almeno 16 anni», «accetto i termini» (link alle informative), nome utente |
 | `#settings` | Materiale, suoni e volumi, musica, animazioni, vibrazione (se supportata) |
 
 **Materiali.** `ui/materials.js` definisce `quadretti` (matita HB e pastelli), `avorio` (grafite e acquerello, usa il filtro SVG `#wc` definito una volta in `index.html`) e `puntini` (stilografica ed evidenziatori). La shell chiama `applyMaterial(id)` (custom properties di carta, inchiostro, aree, font e grana) e `setMaterial(id)` di `ui/kit.js`, così anche i giochi disegnano col materiale scelto. I colori delle aree sono `--a-<categoria>` (campitura) e `--ai-<categoria>` (inchiostro); dentro un elemento con `data-area` valgono `--a`/`--ai`.
@@ -212,6 +218,7 @@ Tutta la persistenza effettiva passa da `data.js`. Le chiavi correnti in `localS
 | `brainboard:profile:v1` | Nickname locale (`name`), non login/autenticazione |
 | `brainboard:settings:v1` | `material` (v0.4), preferiti, `motion`, `sound`, `music`, `haptics`, `volume`, `musicVolume`; campi legacy `theme`, `background`, `pieces` |
 | `brainboard:results:v1` | Array dei risultati normalizzati |
+| `brainboard:sync:v1` | v0.5 (il Profilo offre «Cancella i dati da questo dispositivo»: `clearDeviceData()` rimuove solo le chiavi `brainboard:*`), solo con account: id dell'account collegato, coda degli id da inviare, cursore del server, date delle impostazioni, ultimo sync |
 
 Un risultato tipico ha la forma seguente (esempio):
 
@@ -237,11 +244,13 @@ Un risultato tipico ha la forma seguente (esempio):
 
 Le funzioni pubbliche di `data.js` includono `getProfile/setProfile`, `getSettings/setSettings`, `getFavorites/toggleFavorite`, `getResults/saveResult`, `getRanking`, `getStats/getAnalytics`, `filterResults/summarizeResults`. `stats.js` presenta il modello restituito da `getAnalytics` con `renderAnalytics`. La shell v0.4 usa inoltre `getStreak`, `getPlayedDate` e `summarizeResults` per copertina, calendario e pagina del gioco: nessun dato di esempio, solo i risultati veri del dispositivo.
 
-Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. Non esiste sincronizzazione tra dispositivi/browser/origini.
+Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. Senza account non esiste sincronizzazione tra dispositivi/browser/origini.
+
+**Sincronizzazione (v0.5, branch `feature/account`, non attiva in produzione).** Con un account, `sync.js` invia i risultati (unione per `id`, idempotente) e le impostazioni (vince la più recente) al Worker e scarica quelli degli altri dispositivi; il dispositivo resta la fonte primaria e il gioco non aspetta mai la rete. Il server salva gli stessi campi tranne `name` (il nickname locale). Una seconda sfida giornaliera dello stesso gioco/data diventa allenamento anche sul server. Dettagli: [docs/backend.md](docs/backend.md) §5–6.
 
 ## 8. PWA e offline
 
-`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precarica `CORE` nella cache `brainboard-shell-v4` (v0.4: shell, `ui/*.js`, `ui/paper.css`, i 10 font in `fonts/`, i 17 giochi; `theme.css` è stato eliminato), aggiornamento network-first e fallback offline. All'attivazione elimina solo le altre cache `brainboard-shell-*`; `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css` e `fonts/*.woff2`; `dev/` e `prototypes/` restano esclusi. `tests/release-v4.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
+`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precarica `CORE` nella cache `brainboard-shell-v5` (v0.5: shell, `sync.js`, `ui/*.js`, `ui/paper.css`, i 10 font in `fonts/`, i 17 giochi), aggiornamento network-first e fallback offline. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*`; `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/` restano esclusi. `tests/release-v5.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
 
 ## 9. Qualità e test
 
@@ -261,10 +270,13 @@ node tests/legacy-seeds-v3.mjs
 node tests/data-v3.mjs
 node tests/audio-v3.mjs
 node tests/shell-v4.mjs
-node tests/release-v4.mjs
+node tests/release-v5.mjs
+node tests/worker-v5.mjs   # v0.5, richiede Node 22+ (node:sqlite)
+node tests/sync-v5.mjs     # v0.5, richiede Node 22+
 ```
 
-`tests/integration-v2.mjs` è una verifica storica del layout v0.2 e **non** è la suite UI corrente. In v0.4 `shell-v3`/`release-v3` sono sostituite da `tests/shell-v4.mjs` (tutte le route su DOM sostitutivo, 17 cartelline per categoria, preferiti, calendario con giorno di gioco reale, una sfida di Sudoku giocata davvero dalla shell, risultato giornaliero unico, impostazioni, escaping, classifica) e `tests/release-v4.mjs` (registro, grafo degli asset = `CORE`, cache v4, pulizia limitata, allowlist senza dev/prototipi, manifest). `data-v3` copre anche il campo `material`. Per la verifica visiva: `dev/shot.py` e `dev/gioco.html` (non pubblicati). I test originali dei generatori rimangono regressioni valide. Aggiungere nuove suite versionate dove serve. **Verifica v0.4 (21 dicembre 2026, branch).** Verificato: 12 suite PASS; Chromium headless a 390×844, 360×640 e 768×1024 con screenshot di copertina (vuota e con dati), indice, sezione, pagina del gioco, partita, vittoria, calendario, preferiti, classifica, profilo e impostazioni nei tre materiali; una sfida di oggi di Sudoku vinta con tocchi reali dalla copertina (risultato salvato, crocetta nel calendario, serie a 1, seconda apertura → risultato, indietro del browser); i 17 giochi montati dalla shell in sfida e in allenamento difficile senza errori di console né scroll. **Non verificato:** Safari/iOS e Android reali (safe area, touch, fps della tracciatura), lettori di schermo, installazione PWA e offline reale con la cache v4, audio su dispositivo.
+`tests/integration-v2.mjs` è una verifica storica del layout v0.2 e **non** è la suite UI corrente. In v0.4 `shell-v3`/`release-v3` sono sostituite da `tests/shell-v4.mjs` (tutte le route su DOM sostitutivo, 17 cartelline per categoria, preferiti, calendario con giorno di gioco reale, una sfida di Sudoku giocata davvero dalla shell, risultato giornaliero unico, impostazioni, escaping, classifica) e `tests/release-v4.mjs` (registro, grafo degli asset = `CORE`, cache v4, pulizia limitata, allowlist senza dev/prototipi, manifest). `data-v3` copre anche il campo `material`. Per la verifica visiva: `dev/shot.py` e `dev/gioco.html` (non pubblicati). I test originali dei generatori rimangono regressioni valide. Aggiungere nuove suite versionate dove serve. **v0.5 (account):** `release-v4` è sostituita da `tests/release-v5.mjs` (cache v5, `sync.js` in CORE, `/api/*` mai in cache, allowlist con `legal/*.html` e senza `worker/`/`migrations/`, `wrangler.jsonc` con Worker, D1 e cron); `tests/worker-v5.mjs` esegue il Worker con un D1 finto (`tests/d1-fake.mjs`: node:sqlite + migrazioni vere) e un Google finto (RSA WebCrypto, `fetch` intercettata): health senza configurazione, login completo con PKCE, rifiuto di state/cookie/nonce/aud/iss/exp/iat/firma/alg/kid sbagliati, registrazione con e senza età/accettazione, nomi non validi/riservati/duplicati, CSRF, limiti, sync idempotente e validazione, daily unica, export, eliminazione a cascata, logout, flag dei cookie, niente `sub` o token in chiaro nel DB, cron giornaliero con `last_seen_at`, riaccettazione dei termini; `tests/sync-v5.mjs` prova `sync.js` contro il vero Worker con due «dispositivi» (coda offline, unione, impostazioni, account diverso sullo stesso telefono, eliminazione).
+**Verifica v0.5 (21 dicembre 2026, branch).** Verificato: 14 suite PASS; `wrangler dev` 4.176 con D1 locale (migrazione applicata, health, start OAuth, callback errato, `/api/me`, termini, CSRF, sync con daily convertita, nome utente, export, cron `scheduled`, eliminazione; `worker/`, `migrations/`, `docs/` non serviti); screenshot Chromium 390×844 e 360×640 della sezione Account (fuori, dentro con eliminazione aperta, termini aggiornati) e di `#account-new` con API simulata. **Non verificato:** login con il vero Google (in particolare lo scope solo `openid`), D1 remoto in UE, cron su Cloudflare, deploy con la nuova configurazione, telefoni reali. **Verifica v0.4 (21 dicembre 2026, branch).** Verificato: 12 suite PASS; Chromium headless a 390×844, 360×640 e 768×1024 con screenshot di copertina (vuota e con dati), indice, sezione, pagina del gioco, partita, vittoria, calendario, preferiti, classifica, profilo e impostazioni nei tre materiali; una sfida di oggi di Sudoku vinta con tocchi reali dalla copertina (risultato salvato, crocetta nel calendario, serie a 1, seconda apertura → risultato, indietro del browser); i 17 giochi montati dalla shell in sfida e in allenamento difficile senza errori di console né scroll. **Non verificato:** Safari/iOS e Android reali (safe area, touch, fps della tracciatura), lettori di schermo, installazione PWA e offline reale con la cache v4, audio su dispositivo.
 
 Prima della distribuzione eseguire anche un controllo visuale e un gioco completo su browser reale; annotare cosa non si è potuto testare. Non dichiarare PASS per test non eseguiti.
 
@@ -288,7 +300,9 @@ L'interfaccia attuale è giudicata troppo anonima. In [`prototypes/`](prototypes
 
 ### Priorità B — utenti e classifiche online
 
-Architettura consigliata da progettare, **non attiva oggi**: Cloudflare Worker con API e database D1 (SQL gestito), autenticazione affidabile e frontend PWA esistente. Possibile schema concettuale: `users`, `profiles`, `games`, `challenges`, `attempts`, `favorites` (e record delle preferenze); challenge ID legato a data, game ID, versione e livello; una chiave univoca per la prima prova giornaliera accettata. Definire migrazioni e indici, test di concorrenza, privacy, esportazione/eliminazione account e recupero dati. Il server deve determinare giorno/identità/seed, controllare e validare gli invii, filtrare duplicati e abuso, e non fidarsi ciecamente di timer/punteggi del client.
+**In corso sul branch `feature/account` (v0.5):** account facoltativo con Google, nome utente, sincronizzazione di risultati e impostazioni su D1 (UE), export/eliminazione, informative IT/EN — implementati e testati, non attivi (vedi [docs/backend.md](docs/backend.md)). Restano da fare: attivazione da parte del proprietario, classifiche condivise, validazione server dei punteggi, moderazione e rate limit.
+
+Architettura per le classifiche, **non attiva oggi**: Cloudflare Worker con API e database D1 (SQL gestito), autenticazione affidabile e frontend PWA esistente. Possibile schema concettuale: `users`, `profiles`, `games`, `challenges`, `attempts`, `favorites` (e record delle preferenze); challenge ID legato a data, game ID, versione e livello; una chiave univoca per la prima prova giornaliera accettata. Definire migrazioni e indici, test di concorrenza, privacy, esportazione/eliminazione account e recupero dati. Il server deve determinare giorno/identità/seed, controllare e validare gli invii, filtrare duplicati e abuso, e non fidarsi ciecamente di timer/punteggi del client.
 
 Richiedere l'approvazione del proprietario prima di creare servizi, database reali, account, modificare ruoli/permessi o attivare piani a pagamento. Tenere eventuali token e chiavi nei secret/binding del runtime, mai in `app.js`, storage browser o repo pubblica. Prima delle classifiche condivise, predisporre controllo accessi, moderazione dei nickname, rate limit, minimizzazione dei dati e modalità offline/sync. Non trasformare i risultati locali preesistenti in record competitivi certificati senza una strategia di verifica.
 
