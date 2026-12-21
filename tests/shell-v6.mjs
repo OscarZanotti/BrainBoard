@@ -132,6 +132,8 @@ assert(app.querySelector(`[data-result="${r.id}"]`), 'calendar lists the saved r
 navigate('play/lampo/daily/normal/' + yesterday);
 assert.equal(location.hash, '#result/lampo/' + r.id); navigate(location.hash.slice(1));
 assert.match(app.innerHTML, /83%/); assert.match(app.innerHTML, new RegExp(r.score + ' pt'));
+assert.doesNotMatch(app.innerHTML, /undefined|NaN/, 'score breakdown shown on the result page');
+assert.match(app.innerHTML, new RegExp('Precisione ' + r.precision));
 navigate('home'); assert.match(app.innerHTML, /0<small>\/17<\/small>/, 'archive result not counted in today');
 assert.match(app.innerHTML, /1 giorno/, 'streak counts the real play day');
 

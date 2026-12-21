@@ -1,4 +1,4 @@
-// BrainBoard v0.4 — shell "quaderno": copertina, linguette, cartelline, pagine dei giochi, partita.
+// BrainBoard v0.6 — shell «lavagna» (Chalk Edition) con account facoltativo: lavagna, segnalibri, cartelline, pagine dei giochi, partita.
 // Router su location.hash (route invariate dalla v0.3), markup in stringhe con escaping e delega degli
 // eventi; il disegno a matita è un passaggio successivo (ui/shell-draw.js) che non serve alla logica.
 import { game as torri } from './games/torri.js';
@@ -467,7 +467,7 @@ function accountSection(errorRoute) {
   const err = errorRoute ? '<p class="note" role="alert">Accesso non riuscito. Puoi riprovare quando vuoi.</p>' : '';
   if (!a.user) return `${rule('pr4')}
   <h2 class="h2" id="account">Account <small>facoltativo</small></h2>
-  <p class="body">Accedi per salvare i progressi anche online e ritrovarli su un altro telefono. Senza account il quaderno funziona lo stesso, solo su questo dispositivo.</p>${err}
+  <p class="body">Accedi per salvare i progressi anche online e ritrovarli su un altro telefono. Senza account la lavagna funziona lo stesso, solo su questo dispositivo.</p>${err}
   ${a.pending ? `<div class="row-words left">${word('completa la registrazione', 'data-nav="account-new"')}</div>` : `<div class="row-words left">${word('Accedi con Google', 'data-account="login" data-seed="google"', 'google')}</div>`}
   <p class="note">Da Google riceviamo solo un codice anonimo: niente email, nome o foto.</p>
   <div class="row-words left">${legal}</div>`;
@@ -500,11 +500,11 @@ function deviceSection() {
   const online = account().user;
   return `${rule('pr5')}
   <h2 class="h2" id="device-data">Dati su questo dispositivo</h2>
-  <p class="body">Risultati, impostazioni e nome del quaderno stanno in questo browser.</p>
+  <p class="body">Risultati, impostazioni e nome della lavagna stanno in questo browser.</p>
   <div class="row-words left">${word('cancella i dati da questo dispositivo', `data-device="clear-open" aria-expanded="${clearOpen}" aria-controls="clear-box"`, 'small wrap')}</div>
   ${clearOpen ? `<div class="danger-box" id="clear-box" data-ink="box" data-seed="cancella" role="group" aria-labelledby="clear-title">
     <p class="h2" id="clear-title">Cancellare tutto da qui?</p>
-    <p class="body">Da questo dispositivo spariscono risultati, statistiche, preferiti, impostazioni, nome del quaderno e coda di sincronizzazione. <b>Non si può annullare.</b></p>
+    <p class="body">Da questo dispositivo spariscono risultati, statistiche, preferiti, impostazioni, nome della lavagna e coda di sincronizzazione. <b>Non si può annullare.</b></p>
     <p class="body">${online ? 'Prima esci dall\'account: <b>l\'account e i dati salvati online restano</b> e li ritrovi accedendo di nuovo.' : 'Se hai un account, i dati salvati online restano.'}</p>
     <div class="row-words left"><button type="button" class="word small danger" data-ink="ring" data-color="var(--red)" data-device="clear-confirm"><span class="word-t">cancella tutto</span></button>${word('annulla', 'data-device="clear-close"', 'small')}</div>
   </div>` : ''}`;
@@ -552,7 +552,7 @@ function renderAccountNew() {
     <p class="note" id="signup-msg" role="alert"></p>
     <div class="row-words left"><button type="submit" class="word" data-ink="ring" data-seed="crea"><span class="word-t">crea l'account</span></button>${word('annulla', 'data-account="cancel"', 'small')}</div>
   </form>
-  <p class="note">Salviamo solo nome utente, risultati e impostazioni del quaderno, in Europa. Puoi scaricarli o cancellarli quando vuoi dal profilo.</p>`;
+  <p class="note">Salviamo solo nome utente, risultati (con punteggio) e impostazioni della lavagna, in Europa. Puoi scaricarli o cancellarli quando vuoi dal profilo.</p>`;
 }
 
 function renderProfile(sub) {

@@ -277,7 +277,8 @@ const bob = new Browser();
     [chalk('c1', { difficulty: 'legend' }), 'difficulty'], [result('c2', { difficulty: 'expert' }), 'difficulty'], // livelli nuovi solo con le regole Chalk
     [chalk('c3', { rulesVersion: 3 }), 'rulesVersion'], [chalk('c4', { scoringVersion: 2 }), 'scoringVersion'],
     [chalk('c5', { hints: 4 }), 'assists'], [chalk('c6', { gameId: 'eco', hints: 3 }), 'assists'], [chalk('c7', { checks: 6 }), 'assists'], [chalk('c8', { hints: 1.5 }), 'assists'],
-    [chalk('c9', { time: 4.9 }), 'time'], // sudoku difficile: minimo plausibile 6,8 s
+    [chalk('c9', { time: 2.5 }), 'time'], // sudoku difficile: minimo plausibile 2,7 s
+    [chalk('c9b', { time: 3.5 }), 'time'], // 30 mosse: almeno 0,12 s ciascuna (3,6 s)
     [chalk('c10', { accuracy: 100 }), 'accuracy'], // 30 mosse e 2 errori → 93
     [chalk('c11', { mode: 'daily', difficulty: 'expert' }), 'difficulty'],
   ];

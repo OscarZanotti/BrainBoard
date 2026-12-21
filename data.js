@@ -165,7 +165,8 @@ function normalizeResult(item) {
     rulesVersion: item.rulesVersion === RULES_VERSION ? RULES_VERSION : 1
   };
   // Il punteggio è sempre ricalcolato dai dati della partita, mai letto dal dato salvato.
-  return {...record, score: scoreResult(record, {legacy: record.scoringVersion !== 1}).score};
+  // (score + composizione: precisione, velocità, bonus, penalità, mostrati nella pagina del risultato)
+  return {...record, ...scoreResult(record, {legacy: record.scoringVersion !== 1})};
 }
 
 export function getResults() {

@@ -81,7 +81,7 @@ export function checkResult(item, now = new Date()) {
   if (!isNum(item.accuracy, 0, 100)) return bad('accuracy');
   if (rulesVersion === RULES_VERSION) {
     // plausibilità (non anti-imbroglio): tempo minimo per gioco e livello, correttezza coerente con mosse ed errori
-    if (item.time < minPlausibleSeconds(item.gameId, item.difficulty)) return bad('time');
+    if (item.time < minPlausibleSeconds(item.gameId, item.difficulty, item.moves)) return bad('time');
     const expected = item.moves ? Math.max(0, Math.round((item.moves - item.errors) * 100 / item.moves)) : item.errors ? 0 : 100;
     if (Math.abs(item.accuracy - expected) > 1) return bad('accuracy');
   }

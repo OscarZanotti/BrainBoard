@@ -13,8 +13,10 @@ export const HINT_LIMITS = Object.freeze(Object.fromEntries(Object.keys(BASE_SEC
 export function hintLimit(id){return HINT_LIMITS[id]??3;}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(v))?Number(v):min));
 export function referenceSeconds(gameId,difficulty){return (BASE_SECONDS[gameId]||90)*(LEVEL_FACTOR[DIFFICULTIES.indexOf(difficulty)]??1);}
-// Tempo minimo plausibile per una partita vinta (5% del tempo di riferimento, almeno 2 s).
-export function minPlausibleSeconds(gameId,difficulty){return Math.max(2,Math.round(referenceSeconds(gameId,difficulty)*.05*10)/10);}
+// Tempo minimo plausibile per una partita vinta: 2% del tempo di riferimento, almeno 1,5 s, e almeno 0,12 s
+// per mossa. Volutamente largo: un giocatore esperto e veloce non deve mai essere scartato (QA 21/12/2026:
+// la prima soglia, 5%, scartava un Nonogram vinto in 4,9 s, tempo possibile anche per una persona).
+export function minPlausibleSeconds(gameId,difficulty,moves=0){return Math.max(1.5,Math.round(referenceSeconds(gameId,difficulty)*.02*10)/10,Math.round(.12*(Number(moves)||0)*10)/10);}
 export function scoreResult(r,{legacy=false}={}){
  const seconds=referenceSeconds(r.gameId,r.difficulty);
  const accuracy=clamp(r.accuracy,0,100), time=clamp(r.time,0,604800), errors=clamp(r.errors,0,1000000);
