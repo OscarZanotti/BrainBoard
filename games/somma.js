@@ -1,3 +1,5 @@
+import { paper, gridBoard, pointerCells, wordButton, css, h, el, ink, Pen, canDraw, material } from '../ui/kit.js';
+import { areaFill } from '../ui/materials.js';
 /* Somma — select a precise number of tiles whose sum matches the target.
    Each seeded round has at least one valid solution; alternative sums are accepted. */
 function rng(seed) {
@@ -44,123 +46,149 @@ export function isSolved(puzzle, selections) {
     && puzzle.rounds.every((round, i) => isRoundSolved(round, selections[i]));
 }
 
-const styles = `
-.sum-puzzle{width:100%;max-width:380px;margin:0 auto;display:grid;gap:12px;min-width:0}
-.sum-puzzle .game-note{margin:0;text-align:center}
-.sum-puzzle .sum-rounds{display:flex;justify-content:center;gap:5px}
-.sum-puzzle .sum-rounds i{display:block;width:min(28px,12%);height:7px;background:#dce1d8;border-radius:20px}
-.sum-puzzle .sum-rounds i.done{background:#386b57}
-.sum-puzzle .sum-rounds i.current{background:#dcb864}
-.sum-puzzle .sum-target{min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sum-puzzle .sum-target>div{background:#e5eee4;display:grid;justify-items:center;padding:11px 6px;border-radius:14px;min-width:0;border:1px solid #d5e0d1}
-.sum-puzzle .sum-target>div:first-child{background:#f7e9bc;border-color:#ead6a4}
-.sum-puzzle .sum-target span{font-size:.77rem;font-weight:650;color:#4c6151}
-.sum-puzzle .sum-target strong{font-size:clamp(2rem,10vw,3rem);line-height:1.04;font-variant-numeric:tabular-nums;color:#214638}
-.sum-puzzle .sum-grid.game-grid{width:100%;margin:2px 0;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.sum-puzzle .sum-chip.game-cell{border-radius:14px;background:#fffefa;color:#214638;border:1px solid #d1d9cd;box-shadow:0 2px 0 #e6e9df;font-size:clamp(1.35rem,7vw,2.1rem);min-height:44px}
-.sum-puzzle .sum-chip[aria-pressed=true]{background:#cee4d2;border-color:#568164;box-shadow:inset 0 0 0 2px #568164,0 2px 0 #b5caba}
-.sum-puzzle .sum-chip[aria-pressed=true]::after{content:"✓";position:absolute;right:4px;top:3px;font-size:.7rem;line-height:1;color:#345f48}
-.sum-puzzle .sum-chip:active{transform:translateY(1px)}
-.sum-puzzle .sum-count{text-align:center;color:#506657;font-size:.86rem;font-weight:700}
-.sum-puzzle .sum-confirm{width:100%;min-height:48px}
-.sum-puzzle .sum-status{min-height:2.5rem;font-size:.85rem;font-weight:650;text-align:center;line-height:1.4;margin:0}
-.sum-puzzle .sum-status.error{color:#a44439}
-.sum-puzzle .sum-status.good{color:#32704d}
-@media (max-width:340px){.sum-puzzle .sum-grid.game-grid{gap:5px}.sum-puzzle .sum-chip.game-cell{border-radius:9px}}
-@media (prefers-reduced-motion:reduce){.sum-puzzle .game-cell{transition:none}}
+
+// Interfaccia a matita del quaderno. La logica sopra (generatore, validatori) è invariata.
+const STYLE = `
+.smp .smp-head{flex:none;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:0 4px}
+.smp .smp-turn{display:flex;flex-direction:column;gap:6px;font:calc(17px*var(--note-k))/1 var(--f-note);color:var(--ink-soft);padding-bottom:4px}
+.smp .smp-ticks{display:flex;gap:7px;min-height:16px;align-items:center}
+.smp .smp-ticks i{display:block;width:4px;height:16px;border-radius:2px;background:var(--faint);transform:rotate(6deg)}
+.smp .smp-ticks i.done{background:var(--ai)}
+.smp .smp-ticks i.now{background:var(--ink)}
+.smp .smp-goal{display:flex;align-items:baseline;gap:8px;font:calc(17px*var(--note-k))/1 var(--f-note);color:var(--ink-soft)}
+.smp .smp-goal b{position:relative;display:inline-block;min-width:1.4em;text-align:center;font:var(--num-w) calc(44px*var(--num-k))/1 var(--f-num);color:var(--ai);padding:0 4px 8px}
+.smp .smp-goal svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:12px;overflow:visible;pointer-events:none}
+.smp .smp-tile{font-size:calc(min(100cqw/var(--cols),100cqh/var(--rows))*.4*var(--num-k));color:var(--ink)}
+.smp .smp-tile[aria-pressed=true]{color:var(--ink);font-weight:700;paint-order:stroke fill;-webkit-text-stroke:.16em var(--paper)}
+.smp .smp-tile:disabled{cursor:default}
+.smp .smp-tools{display:flex;flex-direction:column;align-items:center;gap:4px}
+.smp .smp-eq{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 .32em;min-height:1.3em;margin:0;font:var(--num-w) calc(26px*var(--num-k))/1.25 var(--f-num);color:var(--ink)}
+.smp .smp-eq .op{color:var(--ink-soft);font-weight:400}
+.smp .smp-eq .v{color:var(--ai)}
+.smp .smp-eq .blank{display:inline-block;width:1.3em;height:.9em;border-bottom:2px dashed var(--faint)}
+.smp .smp-eq .tot.ok{color:var(--ai);text-decoration:underline 2px;text-underline-offset:5px}
+.smp .smp-eq.bad .tot,.smp .smp-eq.bad .eqs{color:var(--red)}
+.smp .smp-check{padding:8px 30px}
 `;
 
+function placeBefore(ref, node) { if (ref.before) ref.before(node); else ref.parentNode?.insertBefore?.(node, ref); }
+
 function create(container, ctx) {
+  css('somma', STYLE);
   const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
-  let index = 0, selected = new Set(), moves = 0, errors = 0, finished = false, disposed = false;
-  const abort = new AbortController();
-  const options = {signal: abort.signal};
-  container.innerHTML = `<style>${styles}</style><section class="sum-puzzle">
-    <p class="game-note">Seleziona il numero esatto di tessere per raggiungere il totale. Tocca di nuovo per deselezionare.</p>
-    <div class="sum-rounds" aria-hidden="true">${puzzle.rounds.map(() => '<i></i>').join('')}</div>
-    <div class="sum-target">
-      <div><span>Obiettivo</span><strong class="sum-goal"></strong></div>
-      <div><span>Totale selezionato</span><strong class="sum-current" aria-live="polite"></strong></div>
-    </div>
-    <div class="sum-grid game-grid" role="group" aria-label="Tessere numeriche"></div>
-    <p class="sum-count" aria-live="polite"></p>
-    <button class="primary-button sum-confirm" type="button">Conferma somma</button>
-    <p class="sum-status" role="status"></p>
-  </section>`;
-  const root = container.querySelector('.sum-puzzle');
-  const grid = root.querySelector('.sum-grid');
-  const target = root.querySelector('.sum-goal');
-  const current = root.querySelector('.sum-current');
-  const count = root.querySelector('.sum-count');
-  const status = root.querySelector('.sum-status');
-  const confirm = root.querySelector('.sum-confirm');
-  const dots = [...root.querySelectorAll('.sum-rounds i')];
-  let cells = [];
+  const nTiles = puzzle.rounds[0].values.length, cols = nTiles === 6 ? 3 : 4, rows = nTiles / cols;
+  let index = 0, selected = new Set(), moves = 0, errors = 0, finished = false, wrongShown = false;
+  const p = paper(container, { cls: 'smp', category: 'numeri', aspect: cols / rows, note: 'Scegli il numero giusto di tessere per raggiungere il totale. Tocca di nuovo per togliere.' });
+
+  // intestazione: turni a tacche e obiettivo scritto grande, sottolineato due volte
+  const head = h('div', 'smp-head');
+  const turn = h('div', 'smp-turn'), turnT = h('span', 'smp-turn-t'), ticks = h('span', 'smp-ticks', null, { 'aria-hidden': 'true' });
+  const tickEls = puzzle.rounds.map(() => { const t = h('i'); ticks.append(t); return t; });
+  turn.append(turnT, ticks);
+  const goal = h('div', 'smp-goal'), goalN = h('b', 'smp-goal-n');
+  goal.append(h('span', null, 'obiettivo'), goalN);
+  head.append(turn, goal); placeBefore(p.board, head);
+
+  const sq = h('div', 'smp-board'); p.board.append(sq);
+  const g = gridBoard(sq, cols, 'somma' + nTiles, { cols, rows, noLines: true, cellClass: 'smp-tile', label: 'Tessere numeriche' });
+  if (canDraw()) {
+    const bp = new Pen(material().pen, 'somma-tessere' + nTiles);
+    for (let i = 0; i < nTiles; i++) { const R = g.rect(i), q = R.s * 0.09; ink(g.lines, bp.rect(R.x + q, R.y + q, R.s - 2 * q, R.s - 2 * q, { passes: 1, w: 1.05 }), { opacity: 0.85 }); }
+  }
+
+  const eq = h('p', 'smp-eq', null, { 'aria-live': 'polite' });
+  const check = wordButton('verifica', 'somma-check', { cls: 'smp-check' });
+  check.setAttribute('aria-label', 'Verifica la somma');
+  const tools = h('div', 'smp-tools'); tools.append(eq, check); p.tools.append(tools);
+
+  function underline() {
+    if (!canDraw()) return;
+    goalN.querySelector('svg')?.remove();
+    const s = el('svg', { viewBox: '0 0 100 12', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    goalN.append(s);
+    const pen = new Pen(material().pen, 'somma-goal' + index);
+    ink(s, pen.line(4, 4, 96, 3, { passes: 1, w: 1.3 }), { color: 'var(--ai)', trace: { dur: 0.3 } });
+    ink(s, pen.line(10, 9, 92, 9.5, { passes: 1, w: 1.1 }), { color: 'var(--ai)', trace: { delay: 0.25, dur: 0.3 } });
+  }
 
   function update() {
     const round = puzzle.rounds[index];
-    const total = [...selected].reduce((acc, i) => acc + round.values[i], 0);
-    current.textContent = total;
-    count.textContent = `${selected.size} / ${round.count} tessere · Turno ${index + 1}/${puzzle.rounds.length}`;
-    cells.forEach((cell, i) => cell.setAttribute('aria-pressed', String(selected.has(i))));
-    confirm.disabled = finished || selected.size !== round.count;
+    const sel = [...selected], total = sel.reduce((a, i) => a + round.values[i], 0), full = sel.length === round.count;
+    eq.replaceChildren();
+    for (let k = 0; k < round.count; k++) {
+      if (k) eq.append(h('span', 'op', '+'));
+      eq.append(k < sel.length ? h('span', 'v', String(round.values[sel[k]])) : h('span', 'blank'));
+    }
+    const ok = full && total === round.target;
+    eq.append(h('span', 'op eqs', wrongShown ? '≠' : '='), h('span', 'tot' + (ok ? ' ok' : ''), String(total)));
+    eq.classList.toggle('bad', wrongShown);
+    eq.setAttribute('aria-label', `${sel.length} tessere su ${round.count}, totale ${total}, obiettivo ${round.target}`);
+    g.cells.forEach((b, i) => {
+      const on = selected.has(i);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', `Tessera ${round.values[i]}${on ? ', scelta' : ''}`);
+    });
+    check.disabled = finished || !full;
+    if (!check.disabled) check.ring?.(); // il cerchio va ridisegnato quando torna attivo
+  }
+  function paint(i) {
+    g.mark(i, (mg, pen) => {
+      if (!selected.has(i)) return;
+      const R = g.rect(i), q = R.s * 0.17;
+      areaFill(mg, [[R.x + q, R.y + q], [R.x + R.s - q, R.y + q], [R.x + R.s - q, R.y + R.s - q], [R.x + q, R.y + R.s - q]], 'var(--a)', material(), 'sm' + index + '-' + i, { trace: { dur: 0.3 } });
+    });
   }
   function newRound() {
     const round = puzzle.rounds[index];
-    selected.clear();
-    target.textContent = round.target;
-    dots.forEach((dot, i) => {dot.classList.toggle('done', i < index);dot.classList.toggle('current', i === index);});
-    grid.replaceChildren();
-    grid.style.gridTemplateColumns=round.values.length===6?'repeat(3,minmax(0,1fr))':'repeat(4,minmax(0,1fr))';
-    cells = round.values.map((n, i) => {
-      const cell = document.createElement('button');
-      cell.type = 'button';
-      cell.className = 'sum-chip game-cell';
-      cell.dataset.index = String(i);
-      cell.textContent = n;
-      cell.setAttribute('aria-label', `Tessera ${n}`);
-      cell.addEventListener('click', () => {
-        if (finished || disposed) return;
-        if (selected.has(i)) selected.delete(i);
-        else if (selected.size < round.count) selected.add(i);
-        else {status.textContent = 'Deseleziona una tessera prima di sceglierne un’altra.';status.className = 'sum-status';return;}
-        status.textContent = '';
-        status.className = 'sum-status';
-        update();
-      }, options);
-      grid.append(cell);
-      return cell;
-    });
+    selected.clear(); wrongShown = false;
+    goalN.textContent = String(round.target); underline();
+    turnT.textContent = `turno ${index + 1} di ${puzzle.rounds.length}`;
+    tickEls.forEach((t, i) => t.className = i < index ? 'done' : i === index ? 'now' : '');
+    g.cells.forEach((b, i) => { b.textContent = String(round.values[i]); paint(i); });
     update();
   }
-  confirm.addEventListener('click', () => {
-    if (finished || disposed || confirm.disabled) return;
+  // tocco: aggiunge o toglie; trascinando il dito si continua nello stesso senso
+  let dragAdd = true;
+  function toggle(i, force) {
+    if (finished) return false;
+    const round = puzzle.rounds[index], on = selected.has(i);
+    if (force !== undefined && force === on) return false;
+    if (on) selected.delete(i);
+    else if (selected.size < round.count) selected.add(i);
+    else { p.say('Hai già scelto ' + round.count + ' tessere: togline una prima di sceglierne un’altra.'); return false; }
+    wrongShown = false; p.say('');
+    paint(i); update();
+    return true;
+  }
+  const off = pointerCells(sq, g, {
+    down: i => { dragAdd = !selected.has(i); toggle(i); },
+    move: i => toggle(i, dragAdd),
+  });
+  check.addEventListener('click', () => {
+    if (finished || check.disabled) return;
     moves++;
     const round = puzzle.rounds[index];
     if (!isRoundSolved(round, [...selected])) {
-      errors++;ctx.feedback?.('wrong');
-      status.textContent = 'La somma non coincide. Modifica le tessere e riprova.';
-      status.className = 'sum-status error';
+      errors++; ctx.feedback?.('wrong');
+      wrongShown = true; update();
+      p.say('La somma non coincide. Cambia qualche tessera e riprova.', true);
       return;
     }
     if (++index === puzzle.rounds.length) {
-      finished = true;
-      cells.forEach(cell => {cell.disabled = true;});
-      confirm.disabled = true;
-      status.textContent = 'Tutti i totali raggiunti!';
-      status.className = 'sum-status good';
-      dots.forEach(dot => {dot.classList.add('done');dot.classList.remove('current');});
-      ctx.complete({moves, errors});
+      finished = true; index--;
+      g.cells.forEach(b => { b.disabled = true; });
+      update(); check.disabled = true;
+      tickEls.forEach(t => t.className = 'done');
+      p.say('Tutti i totali raggiunti!');
+      ctx.complete({ moves, errors });
       return;
     }
     ctx.feedback?.('correct');
     newRound();
-    status.textContent = 'Esatto! Nuovo obiettivo.';
-    status.className = 'sum-status good';
-    cells[0]?.focus({preventScroll: true});
-  }, options);
+    p.say('Esatto! Nuovo obiettivo.');
+  });
   newRound();
-  return () => {disposed = true;abort.abort();container.replaceChildren();};
+  return () => { off(); p.destroy(); };
 }
 
 export const game = {

@@ -2,14 +2,14 @@
   "id": "./",
   "name": "BrainBoard – Enigmi quotidiani",
   "short_name": "BrainBoard",
-  "description": "Diciassette giochi di logica, numeri, memoria, parole e osservazione.",
+  "description": "Un quaderno di enigmi quotidiani disegnato a mano: diciassette giochi di logica, numeri, memoria, parole e osservazione.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f6f2ec",
-  "theme_color": "#f6f2ec",
+  "background_color": "#fbfbf7",
+  "theme_color": "#fbfbf7",
   "icons": [
     {
       "src": "icon-192.png",

@@ -1,3 +1,4 @@
+import { paper, wordButton, later, css, h, el, ink, raw, Pen, hashStr, material, canDraw } from '../ui/kit.js';
 // Alfabeto — sort four/five familiar Italian words, with related initials for later rounds.
 export const GROUPS=[
  ['Natura',['albero','bosco','collina','fiume','lago','montagna','prato','valle','neve','pioggia']],
@@ -48,61 +49,118 @@ export function generatePuzzle(seed=0,difficulty='normal'){
  })};
 }
 export function isSolved(round,words){return Array.isArray(words)&&words.length===round.answer.length&&words.every((w,i)=>w===round.answer[i]);}
-const css=`
-.alf-v2{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:13px;margin:auto;min-width:0}
-.alf-v2 .alf-header{display:flex;flex-direction:column;gap:4px;text-align:center;width:100%;background:#e9f2f7;border:1px solid #d5e5ee;border-radius:16px;padding:15px 10px;color:#345a6f}
-.alf-v2 .alf-header small{font-weight:750;color:#597f96;font-size:.73rem;text-transform:uppercase;letter-spacing:.07em}
-.alf-v2 .alf-header strong{font-size:clamp(1rem,5vw,1.25rem);font-weight:750}
-.alf-v2 .alf-label{font-size:.77rem;font-weight:700;color:#667987;align-self:flex-start;line-height:1.4;margin-bottom:-7px}
-.alf-v2 .alf-slots{display:flex;flex-direction:column;gap:5px;width:100%}
-.alf-v2 .alf-slot{display:flex;align-items:center;gap:12px;width:100%;min-height:43px;padding:7px 13px;border:1px dashed #c9dce6;border-radius:12px;background:#f8fafb;color:#8b9ca4;line-height:1;font-size:.95rem}
-.alf-v2 .alf-slot.filled{background:#e1f1e9;color:#2c6548;border:1px solid #b5d7c3}
-.alf-v2 .alf-slot.next{border:2px solid #6f9bb4;background:#eaf3f8;color:#4f7289;padding:6px 12px}
-.alf-v2 .alf-slot small{display:grid;place-items:center;width:29px;height:29px;background:#e4edf2;color:#42677d;border-radius:8px;font-size:.83rem;font-weight:800;flex:none}
-.alf-v2 .alf-slot.filled small{background:#bddac9;color:#2e6848}
-.alf-v2 .alf-slot .alf-word{font-weight:700;overflow-wrap:anywhere}
-.alf-v2 .alf-bank{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;width:100%;min-height:45px}
-.alf-v2 .alf-option{border:1px solid #c9dce6;background:#f2f8fb;color:#345a6f;min-height:44px;padding:11px 15px;border-radius:11px;font:700 .95rem/1.2 system-ui,sans-serif;touch-action:manipulation;box-shadow:0 2px 0 #e2ebf0;transition:transform .12s,background .12s}
-.alf-v2 .alf-option.used{opacity:.42;box-shadow:none;text-decoration:line-through}
-.alf-v2 .alf-option.wrong:not(.used){background:#f8e4e4;border:1px solid #d89c9e;color:#a34548;box-shadow:none}
-.alf-v2 .alf-option:not(:disabled):active{transform:translateY(2px);box-shadow:none}
-.alf-v2 .alf-option:focus-visible{outline:2px solid #5b86a0;outline-offset:1px}
-.alf-v2 .alf-status{text-align:center;width:100%;font-size:.84rem;font-weight:650;line-height:1.45;min-height:2.5em;color:#5c7583}
-.alf-v2 .alf-status.bad{color:#a63d43}.alf-v2 .alf-status.good{color:#23613f}
-.alf-v2 .alf-next{width:100%;min-height:46px;background:#557e99;border-color:#557e99}.alf-v2 .alf-next[hidden]{display:none}
-@media(max-width:350px){.alf-v2 .alf-option{padding:10px 12px;font-size:.87rem}.alf-v2 .alf-slot{min-height:41px}}
-@media(prefers-reduced-motion:reduce){.alf-v2 .alf-option{transition:none}}
+// Interfaccia a matita del quaderno. La logica sopra (gruppi, generatore, ordinamento, validatore) è invariata.
+// Le parole sono cartellini scritti a mano; quando la scelta è giusta la parola viene ricopiata
+// a matita sulla riga numerata del quaderno e il cartellino viene barrato.
+const STYLE = `
+.alfp .pp-board{aspect-ratio:auto;container-type:inline-size;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.alfp .alf-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px;font:calc(16px*var(--note-k))/1 var(--f-note);color:var(--ink-soft)}
+.alfp .alf-progress{display:flex;gap:6px;align-items:center}
+.alfp .alf-progress span{width:4px;height:17px;border-radius:2px;background:var(--faint);transform:rotate(7deg)}
+.alfp .alf-progress span.finished{background:var(--ai)}.alfp .alf-progress span.current{background:var(--ink)}
+.alfp .alf-cat{position:relative;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 auto;padding:2px 14px 6px;text-align:center;font:var(--title-w) calc(24px*var(--title-k))/1.15 var(--f-title);color:var(--ink)}
+.alfp .alf-cat span{position:relative}
+.alfp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.alfp svg path{vector-effect:non-scaling-stroke}
+.alfp .alf-slots{display:flex;flex-direction:column;width:100%}
+.alfp .alf-slot{position:relative;display:flex;align-items:flex-end;gap:10px;height:38px;padding:0 6px 5px 4px;box-sizing:border-box}
+.alfp .alf-slot small{position:relative;width:26px;flex:none;text-align:right;font:calc(18px*var(--note-k))/1 var(--f-note);color:var(--ink-soft)}
+.alfp .alf-slot.next small{color:var(--ai);font-weight:700}
+.alfp .alf-word{position:relative;font:var(--title-w) calc(22px*var(--title-k))/1 var(--f-title);color:var(--ink);overflow-wrap:anywhere}
+.alfp .alf-bank{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 8px;width:100%;margin-top:6px}
+.alfp .alf-option{position:relative;min-height:48px;min-width:64px;padding:6px 14px;font:var(--title-w) calc(20px*var(--title-k))/1 var(--f-title);color:var(--ink);transform:rotate(var(--rot,0deg));touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.alfp .alf-option span{position:relative}
+.alfp .alf-option:not(:disabled):active{transform:rotate(var(--rot,0deg)) scale(.95)}
+.alfp .alf-option:disabled{opacity:1;cursor:default}
+.alfp .alf-option.used{color:var(--ink-soft);opacity:.55}
+.alfp .alf-option.wrong:not(.used){color:var(--red)}
+.alfp .alf-option:focus-visible{outline:2px dashed var(--ink);outline-offset:2px}
+.alfp .alf-foot{display:flex;justify-content:center;min-height:58px;align-items:center}
+.alfp .alf-next[hidden]{display:none}
+@media (max-height:700px){.alfp .alf-slot{height:33px}.alfp .alf-option{min-height:44px}}
 `;
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+
+function svgBox(parent) {
+  const s = el('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  if (parent.prepend) parent.prepend(s); else parent.append(s);
+  return s;
+}
+const pathOf = pts => 'M' + pts.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L') + 'Z';
+
+/** evidenzia un titolo dopo il layout, in pixel reali (niente deformazioni del tratteggio) */
+function highlight(node, seed) {
+  if (!canDraw()) return () => {};
+  let alive = true;
+  const un = later(() => (document.fonts?.ready || Promise.resolve()).then(() => {
+    if (!alive || !node.isConnected) return;
+    node.querySelector(':scope > svg')?.remove();
+    const w = Math.max(20, node.offsetWidth), hh = Math.max(16, node.offsetHeight), m = material(), pen = new Pen(m.pen, seed);
+    const s = el('svg', { viewBox: `0 0 ${w} ${hh}`, 'aria-hidden': 'true' });
+    node.prepend(s);
+    const y0 = hh * 0.5, y1 = hh * 0.92, poly = [[4, y0], [w - 4, y0 - 1], [w - 2, y1], [6, y1 + 1]];
+    if (m.fill === 'hatch') raw(s, pen.hatch(poly, { angle: -55, gap: 3.4, zigzag: true, inset: 1 }), { color: 'var(--a)', w: 1.1, opacity: 0.6 });
+    else if (m.fill === 'wash') el('path', { d: pathOf(poly.map(([x, y]) => [x + pen.rand(-2, 2), y + pen.rand(-2, 2)])), fill: 'var(--a)', opacity: 0.3 }, s);
+    else raw(s, `M2 ${(y0 + y1) / 2}L${w - 2} ${(y0 + y1) / 2 + pen.rand(-1, 1)}`, { color: 'var(--a)', w: y1 - y0 + 2, opacity: 0.5, cap: 'butt', blend: 'multiply' });
+  }));
+  return () => { alive = false; un(); };
+}
+
 export const game={
  id:'alfabeto',title:'Alfabeto',subtitle:'Dalla A alla Z',description:'Metti in ordine alfabetico le parole, una alla volta.',icon:'A→Z',accent:'#557e99',category:'parole',
  create(container,ctx){
+  css('alfabeto', STYLE);
   const {rounds}=generatePuzzle(ctx.seed,ctx.difficulty);
-  const root=el('section','alf-v2');let current=0,placed=[],moves=0,errors=0,lastWrong=-1,solvedRound=false,done=false,message='',tone='';
-  const st=el('style');st.textContent=css;root.append(st);
-  root.append(el('p','game-note','Tocca le parole dalla prima all’ultima in ordine alfabetico. Se iniziano allo stesso modo, guarda la lettera successiva.'));
-  const header=el('div','alf-header'),caption=el('small'),category=el('strong');header.append(caption,category);root.append(header);
-  root.append(el('p','alf-label','Ordine alfabetico'));
-  const slots=el('div','alf-slots');slots.setAttribute('aria-label','Parole in ordine');root.append(slots);
-  root.append(el('p','alf-label','Parole disponibili'));
-  const bank=el('div','alf-bank');bank.setAttribute('role','group');bank.setAttribute('aria-label','Parole tra cui scegliere');root.append(bank);
-  const status=el('div','alf-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');root.append(status);
-  const next=el('button','primary-button alf-next','Prossimo round →');next.type='button';root.append(next);
-  let nodes=[],list=[];
+  let current=0,placed=[],moves=0,errors=0,lastWrong=-1,solvedRound=false,done=false,message='',tone='';
+  const p=paper(container,{cls:'alfp',category:'parole',note:'Tocca le parole in ordine alfabetico. Se iniziano allo stesso modo, guarda la lettera dopo.'});
+  const head=h('div','alf-head'),caption=h('span','alf-caption'),progress=h('span','alf-progress',null,{'aria-hidden':'true'});head.append(caption,progress);
+  const cat=h('p','alf-cat'),category=h('span','');cat.append(category);
+  const slots=h('div','alf-slots',null,{role:'list','aria-label':'Parole in ordine'});
+  const bank=h('div','alf-bank',null,{role:'group','aria-label':'Parole tra cui scegliere'});
+  p.board.append(head,cat,slots,bank);
+  const foot=h('div','alf-foot');
+  const next=wordButton('prossimo round →','alf-next',{cls:'alf-next'});next.setAttribute('aria-label','Prossimo round');
+  foot.append(next);p.tools.append(foot);
+  let nodes=[],list=[],slotSeen=[],optSeen=[],unHi=()=>{};
   function prepare(){
-    bank.replaceChildren();slots.replaceChildren();list=[];
+    bank.replaceChildren();slots.replaceChildren();list=[];slotSeen=[];optSeen=[];
     rounds[current].options.forEach((_,i)=>{
-      const s=el('div','alf-slot'),num=el('small','',String(i+1)),word=el('span','alf-word','');s.append(num,word);slots.append(s);list.push({s,word});
+      const s=h('div','alf-slot',null,{role:'listitem'}),num=h('small','',(i+1)+'.'),word=h('span','alf-word','');s.append(num,word);slots.append(s);list.push({s,word});slotSeen.push(null);
     });
-    nodes=rounds[current].options.map((word,i)=>{const b=el('button','alf-option',word);b.type='button';b.addEventListener('click',()=>pick(i));bank.append(b);return b;});
+    nodes=rounds[current].options.map((word,i)=>{
+      const b=h('button','alf-option',null,{type:'button'});b.append(h('span','alf-w',word));
+      b.style.setProperty('--rot',((hashStr('alf'+ctx.seed+current+i)%30)/10-1.5).toFixed(1)+'deg');
+      b.addEventListener('click',()=>pick(i));bank.append(b);optSeen.push(null);return b;
+    });
+    
+    unHi();unHi=highlight(cat,'alfcat'+current);
     render();
   }
+  function paintSlot(i,state){
+    if(slotSeen[i]===state)return;slotSeen[i]=state;
+    const s=list[i].s;s.querySelector?.('svg')?.remove();
+    if(!canDraw())return;
+    const sv=svgBox(s),pen=new Pen(material().pen,'alfl'+current+'-'+i);
+    const hot=state==='next'||state==='ok';ink(sv,pen.line(9,94,99,92,{passes:1,j:.4}),{color:hot?'var(--ai)':'var(--ink-soft)',scale:hot?1.8:1,opacity:hot?.9:.45});
+  }
+  function paintOpt(i,state){
+    if(optSeen[i]===state)return;optSeen[i]=state;
+    const b=nodes[i];b.querySelectorAll?.('svg').forEach(x=>x.remove());
+    if(!canDraw())return;
+    const sv=svgBox(b),pen=new Pen(material().pen,'alfo'+current+'-'+i);
+    ink(sv,pen.rect(4,8,92,84,{passes:1,j:.5}),{opacity:state==='used'?.35:.75});
+    const w=b.querySelector?.('.alf-w');
+    if(state==='used'&&w)ink(svgBox(w),pen.line(-6,58,106,52,{passes:1,j:.3}),{color:'var(--ink)',scale:1.5,opacity:.8});
+    if(state==='wrong'&&w)ink(svgBox(w),pen.curve([[0,112],[25,104],[50,114],[75,104],[100,112]],{passes:1,j:.3}),{color:'var(--red)',scale:1.5});
+  }
   function render(){
-    const round=rounds[current];caption.textContent=`Round ${current+1} di ${rounds.length}`;category.textContent=round.category;
-    list.forEach(({s,word},i)=>{const value=placed[i];word.textContent=value||'—';s.classList.toggle('filled',!!value);s.classList.toggle('next',i===placed.length&&!solvedRound);s.setAttribute('aria-label',`Posizione ${i+1}: ${value||'vuota'}`);});
-    nodes.forEach((b,i)=>{const used=placed.includes(round.options[i]);b.classList.toggle('used',used);b.classList.toggle('wrong',lastWrong===i);b.disabled=done||solvedRound||used;b.setAttribute('aria-label',round.options[i]+(used?', inserita':''));});
-    status.className='alf-status'+(tone?' '+tone:'');status.textContent=message||`Ordinate ${placed.length} di ${round.options.length} parole`;
+    const round=rounds[current];caption.textContent=`round ${current+1} di ${rounds.length}`;category.textContent=round.category;
+    progress.replaceChildren(...rounds.map((_,i)=>h('span',i===current?'current':i<current?'finished':'')));
+    slots.classList.toggle('solved',solvedRound);
+    list.forEach(({s,word},i)=>{const value=placed[i];word.textContent=value||'';s.classList.toggle('filled',!!value);const nx=i===placed.length&&!solvedRound;s.classList.toggle('next',nx);s.setAttribute('aria-label',`Posizione ${i+1}: ${value||'vuota'}`);paintSlot(i,solvedRound?'ok':nx?'next':value?'filled':'');});
+    nodes.forEach((b,i)=>{const used=placed.includes(round.options[i]),bad=lastWrong===i&&!used;b.classList.toggle('used',used);b.classList.toggle('wrong',lastWrong===i);b.disabled=done||solvedRound||used;b.setAttribute('aria-label',round.options[i]+(used?', inserita':bad?', non è la prossima':''));paintOpt(i,used?'used':bad?'wrong':'');});
+    p.say(message||`Ordinate ${placed.length} di ${round.options.length} parole`,tone==='bad');
     next.hidden=!solvedRound||done;
+    if(!next.hidden)later(()=>next.ring());
   }
   function pick(i){
     const round=rounds[current],word=round.options[i];if(done||solvedRound||placed.includes(word))return;
@@ -110,14 +168,14 @@ export const game={
     if(word!==round.answer[placed.length]){errors++;ctx.feedback?.('wrong');lastWrong=i;tone='bad';message='C’è una parola che viene prima. Riprova!';render();return;}
     placed.push(word);lastWrong=-1;tone='';message='';
     if(isSolved(round,placed)){
-      solvedRound=true;tone='good';message='✓ Tutto in ordine!';
-      if(current===rounds.length-1){done=true;render();ctx.complete({moves,errors});return;}
+      solvedRound=true;tone='good';message='Tutto in ordine!';
+      if(current===rounds.length-1){done=true;message='Tutte le liste in ordine!';render();ctx.complete({moves,errors});return;}
     }
     ctx.feedback?.('correct');
     render();
   }
   next.addEventListener('click',()=>{if(!solvedRound||done)return;current++;solvedRound=false;lastWrong=-1;placed=[];tone='';message='';prepare();});
-  container.replaceChildren(root);prepare();
-  return ()=>{done=true;root.remove();};
+  prepare();
+  return ()=>{done=true;unHi();p.destroy();};
  }
 };

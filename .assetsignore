@@ -3,7 +3,6 @@
 !/styles.css
 !/app.js
 !/data.js
-!/theme.css
 !/audio.js
 !/stats.js
 !/manifest.webmanifest
@@ -14,3 +13,10 @@
 !/games/
 /games/*
 !/games/*.js
+!/ui/
+/ui/*
+!/ui/*.js
+!/ui/*.css
+!/fonts/
+/fonts/*
+!/fonts/*.woff2

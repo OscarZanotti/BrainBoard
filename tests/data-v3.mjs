@@ -17,7 +17,7 @@ assert.deepEqual(getSettings(), DEFAULT_SETTINGS);
 assert.equal(getSettings().favorites.length, 0);
 setSettings({theme:'ocean', background:'#ABC', pieces:'#3a89EE', sound:false, music:true, volume:3, musicVolume:-2});
 assert.deepEqual(getSettings(), {
-  theme:'ocean', background:'#aabbcc', pieces:'#3a89ee', motion:true, sound:false, haptics:false,
+  theme:'ocean', background:'#aabbcc', pieces:'#3a89ee', material:'quadretti', motion:true, sound:false, haptics:false,
   music:true, volume:1, musicVolume:0, favorites:[]
 });
 setSettings({background:'url(https://evil.invalid)', pieces:'#xyz', theme:'invalid', motion:'no', sound:false, volume:NaN});
@@ -46,6 +46,18 @@ setSettings({volume:.4});
 assert.equal(getSettings().theme, 'rose');
 assert.equal(getSettings().volume, .4);
 assert.ok(storage.has('brainboard:settings:v1'));
+// v0.4: material of the notebook, validated with a safe default; legacy fields survive.
+assert.equal(getSettings().material,'quadretti');
+setSettings({material:'avorio'}); assert.equal(getSettings().material,'avorio');
+setSettings({material:'puntini'}); assert.equal(getSettings().material,'puntini');
+setSettings({material:'<script>'}); assert.equal(getSettings().material,'quadretti');
+setSettings({material:'avorio'}); setSettings({volume:.4}); assert.equal(getSettings().material,'avorio');
+assert.equal(getSettings().theme,'rose','legacy theme kept while material changes');
+storage.set('brainboard:settings:v1', JSON.stringify({theme:'lavender',background:'#112233',pieces:'#445566',favorites:['eco'],material:42}));
+assert.equal(getSettings().material,'quadretti','v0.3 settings without a valid material default to quadretti');
+assert.equal(getSettings().theme,'lavender'); assert.equal(getSettings().background,'#112233'); assert.deepEqual(getFavorites(),['eco']);
+setSettings({material:'puntini'});
+assert.deepEqual(JSON.parse(storage.get('brainboard:settings:v1')).pieces,'#445566','legacy colours are not deleted');
 setSettings({haptics:true}); assert.equal(getSettings().haptics,true);
 setSettings({haptics:'yes'}); assert.equal(getSettings().haptics,false);
 assert.equal(setProfile('  Mario   Rossi ').name, 'Mario Rossi');

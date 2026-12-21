@@ -1,3 +1,4 @@
+import { paper, gridBoard, pointerCells, wordButton, css, h, ink, raw, Pen, canDraw, material } from '../ui/kit.js';
 /*
  * Eco — three small spatial sequences. Memorise ordered positions, hide the
  * sequence and reproduce it. No countdown: the player controls the reveal.
@@ -36,135 +37,112 @@ export function isSolved(sequence, answer) {
   return answer.length === sequence.length && answer.every((cell, i) => cell === sequence[i]);
 }
 
-const styles = `
-.eco-root{display:grid;justify-items:center;gap:12px;width:100%;margin:auto;max-width:400px;--eco:#664996;--eco-soft:#e9def7}
-.eco-root .game-note{margin:0;max-width:350px}
-.eco-head{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;color:#625577;font-size:.83rem;font-weight:700}
-.eco-phase{background:#eee7f6;color:#644689;border-radius:20px;padding:7px 12px;line-height:1.2}
-.eco-root .eco-board{width:100%;max-width:300px;display:grid;grid-template-columns:repeat(var(--side,3),minmax(0,1fr));gap:7px;padding:9px;margin:0;background:#e8e1f2;border-radius:20px;box-shadow:inset 0 1px 5px #47236c0a}
-.eco-root .eco-cell{appearance:none;display:grid;place-items:center;aspect-ratio:1;width:100%;padding:0;min-width:0;min-height:0;border:2px solid #d5c9e6;border-radius:15px;background:#fffcff;color:#664996;font-size:clamp(23px,8vw,40px);font-weight:800;line-height:1;cursor:pointer;transition:background .15s,transform .15s;touch-action:manipulation}
-.eco-root .eco-cell:not(:disabled):active{transform:scale(.94)}
-.eco-root .eco-cell:focus-visible{outline:3px solid #664996;outline-offset:2px}
-.eco-root .eco-cell.eco-cue{background:var(--eco);border-color:#543581;color:white;box-shadow:inset 0 0 0 2px #ffffff18}
-.eco-root .eco-cell.eco-found{background:#e5f3e8;border-color:#76a481;color:#326740}
-.eco-root .eco-cell.eco-wrong{background:#fff0eb;border-color:#d09279;color:#9e4c30}
-.eco-root .eco-cell:disabled{opacity:1;cursor:default}
-.eco-track{display:flex;justify-content:center;gap:7px;min-height:14px}
-.eco-dot{width:15px;height:7px;background:#d9d2e5;border-radius:8px}
-.eco-dot.is-ok{background:#549265}
-.eco-dot.is-next{background:var(--eco)}
-.eco-status{font-size:.87rem;font-weight:600;line-height:1.45;text-align:center;min-height:2.9em;color:#645a77}
-.eco-status.is-error{color:#a3482f}
-.eco-control{min-width:190px}
-@media (prefers-reduced-motion:reduce){.eco-root .eco-cell{transition:none}}
+
+// Interfaccia a matita del quaderno. La logica sopra (generatore, validatori) è invariata.
+const STYLE = `
+.ecp .ecp-head{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px;font:calc(17px*var(--note-k))/1.1 var(--f-note);color:var(--ink-soft)}
+.ecp .ecp-phase{font:var(--title-w) calc(20px*var(--title-k))/1 var(--f-title);color:var(--ink);padding:0 4px;background:linear-gradient(transparent 58%,color-mix(in srgb,var(--a) 42%,transparent) 58%,color-mix(in srgb,var(--a) 42%,transparent) 92%,transparent 92%)}
+.ecp .ecp-cell{font-size:calc(min(100cqw,100cqh)/var(--cols)*.42*var(--num-k));color:var(--ink)}
+.ecp .ecp-cell.found{color:var(--ai)}
+.ecp .ecp-cell:disabled{cursor:default}
+.ecp .ecp-tools{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ecp .ecp-track{display:flex;gap:7px;min-height:18px;align-items:center}
+.ecp .ecp-tick{width:4px;height:18px;border-radius:2px;background:var(--faint);transform:rotate(6deg)}
+.ecp .ecp-tick:nth-child(5n){transform:rotate(-58deg) translate(-2px,-9px);width:3px;height:30px;margin-left:-14px}
+.ecp .ecp-tick.ok{background:var(--ai)}
+.ecp .ecp-tick.next{background:var(--ink)}
+.ecp .ecp-ctl{font-size:calc(20px*var(--title-k));padding:8px 28px}
+.ecp .ecp-ctl[hidden]{display:none}
 `;
 
+function placeBefore(ref, node) { if (ref.before) ref.before(node); else ref.parentNode?.insertBefore?.(node, ref); }
+
 function create(container, ctx) {
+  css('eco', STYLE);
   const rounds = generatePuzzle(ctx.seed, ctx.difficulty);
-  const size=ctx.difficulty==='hard'?4:SIZE;
-  const root = document.createElement('section');
-  root.className = 'eco-root';
-  root.innerHTML = `<style>${styles}</style><p class="game-note">Memorizza le caselle numerate e ripeti l’ordine quando saranno nascoste. ${rounds.length} sequenze, sempre un po’ più lunghe.</p>
-    <div class="eco-head"><span class="eco-round"></span><span class="eco-phase"></span></div>
-    <div class="game-grid eco-board" role="group" aria-label="Griglia di memoria"></div>
-    <div class="eco-track" aria-hidden="true"></div>
-    <p class="eco-status" role="status" aria-live="polite"></p>
-    <button class="game-action eco-control" type="button"></button>`;
-  container.appendChild(root);
-  const board = root.querySelector('.eco-board');
-  board.style.setProperty('--side',String(size));
-  const roundText = root.querySelector('.eco-round');
-  const phaseText = root.querySelector('.eco-phase');
-  const track = root.querySelector('.eco-track');
-  const status = root.querySelector('.eco-status');
-  const control = root.querySelector('.eco-control');
-  const abort = new AbortController();
-  const options = {signal: abort.signal};
+  const size = ctx.difficulty === 'hard' ? 4 : SIZE;
   let round = 0, prefix = [], reveal = true, replaying = false;
   let moves = 0, errors = 0, wrong = null, done = false;
-  const cells = Array.from({length: size * size}, (_, i) => {
-    const cell = document.createElement('button');
-    cell.type = 'button';
-    cell.addEventListener('click', () => select(i), options);
-    board.appendChild(cell);
-    return cell;
-  });
+  const p = paper(container, { cls: 'ecp', category: 'memoria', note: `Memorizza l’ordine delle caselle, poi nascondile e ripetilo. ${rounds.length} sequenze, sempre un po’ più lunghe.` });
+  const head = h('div', 'ecp-head'), roundT = h('span', 'ecp-round'), phase = h('span', 'ecp-phase');
+  head.append(roundT, phase); placeBefore(p.board, head);
+  const sq = h('div', 'ecp-board'); p.board.append(sq);
+  const g = gridBoard(sq, size, 'eco' + size, { noLines: true, cellClass: 'ecp-cell', label: 'Griglia di memoria' });
+  if (canDraw()) { // caselle disegnate una per una, leggermente storte
+    const bp = new Pen(material().pen, 'eco-caselle' + size);
+    for (let i = 0; i < size * size; i++) {
+      const R = g.rect(i), q = R.s * 0.1;
+      ink(g.lines, bp.rect(R.x + q, R.y + q, R.s - 2 * q, R.s - 2 * q, { passes: 1, w: 1.05 }), { opacity: 0.85 });
+    }
+  }
+  const track = h('div', 'ecp-track', null, { 'aria-hidden': 'true' });
+  const ctl = wordButton('', 'eco-ctl', { cls: 'ecp-ctl' });
+  const tools = h('div', 'ecp-tools'); tools.append(track, ctl); p.tools.append(tools);
 
-  function select(index) {
-    if (reveal || done || prefix.includes(index)) return;
+  function select(i) {
+    if (reveal || done || prefix.includes(i)) return;
     moves++;
-    if (!isCorrectNext(rounds[round], prefix, index)) {
-      errors++;ctx.feedback?.('wrong'); wrong = index;
+    if (!isCorrectNext(rounds[round], prefix, i)) {
+      errors++; ctx.feedback?.('wrong'); wrong = i;
       draw('Non è la prossima casella. Riprova!', true);
       return;
     }
-    wrong = null;
-    prefix.push(index);
+    wrong = null; prefix.push(i);
     if (isSolved(rounds[round], prefix)) {
       if (round === rounds.length - 1) {
         done = true;
-        draw('Ottimo! Hai ricordato tutte le sequenze.');
-        ctx.complete({moves, errors});
+        draw('Hai ricordato tutte le sequenze.');
+        ctx.complete({ moves, errors });
         return;
       }
       ctx.feedback?.('correct');
-      round++;
-      prefix = [];
-      reveal = true;
-      replaying = false;
-      draw('Bravo! Ecco la prossima sequenza.');
+      round++; prefix = []; reveal = true; replaying = false;
+      draw('Bene! Ecco la prossima sequenza.');
       return;
     }
     ctx.feedback?.('correct');
-    draw('Esatto! Continua con il ' + (prefix.length + 1) + '° numero.');
+    draw(`Esatto! Ora il ${prefix.length + 1}° numero.`);
   }
-
-  control.addEventListener('click', () => {
+  const off = pointerCells(sq, g, { down: select });
+  ctl.addEventListener('click', () => {
     if (done) return;
     wrong = null;
-    if (reveal) {
-      reveal = false;
-      draw('Seleziona la casella del ' + (prefix.length + 1) + '° numero.');
-      return;
-    }
-    // A replay is always available, but has the same cost as an incorrect attempt.
-    moves++;
-    errors++;ctx.feedback?.('wrong');
-    replaying = true;
-    reveal = true;
-    draw('Osserva di nuovo finché ne hai bisogno.');
-  }, options);
+    if (reveal) { reveal = false; draw(`Tocca la casella del ${prefix.length + 1}° numero.`); return; }
+    // Rivedere è sempre possibile, ma costa come un tentativo sbagliato.
+    moves++; errors++; ctx.feedback?.('wrong');
+    replaying = true; reveal = true;
+    draw('Riguarda con calma, finché ti serve.');
+  });
 
-  function draw(message, invalid = false) {
-    const sequence = rounds[round];
-    roundText.textContent = `Sequenza ${round + 1}/${rounds.length} · ${sequence.length} caselle`;
-    phaseText.textContent = done ? 'Completato' : reveal ? 'Memorizza' : 'Ripeti';
-    cells.forEach((cell, i) => {
-      const cue = sequence.indexOf(i);
-      const found = prefix.indexOf(i);
-      const showCue = reveal && cue >= 0;
-      const showFound = !reveal && found >= 0;
-      cell.className = ['game-cell', 'eco-cell', showCue ? 'eco-cue' : '', showFound ? 'eco-found' : '', !reveal && i === wrong ? 'eco-wrong' : ''].filter(Boolean).join(' ');
-      cell.textContent = showCue ? String(cue + 1) : showFound ? String(found + 1) : !reveal && i === wrong ? '×' : '·';
-      cell.disabled = reveal || done || showFound;
-      cell.setAttribute('aria-label', `Riga ${Math.floor(i/size)+1}, colonna ${i%size+1}${showCue ? ', numero ' + (cue+1) : showFound ? ', già trovata, numero ' + (found+1) : !reveal && i === wrong ? ', scelta errata' : ', vuota'}`);
+  function draw(msg, bad = false) {
+    const seq = rounds[round], m = material();
+    roundT.textContent = `sequenza ${round + 1}/${rounds.length} · ${seq.length} caselle`;
+    phase.textContent = done ? 'fatto' : reveal ? 'memorizza' : 'ripeti';
+    g.cells.forEach((b, i) => {
+      const cue = seq.indexOf(i), found = prefix.indexOf(i), showCue = reveal && cue >= 0, showFound = !reveal && found >= 0, isWrong = !reveal && i === wrong;
+      b.textContent = showCue ? String(cue + 1) : showFound ? String(found + 1) : '';
+      b.className = 'cell ecp-cell' + (showCue ? ' cue' : '') + (showFound ? ' found' : '') + (isWrong ? ' bad' : '');
+      b.disabled = reveal || done || showFound;
+      b.setAttribute('aria-label', `Riga ${Math.floor(i / size) + 1}, colonna ${i % size + 1}${showCue ? ', numero ' + (cue + 1) : showFound ? ', trovata, numero ' + (found + 1) : isWrong ? ', scelta sbagliata' : ', vuota'}`);
+      g.mark(i, (mg, pen) => {
+        const [x, y] = g.center(i), r = g.c * 0.3;
+        if (showCue) raw(mg, pen.scribble(x, y, r, r, { loops: 8 }), { color: 'var(--a)', w: m.fill === 'marker' ? 7 : m.fill === 'wash' ? 3.2 : 1.6, opacity: m.fill === 'hatch' ? 0.55 : 0.45, blend: m.fill === 'marker' ? 'multiply' : undefined, trace: { delay: cue * 0.12, dur: 0.3 } });
+        if (showFound) ink(mg, pen.check(x + r * 0.55, y + r * 0.45, r * 0.5), { color: 'var(--ai)' });
+        if (isWrong) ink(mg, pen.cross(x, y, r * 0.65), { color: 'var(--red)', scale: 1.3, trace: { dur: 0.25 } });
+      });
     });
     track.replaceChildren();
-    for (let i=0; i<sequence.length; i++) {
-      const dot = document.createElement('span');
-      dot.className = 'eco-dot' + (i < prefix.length ? ' is-ok' : !reveal && i === prefix.length ? ' is-next' : '');
-      track.appendChild(dot);
-    }
-    status.textContent = message || (reveal ? 'Osserva con calma la posizione dei numeri.' : 'Tocca le caselle nell’ordine memorizzato.');
-    status.classList.toggle('is-error', invalid);
-    control.disabled = done;
-    control.hidden = done;
-    control.textContent = reveal ? (replaying ? 'Nascondi di nuovo' : 'Pronto, nascondi') : 'Rivedi · +1 errore';
-    if (reveal) control.setAttribute('aria-label', 'Nascondi la sequenza e inizia a ripeterla');
-    else control.setAttribute('aria-label', 'Rivedi la sequenza: costa un errore');
+    seq.forEach((_, i) => track.append(h('span', 'ecp-tick' + (i < prefix.length ? ' ok' : !reveal && i === prefix.length ? ' next' : ''))));
+    p.say(msg || (reveal ? 'Osserva con calma dove sono i numeri.' : 'Tocca le caselle nell’ordine.'), bad);
+    ctl.hidden = done; ctl.disabled = done;
+    const t = ctl.querySelector ? ctl.querySelector('.word-t') : null;
+    const label = reveal ? (replaying ? 'nascondi di nuovo' : 'pronto, nascondi') : 'rivedi (+1 errore)';
+    if (t) t.textContent = label; else ctl.textContent = label;
+    ctl.setAttribute('aria-label', reveal ? 'Nascondi la sequenza e inizia a ripeterla' : 'Rivedi la sequenza: costa un errore');
+    ctl.ring?.(!done);
   }
   draw();
-  return () => { abort.abort(); root.remove(); };
+  return () => { off(); p.destroy(); };
 }
 
 export const game = {

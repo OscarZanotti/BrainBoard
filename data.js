@@ -8,8 +8,11 @@ const memoryOnly = new Set();
 
 export const THEMES = Object.freeze(['sage', 'lavender', 'sand', 'ocean', 'rose']);
 export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
+// v0.4: materiale del quaderno (carta e strumento). I campi theme/background/pieces
+// della v0.3 restano normalizzati e salvati per compatibilità, ma la shell non li usa più.
+export const MATERIAL_IDS = Object.freeze(['quadretti', 'avorio', 'puntini']);
 export const DEFAULT_SETTINGS = Object.freeze({
-  theme: 'sage', background: null, pieces: null, motion: true, sound: true, haptics: false,
+  theme: 'sage', background: null, pieces: null, material: 'quadretti', motion: true, sound: true, haptics: false,
   music: false, volume: .65, musicVolume: .35, favorites: Object.freeze([])
 });
 
@@ -72,6 +75,7 @@ function normalizeSettings(raw) {
     theme: THEMES.includes(raw?.theme) ? raw.theme : DEFAULT_SETTINGS.theme,
     background: cleanColor(raw?.background),
     pieces: cleanColor(raw?.pieces),
+    material: MATERIAL_IDS.includes(raw?.material) ? raw.material : DEFAULT_SETTINGS.material,
     motion: boolean('motion'), sound: boolean('sound'), music: boolean('music'), haptics: boolean('haptics'),
     volume: clamp(validNumber(raw?.volume, DEFAULT_SETTINGS.volume), 0, 1),
     musicVolume: clamp(validNumber(raw?.musicVolume, DEFAULT_SETTINGS.musicVolume), 0, 1),

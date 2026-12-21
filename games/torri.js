@@ -1,3 +1,6 @@
+import { paper, gridBoard, pointerCells, wordButton, later, css, h, ink, raw, el, Pen, material, canDraw } from '../ui/kit.js';
+import { smooth } from '../ui/pencil.js';
+
 /*
  * TORRI — place one rook in each row and column, avoiding the ruins.
  * A seeded upper-triangular set of allowable placements guarantees a unique
@@ -74,116 +77,171 @@ export function isSolved(selected, allowed) {
   return rows.size === SIZE && cols.size === SIZE;
 }
 
-const styles = `
-.torri-puzzle { display: grid; gap: 14px; justify-items: center; width: 100%; color: inherit; }
-.torri-puzzle .game-note { width: 100%; max-width: 430px; margin: 0; line-height: 1.45; }
-.torri-puzzle .torri-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 342px; padding: 9px; border-radius: 20px; background: #e8dfd0; box-sizing: border-box; }
-.torri-puzzle .torri-cell { appearance: none; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; min-height: 0; aspect-ratio: 1; margin: 0; padding: 0; border: 2px solid #e4d7bf; border-radius: 12px; background: #fffaf0; color: #806344; font-family: inherit; font-size: clamp(24px, 8vw, 46px); line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background .12s, transform .12s, border-color .12s; }
-.torri-puzzle .torri-cell:not(:disabled):active { transform: scale(.93); }
-.torri-puzzle .torri-cell:focus-visible { outline: 3px solid #aa521d; outline-offset: 2px; }
-.torri-puzzle .torri-cell.ruin { color: #9c8b74; font-size: clamp(15px, 5vw, 30px); background: repeating-linear-gradient(45deg, #c0ad92, #c0ad92 5px, #c8b79e 5px, #c8b79e 10px); border-color: #b7a487; cursor: default; opacity: 1; }
-.torri-puzzle .torri-cell.tower { border-color: #445b49; background: #445b49; color: #fff; }
-.torri-puzzle .torri-cell.tower.conflict { border-color: #ac4734; background: #ac4734; color: #fff; }
-.torri-puzzle.is-solved .torri-cell.tower { border-color: #2f784f; background: #2f784f; }
-.torri-puzzle .torri-meta { width: 100%; max-width: 342px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .86rem; font-weight: 650; }
-.torri-puzzle .torri-counts { color: inherit; opacity: .8; }
-.torri-puzzle .torri-reset { color: inherit; font: inherit; border: 0; background: transparent; text-decoration: underline; padding: 7px 4px; cursor: pointer; }
-.torri-puzzle .torri-status { margin-top: 0; min-height: 1.4em; text-align: center; font-size: .84rem; color: inherit; }
-.torri-puzzle .torri-status.caution { color: #a63d2a; font-weight: 700; }
-.torri-puzzle .torri-status.success { color: #28714a; font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { .torri-puzzle .torri-cell { transition: none; } }
+
+// Interfaccia a matita del quaderno. La logica sopra (generatore, contatore, validatore) è invariata.
+// Le torri sono piccole torri merlate disegnate a matita e campite col colore dell'area;
+// le pietre sono mucchietti di sassi tratteggiati a grafite.
+const STYLE = `
+.trp .torri-cell:disabled{cursor:default}
+.trp .trp-tools{display:flex;justify-content:center}
 `;
 
+let clipN = 0;
+/** campitura secondo il materiale (tratteggio, acquerello, evidenziatore) senza dipendere da filtri esterni */
+function fillPoly(g, poly, pen, o = {}) {
+  const m = material(), color = o.color || 'var(--a)', sc = o.scale || 1;
+  if (m.fill === 'hatch') {
+    raw(g, pen.hatch(poly, { angle: o.angle ?? -38, gap: (o.gap || 3.2) * sc, zigzag: true, inset: 0.6 * sc }), { color, w: 1.05 * sc, opacity: o.opacity ?? 0.8 });
+  } else if (m.fill === 'wash') {
+    const d = (k, dx, dy) => { const b = poly.reduce((a, [x, y]) => [a[0] + x / poly.length, a[1] + y / poly.length], [0, 0]); return smooth(poly.map(([x, y]) => [b[0] + (x - b[0]) * k + dx, b[1] + (y - b[1]) * k + dy]), true); };
+    el('path', { d: d(1.04, 0, 0), fill: color, opacity: (o.opacity ?? 1) * 0.34, stroke: 'none' }, g);
+    el('path', { d: d(0.7, pen.rand(-1.5, 1.5) * sc, pen.rand(-1.5, 1.5) * sc), fill: color, opacity: (o.opacity ?? 1) * 0.18, stroke: 'none' }, g);
+  } else {
+    const id = 'trclip' + (++clipN), cp = el('clipPath', { id }, g);
+    el('path', { d: 'M' + poly.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + 'Z' }, cp);
+    const fg = el('g', { 'clip-path': `url(#${id})` }, g);
+    pen.hatch(poly, { angle: o.angle ?? -12, gap: 7 * sc, inset: -3 * sc }).split('M').filter(Boolean).forEach(d =>
+      raw(fg, 'M' + d, { color, w: 8 * sc, opacity: (o.opacity ?? 1) * 0.5, cap: 'butt', blend: 'multiply' }));
+  }
+}
+/** spezzata disegnata a matita: un tratto per lato, così gli angoli sbordano come a mano */
+function strokes(pen, pts, o = {}) {
+  const out = [];
+  for (let k = 0; k + 1 < pts.length; k++) out.push(...pen.line(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], { passes: 1, j: 0.5, ...o }));
+  return out;
+}
+
+/** torre merlata a matita centrata in (cx, cy), lato cella s */
+function drawTower(g, pen, cx, cy, s, o = {}) {
+  const P = (x, y) => [cx + x * s, cy + y * s];
+  const color = o.color || 'var(--ink)', sc = s / 60, lw = Math.min(1.15, Math.max(.9, sc * .8)) / Math.sqrt(material().pen.width / 1.3);
+  const body = [P(-.19, .3), P(-.155, -.1), P(.155, -.1), P(.19, .3)];
+  const crown = [P(-.235, -.1), P(-.235, -.32), P(-.12, -.32), P(-.12, -.22), P(-.04, -.22), P(-.04, -.32), P(.04, -.32), P(.04, -.22), P(.12, -.22), P(.12, -.32), P(.235, -.32), P(.235, -.1)];
+  const silhouette = [P(-.19, .3), P(-.155, -.1), P(-.235, -.1), P(-.235, -.3), P(.235, -.3), P(.235, -.1), P(.155, -.1), P(.19, .3)];
+  fillPoly(g, silhouette, pen, { color: o.fill || 'var(--a)', scale: sc, opacity: o.fillOpacity });
+  const tr = o.trace ? { dur: 0.3 } : undefined;
+  ink(g, [
+    ...pen.line(cx - .3 * s, cy + .3 * s, cx + .3 * s, cy + .3 * s, { w: 1.1 }), // basamento
+    ...strokes(pen, [body[0], body[1]]), ...strokes(pen, [body[3], body[2]]),
+  ], { color, scale: lw, trace: tr });
+  ink(g, pen.curve(crown, { passes: 1, per: 2, j: 0.15 }), { color, scale: lw, trace: tr });
+  // porta ad arco e una feritoia
+  ink(g, pen.curve([P(-.065, .3), P(-.065, .17), P(0, .11), P(.065, .17), P(.065, .3)], { passes: 1, j: 0.3 }), { color, scale: Math.max(.9, sc * .8), trace: tr ? { delay: .2, dur: .2 } : undefined });
+  ink(g, pen.line(cx, cy - .04 * s, cx, cy + .03 * s, { passes: 1, w: 1.2 }), { color, scale: Math.max(.9, sc * .8) });
+  if (o.flag) { // a partita vinta spunta una bandierina
+    ink(g, [...pen.line(cx, cy - .32 * s, cx, cy - .5 * s, { passes: 1 }), ...strokes(pen, [P(0, -.5), P(.17, -.45), P(0, -.4)])], { color, scale: Math.max(1, sc * .9), trace: { dur: .3 } });
+    fillPoly(g, [P(0, -.5), P(.17, -.45), P(0, -.4)], pen, { color: o.fill || 'var(--a)', scale: sc * .6 });
+  }
+}
+/** mucchietto di pietre: tre sassi irregolari tratteggiati a grafite */
+function drawStones(g, pen, cx, cy, s) {
+  const sc = s / 60;
+  const stone = (x, y, rx, ry) => {
+    const n = 7, pts = [];
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + pen.rand(-.2, .2), f = pen.rand(.82, 1.1); pts.push([cx + (x + Math.cos(a) * rx * f) * s, cy + (y + Math.sin(a) * ry * f) * s]); }
+    return pts;
+  };
+  const st = [stone(-.12, .15, .19, .12), stone(.16, .17, .13, .1), stone(.02, -.04, .14, .11)];
+  st.forEach((poly, k) => {
+    raw(g, pen.hatch(poly, { angle: -30 + k * 25, gap: 2.6 * sc, zigzag: true, inset: .6 * sc }), { color: 'var(--ink-soft)', w: .8 * Math.max(1, sc * .8), opacity: .4 });
+    ink(g, pen.curve(poly, { closed: true, passes: 1, j: .4 }), { color: 'var(--ink-soft)', scale: Math.max(.9, sc * .8), opacity: .75 });
+  });
+}
+
 function create(container, ctx) {
+  css('torri', STYLE);
   const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
-  const SIZE=Math.sqrt(puzzle.allowed.length), CELLS=SIZE*SIZE;
+  const SIZE = Math.sqrt(puzzle.allowed.length), CELLS = SIZE * SIZE;
   const selected = new Set();
   let moves = 0, errors = 0, finished = false;
-  container.innerHTML = `<style>${styles}</style>
-    <section class="torri-puzzle">
-      <p class="game-note">Piazza <strong>${SIZE} torri</strong> sui riquadri liberi: una sola per riga e per colonna. Le pietre non sono utilizzabili. Tocca una casella per aggiungere o togliere la torre.</p>
-      <div class="game-grid torri-board" role="group" style="grid-template-columns:repeat(${SIZE},minmax(0,1fr))" aria-label="Scacchiera ${SIZE} per ${SIZE}"></div>
-      <div class="torri-meta">
-        <span class="torri-counts" aria-live="polite"></span>
-        <button type="button" class="torri-reset">Svuota</button>
-      </div>
-      <div class="torri-status" role="status"></div>
-    </section>`;
-  const root = container.querySelector('.torri-puzzle');
-  const grid = root.querySelector('.torri-board');
-  const counts = root.querySelector('.torri-counts');
-  const status = root.querySelector('.torri-status');
-  const reset = root.querySelector('.torri-reset');
-  const buttons = [];
-  const abort = new AbortController();
-  const options = {signal: abort.signal};
-  for (let i = 0; i < CELLS; i++) {
-    const cell = document.createElement('button');
-    cell.type = 'button';
-    cell.className = 'game-cell torri-cell';
-    cell.disabled = !puzzle.allowed[i];
-    cell.dataset.index = i;
-    cell.addEventListener('click', () => {
-      if (finished || !puzzle.allowed[i]) return;
-      moves++;
-      if (selected.has(i)) selected.delete(i);
-      else {
-        const col = i % SIZE, row = Math.floor(i / SIZE);
-        const conflict=[...selected].some(j => j % SIZE === col || Math.floor(j / SIZE) === row);
-        if(conflict) {errors++;ctx.feedback?.("wrong");} else if (selected.size< SIZE-1) ctx.feedback?.("correct");
-        selected.add(i);
-      }
-      render();
-      if (isSolved(selected, puzzle.allowed)) {
-        finished = true;
-        render();
-        ctx.complete({moves, errors});
-      }
-    }, options);
-    buttons.push(cell);
-    grid.appendChild(cell);
-  }
+  const p = paper(container, { cls: 'trp', category: 'logica', aspect: 1, note: `Metti ${SIZE} torri: una sola per riga e per colonna. Sulle pietre non si costruisce.` });
+  const sq = h('div', 'torri-board'); p.board.append(sq);
+  const g = gridBoard(sq, SIZE, 'torri' + SIZE, { cellClass: 'torri-cell', label: `Scacchiera ${SIZE} per ${SIZE}` });
+  const buttons = g.cells;
+  buttons.forEach((b, i) => { b.dataset.index = i; b.disabled = !puzzle.allowed[i]; });
 
+  function toggle(i) {
+    if (finished || !puzzle.allowed[i]) return;
+    moves++;
+    if (selected.has(i)) selected.delete(i);
+    else {
+      const col = i % SIZE, row = Math.floor(i / SIZE);
+      const conflict = [...selected].some(j => j % SIZE === col || Math.floor(j / SIZE) === row);
+      if (conflict) { errors++; ctx.feedback?.('wrong'); } else if (selected.size < SIZE - 1) ctx.feedback?.('correct');
+      selected.add(i);
+    }
+    render();
+    if (isSolved(selected, puzzle.allowed)) {
+      finished = true;
+      render();
+      ctx.complete({ moves, errors });
+    }
+  }
+  const off = pointerCells(sq, g, { down: i => toggle(i) });
+
+  const tools = h('div', 'trp-tools');
+  const reset = wordButton('svuota', 'trreset', { cls: 'small torri-reset' });
+  reset.setAttribute('aria-label', 'Togli tutte le torri');
   reset.addEventListener('click', () => {
     if (finished || !selected.size) return;
     moves += selected.size;
     selected.clear();
     render();
-  }, options);
+  });
+  tools.append(reset); p.tools.append(tools);
 
+  const drawn = [];
   function render() {
-    const rowCounts = Array(SIZE).fill(0);
-    const colCounts = Array(SIZE).fill(0);
-    for (const cell of selected) {
-      rowCounts[Math.floor(cell / SIZE)]++;
-      colCounts[cell % SIZE]++;
-    }
+    const rowCounts = Array(SIZE).fill(0), colCounts = Array(SIZE).fill(0);
+    for (const cell of selected) { rowCounts[Math.floor(cell / SIZE)]++; colCounts[cell % SIZE]++; }
     const conflicts = rowCounts.some(n => n > 1) || colCounts.some(n => n > 1);
-    root.classList.toggle('is-solved', finished);
+    p.root.classList.toggle('is-solved', finished);
     for (let i = 0; i < CELLS; i++) {
       const row = Math.floor(i / SIZE), col = i % SIZE;
-      const isTower = selected.has(i);
-      const isRuin = !puzzle.allowed[i];
+      const isTower = selected.has(i), isRuin = !puzzle.allowed[i];
       const isConflict = isTower && (rowCounts[row] > 1 || colCounts[col] > 1);
       const cell = buttons[i];
       cell.classList.toggle('ruin', isRuin);
       cell.classList.toggle('tower', isTower);
       cell.classList.toggle('conflict', isConflict);
-      cell.textContent = isRuin ? '▧' : isTower ? '♜' : '·';
       cell.disabled = isRuin || finished;
       cell.setAttribute('aria-label', `Riga ${row + 1}, colonna ${col + 1}: ${isRuin ? 'pietre' : isTower ? 'torre' : 'libera'}${isConflict ? ', conflitto' : ''}`);
       if (!isRuin) cell.setAttribute('aria-pressed', String(isTower));
+      const key = isRuin ? 'r' : isTower ? (isConflict ? 'x' : finished ? 'w' : 't') : '';
+      if (drawn[i] === key) continue;
+      const first = drawn[i] === undefined; drawn[i] = key;
+      g.mark(i, (mg, pen) => {
+        const [cx, cy] = g.center(i), s = g.c;
+        if (isRuin) drawStones(mg, pen, cx, cy, s);
+        else if (isTower) drawTower(mg, pen, cx, cy + s * .03, s * 1.12, {
+          color: isConflict ? 'var(--red)' : 'var(--ai)', fill: isConflict ? 'var(--red)' : 'var(--a)',
+          fillOpacity: isConflict ? .45 : 1, trace: !first && key === 't', flag: finished,
+        });
+      });
     }
-    counts.textContent = `${selected.size}/${SIZE} torri · ${moves} mosse`;
-    reset.disabled = finished;
-    status.classList.toggle('caution', conflicts && !finished);
-    status.classList.toggle('success', finished);
-    status.textContent = finished ? 'Ottimo, tutte le torri sono al sicuro!' :
-      conflicts ? 'Due torri si trovano sulla stessa linea.' :
-      'Nessun conflitto sulla scacchiera.';
+    // conflitti: un tratto rosso tratteggiato unisce le torri sulla stessa linea (segnale non solo cromatico)
+    if (canDraw()) {
+      g.over.replaceChildren();
+      const pen = new Pen(material().pen, 'trconf');
+      const link = (a, b) => {
+        const [x1, y1] = g.center(a), [x2, y2] = g.center(b);
+        ink(g.over, pen.line(x1, y1 + g.c * .36, x2, y2 + g.c * .36, { passes: 1, w: 1.3 }), { color: 'var(--red)', opacity: .85 })
+          .forEach(e => e.setAttribute('stroke-dasharray', '5 4'));
+      };
+      for (let r = 0; r < SIZE; r++) if (rowCounts[r] > 1) { const t = [...selected].filter(j => Math.floor(j / SIZE) === r).sort((a, b) => a - b); link(t[0], t.at(-1)); }
+      for (let c = 0; c < SIZE; c++) if (colCounts[c] > 1) {
+        const t = [...selected].filter(j => j % SIZE === c).sort((a, b) => a - b), [x1, y1] = g.center(t[0]), [x2, y2] = g.center(t.at(-1));
+        ink(g.over, pen.line(x1 + g.c * .38, y1, x2 + g.c * .38, y2, { passes: 1, w: 1.3 }), { color: 'var(--red)', opacity: .85 })
+          .forEach(e => e.setAttribute('stroke-dasharray', '5 4'));
+      }
+    }
+    reset.disabled = finished || !selected.size;
+    p.say(finished ? 'Ottimo, tutte le torri sono al sicuro!' :
+      conflicts ? 'Due torri sono sulla stessa linea.' :
+      `${selected.size} di ${SIZE} torri · ${moves} ${moves === 1 ? 'mossa' : 'mosse'}`, conflicts && !finished);
   }
   render();
-  return () => abort.abort();
+  return () => { off(); p.destroy(); };
 }
 
 export const game = {

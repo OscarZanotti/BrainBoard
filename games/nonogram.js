@@ -1,3 +1,4 @@
+import { paper, gridBoard, pointerCells, wordButton, later, css, h, el, ink, raw, Pen, canDraw, material } from '../ui/kit.js';
 const N = 5;
 const PATTERNS = [
   ["01110","11011","11111","01110","00100"],
@@ -95,36 +96,44 @@ export function generatePuzzle(seed = 0, difficulty="normal") {
   return {solution, ...clueData(solution)};
 }
 
-const STYLES = `
-.ngp{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
-.ngp .ng-board{width:min(100%,360px);display:grid;grid-template-columns:minmax(43px,.82fr) minmax(0,5fr);grid-template-rows:minmax(46px,auto) auto;gap:5px;align-items:stretch}
-.ngp .ng-corner{display:flex;align-items:center;justify-content:center;opacity:.5;font-size:.7rem;align-self:stretch}
-.ngp .ng-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:end}
-.ngp .ng-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;font-size:.81rem;font-weight:700;line-height:1.04rem;min-width:0}
-.ngp .ng-rows{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:4px}
-.ngp .ng-row{display:flex;gap:3px;align-items:center;justify-content:flex-end;font-size:.81rem;font-weight:700;line-height:1;padding-right:3px}
-.ngp .ng-col.is-done,.ngp .ng-row.is-done{opacity:.42}
-.ngp .ng-grid.game-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:4px;width:100%;margin:0;padding:0;max-width:none;aspect-ratio:1/1}
-.ngp button.ng-cell.game-cell{display:grid;place-items:center;aspect-ratio:1/1;min-width:0;width:100%;height:auto;border-radius:8px;border:1px solid rgba(123,128,157,.25);background:#f2f1f8;color:#565773;padding:0;margin:0;font:700 1.1rem/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;transition:background .12s,transform .12s}
-.ngp button.ng-cell:active{transform:scale(.92)}
-.ngp button.ng-cell.is-filled{background:#7057cd;border-color:#7057cd;color:#fff}
-.ngp button.ng-cell.is-empty{background:#e8e7f1;color:#77768c}
-.ngp button.ng-cell:focus-visible,.ngp button.ng-mode:focus-visible{outline:2px solid #7057cd;outline-offset:2px}
-.ngp .ng-tools.game-tools{width:min(100%,360px);display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ngp button.ng-mode.game-action{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 7px;border:1px solid rgba(123,128,157,.27);border-radius:11px;background:transparent;color:inherit;font:inherit;font-size:.87rem;font-weight:700;cursor:pointer;touch-action:manipulation}
-.ngp button.ng-mode.is-active{background:#eee9ff;color:#5036ae;border-color:#7057cd}
-.ngp .ng-swatch{display:inline-grid;place-items:center;width:16px;height:16px;font-weight:800;line-height:1;border-radius:4px}
-.ngp .ng-swatch-fill{background:#7057cd}
-.ngp .ng-counter,.ngp .ng-instruction{text-align:center;margin:0;line-height:1.4;font-size:.85rem}
-.ngp .ng-counter{font-variant-numeric:tabular-nums;font-weight:700}
-.ngp .ng-instruction{max-width:360px;opacity:.76}
+
+// Interfaccia a matita del quaderno. La logica sopra (figure, indizi, risolutore, generatore) è invariata.
+const STYLE = `
+.ngp .ng{--G:min(calc(100cqw / (1 + var(--kx))),calc(100cqh / (1 + var(--ky))));--cf:min(25px,calc(var(--G) / var(--n) * .44));display:grid;grid-template-columns:calc(var(--G) * var(--kx)) var(--G);grid-template-rows:calc(var(--G) * var(--ky)) var(--G)}
+.ngp .ng .sq{width:var(--G);height:var(--G)}
+.ngp .ng-corner{font:calc(14px*var(--note-k))/1 var(--f-note);color:var(--ink-soft);display:grid;place-items:center;opacity:.8}
+.ngp .ng-cols{display:grid;grid-template-columns:repeat(var(--n),1fr);padding:0 2%;align-items:end}
+.ngp .ng-rows{display:grid;grid-template-rows:repeat(var(--n),1fr);padding:2% 0}
+.ngp .ng-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:3px}
+.ngp .ng-row{display:flex;align-items:center;justify-content:flex-end;gap:.55em;padding-right:7px}
+.ngp .ng-col span,.ngp .ng-row span{font:var(--num-w) calc(var(--cf)*var(--num-k))/1.08 var(--f-num);color:var(--ink)}
+.ngp .ng-col.is-done span,.ngp .ng-row.is-done span{color:var(--ink-soft);opacity:.5;text-decoration:line-through 1.5px}
+.ngp .ng-col.is-bad span,.ngp .ng-row.is-bad span{color:var(--red);text-decoration:underline wavy 1px;text-underline-offset:3px}
+.ngp .ng-cell{touch-action:none}
+.ngp .ng-mode .word-t{display:inline-flex;align-items:center;gap:7px}
+.ngp .ng-ic{width:18px;height:18px;flex:none;overflow:visible}
+.ngp .ng-mode[aria-pressed=false] .word-t{color:var(--ink-soft)}
 `;
 
-function el(tag, className, text) {
-  const item = document.createElement(tag);
-  if (className) item.className = className;
-  if (text !== undefined) item.textContent = text;
-  return item;
+/** una casella colorata a mano, secondo il materiale: pastello a zig-zag, acquerello o evidenziatore */
+function fillCell(g, pen, m, R, o = {}) {
+  const q = R.s * (o.inset ?? 0.09), x0 = R.x + q, y0 = R.y + q, x1 = R.x + R.s - q, y1 = R.y + R.s - q;
+  const poly = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], trace = o.trace ? { dur: 0.22 } : undefined;
+  if (m.fill === 'hatch') {
+    raw(g, pen.hatch(poly, { angle: -40, gap: Math.max(2.2, R.s / 16), zigzag: true, inset: 0.4 }), { color: 'var(--ai)', w: 1.2, opacity: 0.9, trace });
+    return;
+  }
+  if (m.fill === 'wash') {
+    const j = () => pen.rand(-1, 1) * R.s * 0.035, pts = [[x0 + j(), y0 + j()], [(x0 + x1) / 2 + j(), y0 + j()], [x1 + j(), y0 + j()], [x1 + j(), (y0 + y1) / 2 + j()], [x1 + j(), y1 + j()], [(x0 + x1) / 2 + j(), y1 + j()], [x0 + j(), y1 + j()], [x0 + j(), (y0 + y1) / 2 + j()]];
+    const d = 'M' + pts.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L') + 'Z';
+    const a = el('path', { d, fill: 'var(--a)', opacity: 0.62, stroke: 'var(--a)', 'stroke-width': 1.4, 'stroke-opacity': 0.5, 'stroke-linejoin': 'round', class: trace ? 'fade' : undefined }, g);
+    a.style?.setProperty?.('--d', '0s');
+  } else {
+    const w = (y1 - y0) / 2 + 1;
+    raw(g, `M${x0.toFixed(1)} ${(y0 + w / 2).toFixed(1)}L${x1.toFixed(1)} ${(y0 + w / 2 + pen.rand(-.8, .8)).toFixed(1)}`, { color: 'var(--a)', w, opacity: 0.7, cap: 'butt', blend: 'multiply', trace });
+    raw(g, `M${x0.toFixed(1)} ${(y1 - w / 2).toFixed(1)}L${x1.toFixed(1)} ${(y1 - w / 2 + pen.rand(-.8, .8)).toFixed(1)}`, { color: 'var(--a)', w, opacity: 0.7, cap: 'butt', blend: 'multiply', trace: trace && { dur: 0.22, delay: 0.1 } });
+  }
+  raw(g, pen.hatch(poly, { angle: 40, gap: Math.max(4, R.s / 9), inset: 1 }), { color: 'var(--ai)', w: 0.7, opacity: 0.4 });
 }
 
 export const game = {
@@ -135,119 +144,111 @@ export const game = {
   icon: "▦",
   accent: "#7057cd",
   create(container, ctx) {
-    const {solution, rows, cols} = generatePuzzle(ctx.seed,ctx.difficulty);
-    const N=solution.length;
-    const grid = Array.from({length:N}, () => Array(N).fill(0));
-    // 0 = unknown, 1 = colored, 2 = explicitly empty.
-    let mode = 1, moves = 0, errors = 0, solved = false;
-    const root = el("div", "ngp");
-    const style = el("style");
-    style.textContent = STYLES;
-    root.append(style);
-    const instruction = el("p", "ng-instruction game-note",
-      "I numeri indicano gruppi consecutivi di caselle colorate, separati da almeno una casella vuota.");
-    root.append(instruction);
-    const board = el("div", "ng-board");
-    const corner = el("div", "ng-corner", `${N} × ${N}`);
-    board.style.gridTemplateColumns=`minmax(${N>5?58:43}px,1fr) minmax(0,${N}fr)`;
-    const colBox = el("div","ng-cols");
-    colBox.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;
-    const colElems = cols.map((clue, c) => {
-      const node = el("div","ng-col");
-      node.setAttribute("aria-label", `Indizi colonna ${c+1}: ${clue.join(", ")}`);
-      clue.forEach(n => node.append(el("span","",String(n))));
-      colBox.append(node);
-      return node;
-    });
-    const rowBox = el("div","ng-rows");
-    rowBox.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
-    const rowElems = rows.map((clue, r) => {
-      const node = el("div","ng-row");
-      node.setAttribute("aria-label", `Indizi riga ${r+1}: ${clue.join(", ")}`);
-      clue.forEach(n => node.append(el("span","",String(n))));
-      rowBox.append(node);
-      return node;
-    });
-    const cells = el("div","game-grid ng-grid");
-    cells.style.gridTemplateColumns=cells.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
-    cells.setAttribute("role","group");
-    cells.setAttribute("aria-label","Griglia Nonogram");
-    board.append(corner,colBox,rowBox,cells);
-    root.append(board);
+    css('nonogram', STYLE);
+    const {solution, rows, cols} = generatePuzzle(ctx.seed, ctx.difficulty);
+    const N = solution.length, m = material(), draw = canDraw();
+    // 0 = da decidere, 1 = colorata, 2 = segnata vuota
+    const grid = Array.from({length: N}, () => Array(N).fill(0));
+    let mode = 1, moves = 0, errors = 0, solved = false, target = 1, strokeWrong = false;
+    const mr = Math.max(...rows.map(r => r.length)), mc = Math.max(...cols.map(c => c.length));
+    const kx = (mr * 0.42 + 0.34) / N, ky = (mc * 0.46 + 0.3) / N;
+    const p = paper(container, { cls: 'ngp', category: 'visuale', aspect: (1 + kx) / (1 + ky),
+      note: 'I numeri sono gruppi di caselle piene, separati da almeno una vuota. Trascina per colorarne molte.' });
+    const wrap = h('div', 'ng'), corner = h('div', 'ng-corner', `${N}×${N}`, { 'aria-hidden': 'true' });
+    const colBox = h('div', 'ng-cols'), rowBox = h('div', 'ng-rows'), sq = h('div', 'ng-board');
+    wrap.style.setProperty('--kx', kx.toFixed(4)); wrap.style.setProperty('--ky', ky.toFixed(4)); wrap.style.setProperty('--n', N);
+    wrap.append(corner, colBox, rowBox, sq); p.board.append(wrap);
+    const colEls = cols.map((cl, c) => { const d = h('div', 'ng-col', null, { 'aria-label': `Indizi colonna ${c + 1}: ${cl.join(', ')}` }); cl.forEach(n => d.append(h('span', '', String(n)))); colBox.append(d); return d; });
+    const rowEls = rows.map((cl, r) => { const d = h('div', 'ng-row', null, { 'aria-label': `Indizi riga ${r + 1}: ${cl.join(', ')}` }); cl.forEach(n => d.append(h('span', '', String(n)))); rowBox.append(d); return d; });
+    const g = gridBoard(sq, N, 'nonogram' + N, { cellClass: 'ng-cell', label: 'Griglia Nonogram' });
 
-    const tools = el("div","game-tools ng-tools");
-    const paint = el("button","game-action ng-mode");
-    const empty = el("button","game-action ng-mode");
-    paint.type = empty.type = "button";
-    paint.append(el("span","ng-swatch ng-swatch-fill"),el("span","","Colora"));
-    empty.append(el("span","ng-swatch","×"),el("span","","Segna vuoto"));
-    tools.append(paint,empty);
-    root.append(tools);
-    const counter = el("div","ng-counter");
-    counter.setAttribute("aria-live","polite");
-    root.append(counter);
-    const target = solution.flat().filter(Boolean).length;
-    const rowCandidates=rows.map(clue=>allLines(N).filter(line=>clueKey(line)===clue.join(",")));
-    const colCandidates=cols.map(clue=>allLines(N).filter(line=>clueKey(line)===clue.join(",")));
-    const canFit=(line,candidates)=>candidates.some(candidate=>line.every((v,i)=>!v||(v===1)===Boolean(candidate[i])));
-    const cellNodes = Array.from({length:N}, () => []);
+    const tools = h('div', 'row-words');
+    const paint = wordButton('colora', 'ngp', { cls: 'ng-mode ng-paint', ring: false });
+    const empty = wordButton('segna vuoto', 'nge', { cls: 'ng-mode ng-empty', ring: false });
+    tools.append(paint, empty); p.tools.append(tools);
+    if (draw) { // piccole icone a matita dentro le parole: un quadretto colorato e una X
+      const ip = new Pen(m.pen, 'ng-icone');
+      const a = el('svg', { class: 'ng-ic', viewBox: '0 0 20 20', 'aria-hidden': 'true' }); paint.querySelector('.word-t').prepend(a);
+      ink(a, ip.rect(2, 2, 16, 16, { passes: 1, w: 0.9 })); fillCell(a, ip, m, { x: 2, y: 2, s: 16 }, { inset: 0.05 });
+      const b = el('svg', { class: 'ng-ic', viewBox: '0 0 20 20', 'aria-hidden': 'true' }); empty.querySelector('.word-t').prepend(b);
+      ink(b, ip.rect(2, 2, 16, 16, { passes: 1, w: 0.9 })); ink(b, ip.cross(10, 10, 4.5), { color: 'var(--ink-soft)', scale: 1.2 });
+    }
+    function setMode(v) {
+      mode = v;
+      paint.setAttribute('aria-pressed', String(v === 1)); empty.setAttribute('aria-pressed', String(v === 2));
+      paint.classList.toggle('is-active', v === 1); empty.classList.toggle('is-active', v === 2);
+      paint.ring(v === 1); empty.ring(v === 2);
+    }
+    paint.addEventListener('click', () => setMode(1)); empty.addEventListener('click', () => setMode(2));
+    const unLater = later(() => setMode(mode));
 
-    function updateMode(next) {
-      mode = next;
-      paint.classList.toggle("is-active",mode === 1);
-      empty.classList.toggle("is-active",mode === 2);
-      paint.setAttribute("aria-pressed",String(mode === 1));
-      empty.setAttribute("aria-pressed",String(mode === 2));
+    const rowCandidates = rows.map(clue => allLines(N).filter(line => clueKey(line) === clue.join(",")));
+    const colCandidates = cols.map(clue => allLines(N).filter(line => clueKey(line) === clue.join(",")));
+    const canFit = (line, candidates) => candidates.some(candidate => line.every((v, i) => !v || (v === 1) === Boolean(candidate[i])));
+    const total = solution.flat().filter(Boolean).length;
+
+    function paintCell(i, fresh) {
+      const r = Math.floor(i / N), c = i % N, v = grid[r][c];
+      g.cells[i].classList.toggle('is-filled', v === 1); g.cells[i].classList.toggle('is-empty', v === 2);
+      g.cells[i].setAttribute('aria-label', `Riga ${r + 1}, colonna ${c + 1}: ${['non assegnata', 'colorata', 'vuota'][v]}`);
+      g.cells[i].setAttribute('aria-pressed', String(v === 1));
+      g.mark(i, (mg, pen) => {
+        const R = g.rect(i);
+        if (v === 1) fillCell(mg, pen, m, R, { trace: fresh });
+        else if (v === 2 && !solved) { const [x, y] = g.center(i); ink(mg, pen.cross(x, y, R.s * 0.16), { color: 'var(--ink-soft)', scale: 1.2, opacity: 0.85, trace: fresh ? { dur: 0.12 } : undefined }); }
+      });
     }
-    function render() {
-      let colored = 0;
-      for(let r=0;r<N;r++) {
-        for(let c=0;c<N;c++) {
-          const value=grid[r][c], node = cellNodes[r][c];
-          node.classList.toggle("is-filled",value===1);
-          node.classList.toggle("is-empty",value===2);
-          node.textContent=value===2?"×":"";
-          node.setAttribute("aria-label",`Riga ${r+1}, colonna ${c+1}: ${["non assegnata","colorata","vuota"][value]}`);
-          if (value===1) colored++;
-        }
-        rowElems[r].classList.toggle("is-done", clueKey(grid[r].map(x => x===1)) === rows[r].join(","));
+    function lines() {
+      for (let r = 0; r < N; r++) {
+        rowEls[r].classList.toggle('is-done', clueKey(grid[r].map(x => x === 1)) === rows[r].join(','));
+        rowEls[r].classList.toggle('is-bad', !canFit(grid[r], rowCandidates[r]));
       }
-      for(let c=0;c<N;c++) {
-        colElems[c].classList.toggle("is-done", clueKey(grid.map(row => row[c]===1)) === cols[c].join(","));
+      for (let c = 0; c < N; c++) {
+        const col = grid.map(row => row[c]);
+        colEls[c].classList.toggle('is-done', clueKey(col.map(x => x === 1)) === cols[c].join(','));
+        colEls[c].classList.toggle('is-bad', !canFit(col, colCandidates[c]));
       }
-      counter.textContent=`${colored} di ${target} caselle colorate`;
+      const filled = grid.flat().filter(v => v === 1).length;
+      if (!solved) p.say(`${filled} di ${total} caselle colorate`);
     }
-    function play(r,c,action) {
-      if(solved) return;
-      grid[r][c] = grid[r][c]===action ? 0 : action;
-      moves++;
-      if ((grid[r][c]===1 && solution[r][c]===0) || (grid[r][c]===2 && solution[r][c]===1)) errors++;
-      render();
-      if(grid.every((row,r)=>row.every((v,c)=>(v===1)===Boolean(solution[r][c])))) {
-        solved=true;
-        paint.disabled=empty.disabled=true;
-        for(const node of cellNodes.flat()) node.disabled=true;
-        counter.textContent="Figura completata!";
-        ctx.complete({moves,errors});
-      } else if(grid[r][c]){
-        const row=grid[r],col=grid.map(line=>line[c]);
-        if(!canFit(row,rowCandidates[r])||!canFit(col,colCandidates[c]))ctx.feedback?.("wrong");
-        else if(clueKey(row.map(v=>v===1))===rows[r].join(",")||clueKey(col.map(v=>v===1))===cols[c].join(","))ctx.feedback?.("correct");
+    function set(i, v) {
+      if (solved) return;
+      const r = Math.floor(i / N), c = i % N;
+      if (grid[r][c] === v) return;
+      grid[r][c] = v; moves++;
+      if ((v === 1 && solution[r][c] === 0) || (v === 2 && solution[r][c] === 1)) errors++;
+      paintCell(i, true); lines();
+      if (grid.every((row, r) => row.every((x, c) => (x === 1) === Boolean(solution[r][c])))) {
+        solved = true; paint.disabled = empty.disabled = true; g.cells.forEach(b => b.disabled = true);
+        for (let k = 0; k < N * N; k++) if (grid[Math.floor(k / N)][k % N] === 2) paintCell(k); // via le X: resta la figura
+        p.say('Figura completata!'); ctx.complete({moves, errors});
+      } else if (v) {
+        const row = grid[r], col = grid.map(line => line[c]);
+        if (!canFit(row, rowCandidates[r]) || !canFit(col, colCandidates[c])) { if (!strokeWrong) ctx.feedback?.('wrong'); strokeWrong = true; }
+        else if (clueKey(row.map(x => x === 1)) === rows[r].join(',') || clueKey(col.map(x => x === 1)) === cols[c].join(',')) ctx.feedback?.('correct');
       }
     }
-    for(let r=0;r<N;r++) for(let c=0;c<N;c++) {
-      const button=el("button","game-cell ng-cell");
-      button.type="button";
-      button.addEventListener("click",()=>play(r,c,mode));
-      button.addEventListener("contextmenu",event=>{event.preventDefault();play(r,c,2);});
-      cellNodes[r][c]=button;
-      cells.append(button);
+    // tocco: alterna la casella; trascinando, tutte le caselle attraversate prendono lo stesso valore della prima
+    const off = pointerCells(sq, g, {
+      down: i => { strokeWrong = false; const r = Math.floor(i / N), c = i % N; target = grid[r][c] === mode ? 0 : mode; set(i, target); },
+      move: i => set(i, target),
+    });
+    const onMenu = e => { // tasto destro: segna vuoto
+      e.preventDefault?.(); if (!draw) return;
+      const i = g.cellAt(e); if (i < 0) return;
+      strokeWrong = false; const r = Math.floor(i / N), c = i % N; set(i, grid[r][c] === 2 ? 0 : 2);
+    };
+    sq.addEventListener('contextmenu', onMenu);
+    function onKey(e) {
+      if (solved || e.altKey || e.metaKey || e.ctrlKey) return;
+      const k = g.cells.indexOf(e.target); if (k < 0) return;
+      const d = {ArrowUp: -N, ArrowDown: N, ArrowLeft: -1, ArrowRight: 1}[e.key];
+      if (d) { e.preventDefault(); g.cells[(k + d + N * N) % (N * N)].focus?.(); }
+      else if (e.key === 'x' || e.key === 'X') { e.preventDefault(); strokeWrong = false; set(k, grid[Math.floor(k / N)][k % N] === 2 ? 0 : 2); }
     }
-    paint.addEventListener("click",()=>updateMode(1));
-    empty.addEventListener("click",()=>updateMode(2));
-    updateMode(1);
-    render();
-    container.replaceChildren(root);
-    return () => { root.remove(); };
+    p.root.addEventListener('keydown', onKey);
+    for (let i = 0; i < N * N; i++) paintCell(i);
+    setMode(1); lines();
+    return () => { unLater(); off(); sq.removeEventListener?.('contextmenu', onMenu); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
   },
 };

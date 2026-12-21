@@ -1,13 +1,20 @@
-/* Scope-relative paths allow the same PWA to run under a GitHub Pages project subdirectory. */
-const CACHE = 'brainboard-shell-v3';
+/* v0.4 quaderno: shell, kit a matita (ui/) e font locali sono tutti precaricati per l'offline.
+   La pulizia all'attivazione tocca solo le cache brainboard-shell-* (mai localStorage).
+   Scope-relative paths allow the same PWA to run under a GitHub Pages project subdirectory. */
+const CACHE = 'brainboard-shell-v4';
 const CORE = [
-  './', './index.html', './styles.css', './app.js', './data.js', './theme.css', './audio.js', './stats.js',
+  './', './index.html', './styles.css', './app.js', './data.js', './audio.js', './stats.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
-  './games/torri.js', './games/orbita.js', './games/sentiero.js', './games/nonogram.js', './games/sudoku.js',
-  './games/circuito.js', './games/bilancia.js', './games/mosaico.js',
-  './games/somma.js', './games/serie.js', './games/frazioni.js',
-  './games/eco.js', './games/duo.js', './games/lampo.js',
-  './games/anagrammi.js', './games/lessico.js', './games/alfabeto.js'
+  './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css',
+  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js',
+  './games/torri.js', './games/orbita.js', './games/sentiero.js', './games/nonogram.js', './games/sudoku.js', './games/circuito.js',
+  './games/bilancia.js', './games/mosaico.js', './games/somma.js', './games/serie.js', './games/frazioni.js', './games/eco.js',
+  './games/duo.js', './games/lampo.js', './games/anagrammi.js', './games/lessico.js', './games/alfabeto.js',
+  './fonts/caveat-latin-500-normal.woff2', './fonts/caveat-latin-700-normal.woff2',
+  './fonts/kalam-latin-400-normal.woff2', './fonts/kalam-latin-700-normal.woff2',
+  './fonts/klee-one-latin-400-normal.woff2', './fonts/klee-one-latin-600-normal.woff2',
+  './fonts/nanum-pen-script-latin-400-normal.woff2', './fonts/patrick-hand-latin-400-normal.woff2',
+  './fonts/reenie-beanie-latin-400-normal.woff2', './fonts/shadows-into-light-two-latin-400-normal.woff2'
 ];
 const BASE = self.registration.scope;
 const knownAssets = new Set(CORE.map(path => new URL(path, BASE).href));

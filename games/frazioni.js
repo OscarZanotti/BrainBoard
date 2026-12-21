@@ -1,3 +1,5 @@
+import { paper, boxButton, later, css, h, el, ink, Pen, canDraw, material } from '../ui/kit.js';
+import { areaFill } from '../ui/materials.js';
 /* Frazioni — match the visual quantity, regardless of how many equal parts are used. */
 function rng(seed) {
   let n = (Number(seed) >>> 0) ^ 0xf1a20c7d;
@@ -76,123 +78,174 @@ export function isSolved(puzzle, choices) {
     && puzzle.rounds.every((round,i)=>isRoundSolved(round,choices[i]));
 }
 
-const styles = `
-.frac-puzzle{width:min(100%,390px);margin:0 auto;display:grid;gap:13px;min-width:0}
-.frac-puzzle .game-note{margin:0}
-.frac-puzzle .frac-steps{display:flex;justify-content:center;gap:6px}
-.frac-puzzle .frac-steps i{display:block;width:min(26px,11%);height:7px;border-radius:20px;background:#e4e0d5}
-.frac-puzzle .frac-steps i.done{background:#6d729d}
-.frac-puzzle .frac-steps i.current{background:#dcb25c}
-.frac-puzzle .frac-round{text-align:center;color:#64726a;font-size:.82rem;font-weight:650}
-.frac-puzzle .frac-target{display:grid;gap:9px;padding:12px;border-radius:16px;background:#f5e8bd;border:1px solid #e8d5a5;color:#785b26}
-.frac-puzzle .frac-target-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;font-weight:750}
-.frac-puzzle .frac-label{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:.98rem;min-width:35px;font-weight:850;font-variant-numeric:tabular-nums}
-.frac-puzzle .frac-meter{width:100%;height:34px;display:grid;grid-template-columns:repeat(var(--size),minmax(0,1fr));gap:2px;box-sizing:border-box;border-radius:7px;overflow:hidden;padding:0;min-width:0}
-.frac-puzzle .frac-segment{display:block;min-width:0;background:#f0f3ef;border:1px solid #d4dfd4;border-radius:3px}
-.frac-puzzle .frac-segment.filled{background:#779cc6;border-color:#6a8cb3}
-.frac-puzzle .frac-target .frac-segment{background:#fffbef;border-color:#dccd9e}
-.frac-puzzle .frac-target .frac-segment.filled{background:#d5a94e;border-color:#b78d3e}
-.frac-puzzle .frac-choices{display:grid;gap:9px}
-.frac-puzzle .frac-choice.game-action{display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:center;gap:10px;width:100%;padding:11px 10px 11px 12px;background:#fafbfa;border-color:#d4dcd2;border-radius:14px;min-height:57px;color:#426477;text-align:left;overflow:hidden}
-.frac-puzzle .frac-choice:not(:disabled):hover{background:#edf4f7;border-color:#95b3c2}
-.frac-puzzle .frac-choice.wrong{background:#f8e6e0;border-color:#cd9a91;color:#a44439;opacity:1}
-.frac-puzzle .frac-choice.wrong .frac-segment.filled{background:#c99087;border-color:#b47c74}
-.frac-puzzle .frac-choice:active{transform:scale(.987)}
-.frac-puzzle.frac-abstract .frac-target-head{display:grid;justify-items:center;gap:4px}
-.frac-puzzle.frac-abstract .frac-target .frac-label{font-size:clamp(2rem,10vw,3rem)}
-.frac-puzzle.frac-abstract .frac-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
-.frac-puzzle.frac-abstract .frac-choice.game-action{display:grid;grid-template-columns:1fr;min-height:74px;text-align:center;padding:12px}
-.frac-puzzle.frac-abstract .frac-choice .frac-label{font-size:clamp(1.35rem,6vw,1.8rem)}
-.frac-puzzle .frac-status{min-height:2.5em;text-align:center;font-size:.85rem;font-weight:650;margin:0}
-.frac-puzzle .frac-status.good{color:#32704d}
-.frac-puzzle .frac-status.error{color:#a44439}
+
+// Interfaccia a matita del quaderno. La logica sopra (generatore, validatori) è invariata.
+// Facile e normale alternano torte e barre (sempre lo stesso disegno dentro un turno, per un confronto onesto);
+// il difficile resta astratto: frazioni scritte a mano, senza figure.
+const STYLE = `
+.frp .frp-head{flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 4px;font:calc(17px*var(--note-k))/1 var(--f-note);color:var(--ink-soft)}
+.frp .frp-ticks{display:flex;gap:7px;min-height:16px;align-items:center}
+.frp .frp-ticks i{display:block;width:4px;height:16px;border-radius:2px;background:var(--faint);transform:rotate(6deg)}
+.frp .frp-ticks i.done{background:var(--ai)}
+.frp .frp-ticks i.now{background:var(--ink)}
+.frp .frp-target{position:relative;width:min(100cqw,100cqh*var(--fa));aspect-ratio:var(--fa);display:flex;align-items:center;justify-content:center;gap:5%}
+.frp .frp-target .frp-pie{height:94%;aspect-ratio:1}
+.frp .frp-target .frp-bar{width:72%;aspect-ratio:5}
+.frp .frp-target.bar{justify-content:space-between}
+.frp .frp-target .frp-frac{font-size:min(30cqh,15cqw)}
+.frp .frp-target.bar .frp-frac{font-size:min(36cqh,11cqw)}
+.frp .frp-target.bar .frp-tag{top:-2%}
+.frp .frp-target.abstract .frp-frac{font-size:min(36cqh,18cqw)}
+.frp .frp-target .frp-eq{font:var(--num-w) min(30cqh,15cqw)/1 var(--f-num);color:var(--ink-soft)}
+.frp .frp-tag{position:absolute;left:2%;top:2%;font:calc(16px*var(--note-k))/1 var(--f-note);color:var(--ink-soft)}
+.frp svg{display:block;overflow:visible}
+.frp .frp-frac{display:inline-grid;justify-items:center;font:var(--num-w) calc(26px*var(--num-k))/1 var(--f-num);color:var(--ink);line-height:1}
+.frp .frp-frac .n,.frp .frp-frac .d{padding:0 .12em}
+.frp .frp-frac .fl{width:100%;min-width:1.3em;height:.32em}
+.frp .frp-target .frp-frac{color:var(--ai)}
+.frp .frp-choices{display:grid;gap:8px;max-width:440px;margin:0 auto;width:100%}
+.frp .frp-choices.pie{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.frp .frp-choices.abstract{grid-template-columns:repeat(2,minmax(0,1fr))}
+.frp .frp-choice{position:relative;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 10px;color:var(--ink)}
+.frp .frp-choices.pie .frp-choice{flex-direction:column;gap:4px;padding:8px 6px}
+.frp .frp-choices.pie .frp-pie{width:min(100%,92px);aspect-ratio:1}
+.frp .frp-choices.bar .frp-choice{justify-content:space-between;padding:6px 0}
+.frp .frp-choices.bar .frp-bar{width:72%;aspect-ratio:5}
+.frp .frp-choices.bar .frp-frac{flex:1}
+.frp .frp-choices.abstract .frp-choice{min-height:84px}
+.frp .frp-choices.abstract .frp-frac{font-size:calc(32px*var(--num-k))}
+.frp .frp-choice:active:not(:disabled){transform:scale(.97)}
+.frp .frp-choice.right:disabled{opacity:1;color:var(--ai)}
+.frp .frp-choice.wrong:disabled{opacity:.7}
+.frp .frp-choice.wrong .frp-frac{color:var(--ink-soft)}
+.frp .frp-x{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 `;
 
-function makeBar(fraction) {
-  const meter = document.createElement('span');
-  meter.className='frac-meter';
-  meter.style.setProperty('--size', String(fraction.d));
-  meter.setAttribute('aria-hidden','true');
-  for(let i=0;i<fraction.d;i++){
-    const segment=document.createElement('i');
-    segment.className='frac-segment'+(i<fraction.n?' filled':'');
-    meter.append(segment);
-  }
-  return meter;
+/** segno di spunta a matita sulla risposta giusta (solo a fine partita: altrimenti si passa subito al turno dopo) */
+function tickOk(button) {
+  button.classList.add('right');
+  if (!canDraw()) return;
+  const w = button.offsetWidth || 60, hh = button.offsetHeight || 56;
+  const s = el('svg', { class: 'frp-x', viewBox: `0 0 ${w} ${hh}`, 'aria-hidden': 'true' });
+  button.append(s);
+  ink(s, new Pen(material().pen, 'ok' + w).check(w - 24, hh - 24, 16), { color: 'var(--ai)', trace: { dur: 0.3 } });
 }
-function makeLabel(fraction) {
-  const label=document.createElement('span');
-  label.className='frac-label';
-  label.textContent=`${fraction.n}/${fraction.d}`;
-  return label;
+
+function placeBefore(ref, node) { if (ref.before) ref.before(node); else ref.parentNode?.insertBefore?.(node, ref); }
+
+/** frazione scritta a mano: numeratore, lineetta a matita, denominatore */
+function fracLabel(f, seed) {
+  const box = h('span', 'frp-frac', null, { 'aria-hidden': 'true' });
+  const line = el('svg', { class: 'fl', viewBox: '0 0 40 8', preserveAspectRatio: 'none' });
+  box.append(h('span', 'n', String(f.n)), line, h('span', 'd', String(f.d)));
+  if (canDraw()) ink(line, new Pen(material().pen, seed).line(2, 4, 38, 4.4, { passes: 1, w: 1.1 }), { color: 'currentColor' }).forEach(p => p.setAttribute('vector-effect', 'non-scaling-stroke'));
+  return box;
 }
+/** torta divisa in d spicchi uguali, n campiti dall'alto in senso orario */
+function pie(f, seed, trace) {
+  const s = el('svg', { class: 'frp-pie', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+  if (!canDraw()) return s;
+  const m = material(), pen = new Pen(m.pen, seed), c = 50, r = 44, a = k => -Math.PI / 2 + k * 2 * Math.PI / f.d;
+  const pts = [[c, c]];
+  for (let k = 0, steps = Math.max(8, f.n * 10); k <= steps; k++) { const t = a(f.n * k / steps); pts.push([c + Math.cos(t) * (r - 1.5), c + Math.sin(t) * (r - 1.5)]); }
+  areaFill(s, pts, 'var(--a)', m, seed + 'f', { scale: 0.7, trace: trace ? { dur: 0.4 } : undefined });
+  for (let k = 0; k < f.d; k++) ink(s, pen.line(c, c, c + Math.cos(a(k)) * (r - 4), c + Math.sin(a(k)) * (r - 4), { passes: 1, w: 0.75, j: 0.5 }), { opacity: 0.8 });
+  ink(s, pen.circle(c, c, r, r, { w: 1.15 }), { trace: trace ? { dur: 0.45 } : undefined });
+  return s;
+}
+/** barra divisa in d parti uguali, le prime n campite */
+function bar(f, seed, trace) {
+  const s = el('svg', { class: 'frp-bar', viewBox: '0 0 200 40', 'aria-hidden': 'true' });
+  if (!canDraw()) return s;
+  const m = material(), pen = new Pen(m.pen, seed), x0 = 3, x1 = 197, y0 = 5, y1 = 35, w = (x1 - x0) / f.d, xf = x0 + w * f.n;
+  // contorno fitto: l'acquerello segue i bordi invece di arrotondare il rettangolo
+  const top = [], bot = [], steps = Math.max(2, Math.round((xf - x0) / 8));
+  for (let k = 0; k <= steps; k++) { const x = x0 + 1.5 + (xf - 2.5 - x0) * k / steps; top.push([x, y0 + 1.5]); bot.unshift([x, y1 - 1.5]); }
+  areaFill(s, [...top, [xf - 1, (y0 + y1) / 2], ...bot, [x0 + 1.5, (y0 + y1) / 2]], 'var(--a)', m, seed + 'f', { scale: 0.75, trace: trace ? { dur: 0.4 } : undefined });
+  for (let k = 1; k < f.d; k++) ink(s, pen.line(x0 + k * w, y0, x0 + k * w, y1, { passes: 1, w: 0.75, j: 0.4 }), { opacity: 0.8 });
+  ink(s, pen.rect(x0, y0, x1 - x0, y1 - y0, { w: 1.1, passes: 1 }), { trace: trace ? { dur: 0.45 } : undefined });
+  return s;
+}
+
 function create(container, ctx) {
-  const puzzle=generatePuzzle(ctx.seed, ctx.difficulty);
-  const hard=ctx.difficulty==='hard';
-  let index=0,moves=0,errors=0,finished=false,disposed=false;
-  const abort=new AbortController(),options={signal:abort.signal};
-  container.innerHTML=`<style>${styles}</style><section class="frac-puzzle${hard?' frac-abstract':''}">
-    <p class="game-note">${hard?'Trova la frazione equivalente all’obiettivo, anche se numeratore e denominatore sono diversi.':'Trova la barra che contiene la stessa quantità colorata dell’obiettivo, anche se è divisa in un numero diverso di parti.'}</p>
-    <div class="frac-steps" aria-hidden="true">${puzzle.rounds.map(()=>'<i></i>').join('')}</div>
-    <p class="frac-round"></p>
-    <div class="frac-target">
-      <div class="frac-target-head"><span>Obiettivo</span></div>
-    </div>
-    <div class="frac-choices" role="group" aria-label="Barre da confrontare"></div>
-    <p class="frac-status" role="status"></p>
-  </section>`;
-  const root=container.querySelector('.frac-puzzle');
-  const steps=[...root.querySelectorAll('.frac-steps i')],counter=root.querySelector('.frac-round');
-  const target=root.querySelector('.frac-target'),head=root.querySelector('.frac-target-head');
-  const choices=root.querySelector('.frac-choices'),status=root.querySelector('.frac-status');
-  function choose(button,i) {
-    if(finished||disposed||button.disabled)return;
+  css('frazioni', STYLE);
+  const puzzle = generatePuzzle(ctx.seed, ctx.difficulty);
+  const hard = ctx.difficulty === 'hard';
+  let index = 0, moves = 0, errors = 0, finished = false;
+  const undo = [];
+  const p = paper(container, { cls: 'frp', category: 'numeri', aspect: 2, note: hard ? 'Trova la frazione equivalente all’obiettivo, anche se numeratore e denominatore sono diversi.' : 'Trova la figura con la stessa quantità colorata dell’obiettivo, anche se è divisa in un numero diverso di parti.' });
+  const head = h('div', 'frp-head'), counter = h('span', 'frp-round'), ticks = h('span', 'frp-ticks', null, { 'aria-hidden': 'true' });
+  const tickEls = puzzle.rounds.map(() => { const t = h('i'); ticks.append(t); return t; });
+  head.append(counter, ticks); placeBefore(p.board, head);
+  const target = h('div', 'frp-target', null, { role: 'img' });
+  p.board.append(target);
+  const choices = h('div', 'frp-choices', null, { role: 'group', 'aria-label': hard ? 'Frazioni da confrontare' : 'Figure da confrontare' });
+  p.tools.append(choices);
+
+  const kindOf = i => hard ? 'abstract' : i % 2 ? 'bar' : 'pie';
+  function crossOut(button) {
+    if (!canDraw()) return;
+    const w = button.offsetWidth || 80, hh = button.offsetHeight || 60;
+    const s = el('svg', { class: 'frp-x', viewBox: `0 0 ${w} ${hh}`, 'aria-hidden': 'true' });
+    button.append(s);
+    const pen = new Pen(material().pen, 'frx' + index + button.dataset.index), k = Math.min(w, hh) * 0.3;
+    ink(s, [...pen.line(w / 2 - k * 1.1, hh / 2 - k, w / 2 + k * 1.1, hh / 2 + k, { passes: 1, w: 1.4 }), ...pen.line(w / 2 + k * 1.1, hh / 2 - k, w / 2 - k * 1.1, hh / 2 + k, { passes: 1, w: 1.4 })], { color: 'var(--red)', trace: { dur: 0.25 } });
+  }
+  function choose(button, i) {
+    if (finished || button.disabled) return;
     moves++;
-    if(!isRoundSolved(puzzle.rounds[index],i)){
-      errors++;ctx.feedback?.('wrong');
-      button.disabled=true;button.classList.add('wrong');
-      status.textContent='Questa frazione rappresenta una quantità diversa.';
-      status.className='frac-status error';
+    if (!isRoundSolved(puzzle.rounds[index], i)) {
+      errors++; ctx.feedback?.('wrong');
+      button.disabled = true; button.classList.add('wrong');
+      button.setAttribute('aria-label', button.getAttribute?.('aria-label') + ': quantità diversa');
+      crossOut(button);
+      p.say('Questa frazione rappresenta una quantità diversa.', true);
       return;
     }
-    if(++index===puzzle.rounds.length){
-      finished=true;
-      choices.querySelectorAll('button').forEach(button=>{button.disabled=true;});
-      steps.forEach(dot=>{dot.classList.add('done');dot.classList.remove('current');});
-      status.textContent='Perfetto! Tutte le quantità trovate.';
-      status.className='frac-status good';
-      ctx.complete({moves,errors});
+    if (++index === puzzle.rounds.length) {
+      finished = true;
+      choices.querySelectorAll('.frp-choice').forEach(b => { b.disabled = true; });
+      tickEls.forEach(t => t.className = 'done');
+      tickOk(button);
+      p.say('Perfetto! Tutte le quantità trovate.');
+      ctx.complete({ moves, errors });
       return;
     }
     ctx.feedback?.('correct');
     render();
-    status.textContent='Esatto! Cerca la prossima quantità.';
-    status.className='frac-status good';
-    choices.firstElementChild?.focus({preventScroll:true});
+    p.say('Esatto! Cerca la prossima quantità.');
+    choices.querySelectorAll('.frp-choice')[0]?.focus?.({ preventScroll: true });
   }
-  function render(){
-    const round=puzzle.rounds[index];
-    counter.textContent=`Obiettivo ${index+1}/${puzzle.rounds.length}`;
-    steps.forEach((dot,i)=>{dot.classList.toggle('done',i<index);dot.classList.toggle('current',i===index);});
-    head.querySelector('.frac-label')?.remove();
-    head.append(makeLabel(round.target));
-    target.querySelector('.frac-meter')?.remove();
-    if(!hard)target.append(makeBar(round.target));
-    target.setAttribute('aria-label',hard?`Obiettivo: frazione ${round.target.n} su ${round.target.d}`:`Obiettivo: ${round.target.n} parti colorate su ${round.target.d}`);
+  function render() {
+    const round = puzzle.rounds[index], kind = kindOf(index), t = round.target;
+    counter.textContent = `quantità ${index + 1} di ${puzzle.rounds.length}`;
+    tickEls.forEach((e, i) => e.className = i < index ? 'done' : i === index ? 'now' : '');
+    const aspect = kind === 'bar' ? 3.4 : 2;
+    p.setAspect(aspect); target.style.setProperty('--fa', String(aspect));
+    target.className = 'frp-target ' + kind;
+    target.replaceChildren(h('span', 'frp-tag', 'obiettivo'));
+    if (kind === 'pie') target.append(pie(t, 'frt' + ctx.seed + '-' + index, true));
+    if (kind === 'bar') target.append(bar(t, 'frt' + ctx.seed + '-' + index, true));
+    target.append(fracLabel(t, 'frl' + index));
+    if (kind === 'abstract') target.append(h('span', 'frp-eq', '= ?'));
+    target.setAttribute('aria-label', hard ? `Obiettivo: frazione ${t.n} su ${t.d}` : `Obiettivo: ${t.n} parti colorate su ${t.d}`);
+    choices.className = 'frp-choices ' + kind;
+    choices.style.setProperty('--n', String(round.choices.length));
     choices.replaceChildren();
-    round.choices.forEach((fraction,i)=>{
-      const button=document.createElement('button');
-      button.type='button';button.className='game-action frac-choice';
-      button.dataset.index=String(i);
-      button.setAttribute('aria-label',hard?`Frazione ${fraction.n} su ${fraction.d}`:`${fraction.n} parti colorate su ${fraction.d}`);
-      if(!hard)button.append(makeBar(fraction));
-      button.append(makeLabel(fraction));
-      button.addEventListener('click',()=>choose(button,i),options);
-      choices.append(button);
+    const btns = round.choices.map((f, i) => {
+      const b = h('button', 'frp-choice', null, { type: 'button', 'aria-label': hard ? `Frazione ${f.n} su ${f.d}` : `${f.n} parti colorate su ${f.d}` });
+      b.dataset.index = String(i);
+      if (kind === 'pie') b.append(pie(f, 'frc' + index + '-' + i));
+      if (kind === 'bar') b.append(bar(f, 'frc' + index + '-' + i));
+      b.append(fracLabel(f, 'frcl' + index + '-' + i));
+      b.addEventListener('click', () => choose(b, i));
+      choices.append(b);
+      return b;
     });
+    if (kind !== 'bar') undo.push(later(() => btns.forEach((b, i) => boxButton(b, 'frk' + index + '-' + i))));
   }
   render();
-  return()=>{disposed=true;abort.abort();container.replaceChildren();};
+  return () => { undo.forEach(f => f()); p.destroy(); };
 }
 
 export const game = {

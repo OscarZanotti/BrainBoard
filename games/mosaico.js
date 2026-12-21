@@ -1,3 +1,4 @@
+import { paper, gridBoard, pointerCells, wordButton, css, h, el, ink, raw, Pen, canDraw, material } from '../ui/kit.js';
 /* Mosaico — reconstruct a nine-tile abstract print through short, satisfying swaps. */
 const SIZE=3,TOTAL=9;
 const PALETTE=[
@@ -39,63 +40,165 @@ export function createPuzzle(seed,difficulty="normal"){
  for(let k=0;k<(difficulty==="easy"?4:8);k+=2)initial=swapTiles(initial,shuffledIndices[k],shuffledIndices[k+1]);
  return {target,initial,size:SIZE};
 }
-const css=`
-.mos-root{width:100%;max-width:430px;display:grid;gap:14px;justify-items:center;margin:auto}
-.mos-root p{margin:0}.mos-root .mos-note{text-align:center;line-height:1.55}
-.mos-root .mos-ref-card{display:flex;align-items:center;gap:14px;justify-content:center;width:100%;border:1px solid #e6ddd1;background:#fff9ef;padding:11px 12px;border-radius:17px;box-sizing:border-box}
-.mos-root .mos-ref-meta{display:grid;gap:4px;min-width:80px;text-align:left;font-size:.81rem;line-height:1.35;color:#71695e}
-.mos-root .mos-ref-meta strong{font-size:.92rem;color:#48423b}
-.mos-root .mos-reference{flex:0 0 110px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px;background:#d7cdbf;border-radius:10px}
-.mos-root .mos-tile{background:var(--tile-bg)!important;color:var(--tile-ink)!important;position:relative;display:grid;place-items:center;aspect-ratio:1;min-width:0;width:100%;min-height:0;padding:0;box-sizing:border-box;overflow:hidden}
-.mos-root .mos-reference .mos-tile{border-radius:4px;border:0}
-.mos-root .mos-shape{width:46%;height:46%;display:block;background:currentColor;box-shadow:0 0 0 1px #0000000c}
-.mos-root .mos-shape.square{border-radius:8%}.mos-root .mos-shape.circle{border-radius:50%}.mos-root .mos-shape.diamond{transform:rotate(45deg) scale(.8);border-radius:8%}.mos-root .mos-shape.triangle{clip-path:polygon(50% 0,100% 100%,0 100%);height:44%;box-shadow:none}
-.mos-root .mos-letter{position:absolute;top:7%;left:8%;color:currentColor;font-size:.66rem;font-weight:800;line-height:1}
-.mos-root .mos-reference .mos-letter{font-size:.46rem;left:6%;top:5%}
-.mos-root .mos-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%;max-width:310px;margin:0;padding:8px;background:#d5cbbd;border-radius:19px;box-sizing:border-box}
-.mos-root .mos-button{border:3px solid transparent;border-radius:12px;cursor:pointer;touch-action:manipulation;transition:opacity .15s,transform .12s,border .15s}
-.mos-root .mos-button:not(:disabled):active{transform:scale(.94)}.mos-root .mos-button:focus-visible{outline:3px solid #425f52;outline-offset:2px}
-.mos-root .mos-button.mos-matched{border-color:#6aac81}.mos-root .mos-button.mos-selected{border-color:#2d5a48;box-shadow:inset 0 0 0 2px #ffffffd0;transform:scale(.96)}
-.mos-root .mos-tick{position:absolute;right:5%;top:5%;font-size:.62rem;color:#2c8651;font-weight:800;background:#fff;border-radius:50%;width:17px;height:17px;display:grid;place-items:center;line-height:1}
-.mos-root .mos-status{text-align:center;line-height:1.4;font-size:.84rem;min-height:1.4em}
-.mos-root .mos-status.success{font-weight:750;color:#28764a}.mos-root .mos-status.error{color:#aa4936}
-.mos-root .mos-counter{font-size:.84rem;line-height:1.4;text-align:center}
-.mos-root .mos-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-@media (max-width:340px){.mos-root .mos-board{gap:4px;padding:6px}.mos-root .mos-button{border-radius:8px}.mos-root .mos-ref-card{gap:8px}.mos-root .mos-reference{flex-basis:94px}}
-@media (prefers-reduced-motion:reduce){.mos-root .mos-button{transition:none}}
+
+// Interfaccia a matita del quaderno. La logica sopra (composizioni, generatore, scambi, verifica) è invariata.
+// Le tessere si distinguono per FORMA (cerchio, rombo, triangolo, quadrato) e per TRAMA
+// (piena, a righe, a puntini, a quadretti): nessuna informazione affidata al solo colore.
+const TRAME = ['piena', 'a righe', 'a puntini', 'a quadretti'];
+const tileLabel = (id, size) => `${SHAPES[id % size].name} ${TRAME[Math.floor(id / size)]}`;
+
+const STYLE = `
+.mosp .mos-wrap{--W:min(100cqw,calc(100cqh / 1.44));width:var(--W);display:flex;flex-direction:column;gap:calc(var(--W) * .045)}
+.mosp .mos-top{display:flex;align-items:center;gap:calc(var(--W) * .05);height:calc(var(--W) * .38)}
+.mosp .mos-model{position:relative;flex:none;width:calc(var(--W) * .38);height:100%}
+.mosp .mos-model svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mosp .mos-cap{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mosp .mos-cap b{font:var(--title-w) calc(22px*var(--title-k))/1 var(--f-title);color:var(--ink)}
+.mosp .mos-cap span{font:calc(17px*var(--note-k))/1.15 var(--f-note);color:var(--ink-soft)}
+.mosp .mos-cap .mos-count{color:var(--ai)}
+.mosp .mos-board{width:var(--W)}
+.mosp .mos-board .cells{inset:0}
+.mosp .mos-button{border-radius:6px}
+.mosp .mos-button:focus-visible{outline:2px dashed var(--ink);outline-offset:-5px}
+.mosp .mos-button:disabled{cursor:default}
 `;
-function tileHTML(id,matched=false,size=3){const palette=PALETTE[Math.floor(id/size)],shape=SHAPES[id%size];return `<span class="mos-shape ${shape.css}" aria-hidden="true"></span><span class="mos-letter" aria-hidden="true">${palette.letter}</span>${matched?'<span class="mos-tick" aria-hidden="true">✓</span>':''}`;}
-function setTile(el,id,matched=false,size=3){const palette=PALETTE[Math.floor(id/size)];el.style.setProperty('--tile-bg',palette.bg);el.style.setProperty('--tile-ink',palette.ink);el.innerHTML=tileHTML(id,matched,size);}
-function tileName(id,size=3){return `${PALETTE[Math.floor(id/size)].name}, ${SHAPES[id%size].name}`;}
-function create(container,ctx){
- const puzzle=createPuzzle(ctx.seed,ctx.difficulty), SIZE=puzzle.size,TOTAL=SIZE*SIZE;let tiles=puzzle.initial.slice(),selected=-1,done=false,moves=0,errors=0;
- const root=document.createElement('section');root.className='mos-root';root.innerHTML=`<style>${css}</style><p class="game-note mos-note">Ricostruisci il mosaico come nel modello. Tocca due tessere per scambiarle: le tessere al posto giusto hanno un bordo verde e una spunta.</p><div class="mos-ref-card"><div class="mos-reference" role="group" aria-label="Mosaico da riprodurre"></div><div class="mos-ref-meta"><strong>Modello</strong><span>Riproduci ogni colore e ogni forma al suo posto.</span></div></div><div class="game-grid mos-board" role="group" aria-label="Mosaico da ricomporre"></div><span class="mos-counter" aria-live="polite"></span><p class="mos-status" role="status" aria-live="polite"></p><div class="game-tools mos-tools"><button type="button" class="game-action mos-reset">↶ Ripristina mosaico</button></div>`;
- container.appendChild(root);
- const ref=root.querySelector('.mos-reference'),grid=root.querySelector('.mos-board'),counter=root.querySelector('.mos-counter'),status=root.querySelector('.mos-status'),reset=root.querySelector('.mos-reset');
- const abort=new AbortController(),opts={signal:abort.signal};
- ref.style.gridTemplateColumns=grid.style.gridTemplateColumns=`repeat(${SIZE},minmax(0,1fr))`;
- puzzle.target.forEach((id,i)=>{const tile=document.createElement('span');tile.className='mos-tile';tile.setAttribute('role','img');tile.setAttribute('aria-label',`Riga ${Math.floor(i/SIZE)+1}, colonna ${i%SIZE+1}: ${tileName(id,SIZE)}`);setTile(tile,id,false,SIZE);ref.appendChild(tile);});
- const buttons=tiles.map((_,i)=>{const b=document.createElement('button');b.type='button';b.dataset.index=i;b.addEventListener('click',()=>select(i),opts);grid.appendChild(b);return b;});
- function render(message='',error=false){
-  buttons.forEach((b,i)=>{
-   const matched=tiles[i]===puzzle.target[i];b.className=`game-cell mos-tile mos-button${matched?' mos-matched':''}${selected===i?' mos-selected':''}`;b.disabled=done;setTile(b,tiles[i],matched,SIZE);
-   b.setAttribute('aria-label',`Riga ${Math.floor(i/SIZE)+1}, colonna ${i%SIZE+1}: ${tileName(tiles[i],SIZE)}${matched?', corretta':''}`);b.setAttribute('aria-pressed',String(selected===i));
+
+const inside = (x, y, poly) => { let o = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+function shapePoly(kind, cx, cy, s) {
+  if (kind === 0) return Array.from({ length: 28 }, (_, i) => [cx + Math.cos(i / 28 * Math.PI * 2) * s * .31, cy + Math.sin(i / 28 * Math.PI * 2) * s * .31]);
+  if (kind === 1) return [[cx, cy - s * .36], [cx + s * .34, cy], [cx, cy + s * .36], [cx - s * .34, cy]];
+  if (kind === 2) return [[cx, cy - s * .32], [cx + s * .35, cy + s * .28], [cx - s * .35, cy + s * .28]];
+  return [[cx - s * .28, cy - s * .28], [cx + s * .28, cy - s * .28], [cx + s * .28, cy + s * .28], [cx - s * .28, cy + s * .28]];
+}
+/** una tessera a matita: cornice, trama dentro la forma, contorno della forma. k = spessore dei tratti */
+function drawTile(g, pen, m, id, size, R, k = 1, trace) {
+  const kind = id % size, tex = Math.floor(id / size), cx = R.x + R.s / 2, cy = R.y + R.s / 2, s = R.s;
+  const poly = shapePoly(kind, cx, cy, s), tr = trace ? { dur: 0.3 } : undefined, q = s * .07;
+  ink(g, pen.rect(R.x + q, R.y + q, s - 2 * q, s - 2 * q, { passes: 1, w: 0.8 }), { opacity: 0.55, scale: k });
+  if (tex === 0) {
+    if (m.fill === 'hatch') raw(g, pen.hatch(poly, { angle: -38, gap: Math.max(1.8, s / 34), zigzag: true, inset: 0.2 }), { color: 'var(--ai)', w: 1.5 * k, opacity: 0.85, trace: tr });
+    else {
+      const j = () => pen.rand(-1, 1) * s * .012;
+      const a = el('path', { d: 'M' + poly.map(([x, y]) => (x + j()).toFixed(1) + ' ' + (y + j()).toFixed(1)).join('L') + 'Z', fill: 'var(--a)', opacity: m.fill === 'marker' ? 0.72 : 0.6, class: trace ? 'fade' : undefined }, g);
+      if (m.fill === 'marker') a.style.mixBlendMode = 'multiply';
+    }
+  } else if (tex === 1) raw(g, pen.hatch(poly, { angle: 45, gap: Math.max(3, s / 8.5), inset: 0.6 }), { color: 'var(--ai)', w: 1.1 * k, trace: tr });
+  else if (tex === 2) {
+    const st = s / 8.2; let d = '';
+    for (let y = cy - s * .4 + st / 2; y < cy + s * .4; y += st) for (let x = cx - s * .4 + st / 2 + ((Math.round((y - cy) / st) & 1) ? st / 2 : 0); x < cx + s * .4; x += st)
+      if (inside(x, y, poly)) { const sh = s * .06; if (inside(x - sh, y, poly) && inside(x + sh, y, poly) && inside(x, y - sh, poly) && inside(x, y + sh, poly)) d += `M${(x + pen.rand(-.6, .6)).toFixed(1)} ${(y + pen.rand(-.6, .6)).toFixed(1)}h.1`; }
+    if (d) raw(g, d, { color: 'var(--ai)', w: Math.max(2.4, s / 22) * k, trace: undefined });
+  } else {
+    raw(g, pen.hatch(poly, { angle: 0, gap: Math.max(3.2, s / 7.5), inset: 0.6 }), { color: 'var(--ink-soft)', w: 0.85 * k, opacity: 0.9 });
+    raw(g, pen.hatch(poly, { angle: 90, gap: Math.max(3.2, s / 7.5), inset: 0.6 }), { color: 'var(--ink-soft)', w: 0.85 * k, opacity: 0.9 });
+  }
+  if (kind === 0) ink(g, pen.circle(cx, cy, s * .31, s * .31, { passes: 2 }), { scale: k * 1.1, trace: tr });
+  else poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]; ink(g, pen.line(a[0], a[1], b[0], b[1], { passes: 1, w: 1.1 }), { scale: k, trace: tr && { dur: 0.15, delay: i * 0.08 } }); });
+}
+
+function create(container, ctx) {
+  css('mosaico', STYLE);
+  const puzzle = createPuzzle(ctx.seed, ctx.difficulty), SIZE = puzzle.size, TOTAL = SIZE * SIZE, m = material(), draw = canDraw();
+  let tiles = puzzle.initial.slice(), selected = -1, pressed = -1, wasSel = false, hover = -1, done = false, moves = 0, errors = 0;
+  const p = paper(container, { cls: 'mosp', category: 'visuale', aspect: 1 / 1.44,
+    note: 'Ricomponi il mosaico come nel modello: tocca due tessere per scambiarle, oppure trascinane una sull’altra.' });
+  const wrap = h('div', 'mos-wrap'), top = h('div', 'mos-top');
+  const model = h('div', 'mos-model', null, { role: 'img', 'aria-label': 'Modello: ' + puzzle.target.map((id, i) => `riga ${Math.floor(i / SIZE) + 1} colonna ${i % SIZE + 1} ${tileLabel(id, SIZE)}`).join('; ') });
+  const cap = h('div', 'mos-cap'), capT = h('b', '', 'il modello'), count = h('span', 'mos-count'), movesEl = h('span', 'mos-moves');
+  cap.append(capT, count, movesEl); top.append(model, cap);
+  const sq = h('div', 'mos-board');
+  wrap.append(top, sq); p.board.append(wrap);
+  const g = gridBoard(sq, SIZE, 'mosaico' + SIZE, { cellClass: 'mos-tile mos-button', label: 'Mosaico da ricomporre', noLines: true });
+  let dragG;
+  if (draw) {
+    dragG = el('g', {}, g.svg);
+    // modello: un foglietto fissato con due pezzi di nastro
+    const ms = el('svg', { viewBox: '-14 -14 328 328', 'aria-hidden': 'true' }, model), mp = new Pen(m.pen, 'mos-modello' + ctx.seed);
+    const c = 288 / SIZE;
+    puzzle.target.forEach((id, i) => drawTile(ms, new Pen(m.pen, 'mt' + i), m, id, SIZE, { x: 6 + (i % SIZE) * c, y: 6 + Math.floor(i / SIZE) * c, s: c }, 2.1));
+    ink(ms, mp.rect(0, 0, 300, 300, { w: 1 }), { scale: 2, opacity: 0.8 });
+    const tape = (x, y, a) => { const t = el('rect', { x: -34, y: -11, width: 68, height: 22, fill: 'var(--a)', opacity: 0.28, transform: `translate(${x} ${y}) rotate(${a})` }, ms); return t; };
+    tape(8, 4, -32); tape(292, 296, -28);
+  }
+  const tools = h('div', 'row-words'), reset = wordButton('ripristina', 'mos-reset', { cls: 'mos-reset' });
+  reset.setAttribute('aria-label', 'Ripristina il mosaico iniziale');
+  tools.append(reset); p.tools.append(tools);
+
+  const fresh = new Set();
+  function render(message = '', error = false) {
+    g.cells.forEach((b, i) => {
+      const ok = tiles[i] === puzzle.target[i];
+      b.className = `cell mos-tile mos-button${ok ? ' mos-matched' : ''}${selected === i ? ' mos-selected' : ''}`;
+      b.disabled = done;
+      b.setAttribute('aria-label', `Riga ${Math.floor(i / SIZE) + 1}, colonna ${i % SIZE + 1}: ${tileLabel(tiles[i], SIZE)}${ok ? ', al posto giusto' : ''}`);
+      b.setAttribute('aria-pressed', String(selected === i));
+      g.mark(i, (mg, pen) => {
+        const R = g.rect(i);
+        drawTile(mg, pen, m, tiles[i], SIZE, R, 1, fresh.has(i));
+        if (ok) ink(mg, pen.check(R.x + R.s * .72, R.y + R.s * .1, R.s * .16), { color: 'var(--ai)', scale: 1.2 });
+        if (selected === i && !done) ink(mg, pen.circle(R.x + R.s / 2, R.y + R.s / 2, R.s * .53, R.s * .5, { passes: 2 }), { color: 'var(--ai)', scale: 1.6, trace: { dur: 0.25 } });
+      });
+    });
+    fresh.clear();
+    const n = countMatches(puzzle, tiles);
+    count.textContent = `${n} di ${TOTAL} al posto giusto`;
+    movesEl.textContent = moves === 1 ? '1 scambio' : `${moves} scambi`;
+    if (done) capT.textContent = 'ricomposto!';
+    p.say(message || (done ? 'Mosaico ricostruito!' : selected >= 0 ? 'Ora tocca la tessera con cui scambiarla.' : 'Tocca una tessera per iniziare.'), error);
+    reset.disabled = done || isSolved({ target: puzzle.initial }, tiles);
+  }
+  function drawDrag() {
+    if (!draw) return;
+    dragG.replaceChildren();
+    if (pressed < 0 || hover < 0 || hover === pressed) return;
+    const [x1, y1] = g.center(pressed), [x2, y2] = g.center(hover), R = g.rect(hover), pen = new Pen(m.pen, 'drag' + pressed + '-' + hover);
+    ink(dragG, pen.rect(R.x + 3, R.y + 3, R.s - 6, R.s - 6, { passes: 1 }), { color: 'var(--ai)', scale: 1.6 });
+    ink(dragG, pen.arrow(x1, y1, x2 - (x2 - x1) * .18, y2 - (y2 - y1) * .18, { bend: 0.18, head: 9 }), { color: 'var(--ai)', scale: 1.5 });
+  }
+  function swap(a, b) {
+    const previous = countMatches(puzzle, tiles);
+    tiles = swapTiles(tiles, a, b); selected = -1; pressed = -1; hover = -1; moves++; fresh.add(a); fresh.add(b); drawDrag();
+    const now = countMatches(puzzle, tiles), error = now <= previous;
+    if (error) errors++;
+    if (isSolved(puzzle, tiles)) { done = true; render(); ctx.complete({ moves, errors }); return; }
+    ctx.feedback?.(error ? 'wrong' : 'correct');
+    render(error ? 'Lo scambio non ha avvicinato il mosaico al modello.' : 'Bene: più vicino al modello.', error);
+  }
+  // tocco-tocco per scambiare; oppure trascina una tessera sull'altra
+  const off = pointerCells(sq, g, {
+    down(i) {
+      if (done) return;
+      if (selected >= 0 && selected !== i) { swap(selected, i); return; }
+      wasSel = selected === i; selected = i; pressed = i; hover = -1; render();
+    },
+    move(i) { if (pressed >= 0) { hover = i; drawDrag(); } },
+    up(j, e) {
+      if (pressed < 0) return;
+      let to = j;
+      if (e && e.type === 'pointercancel') to = -1;
+      else if (e && typeof e.clientX === 'number' && draw && e.type && e.type.startsWith('pointer')) to = g.cellAt(e);
+      const from = pressed; pressed = -1; hover = -1; drawDrag();
+      if (to >= 0 && to !== from) swap(from, to);
+      else if (wasSel && to === from) { selected = -1; render('Selezione annullata.'); }
+    },
   });
-  counter.textContent=`${countMatches(puzzle,tiles)}/${TOTAL} tessere al loro posto · ${moves} mosse`;
-  status.textContent=message||(done?'Mosaico ricostruito!':selected>=0?'Scegli una seconda tessera per scambiarle.':'Tocca una tessera per iniziare.');
-  status.classList.toggle('error',error);status.classList.toggle('success',done);reset.disabled=done||isSolved({target:puzzle.initial},tiles);
- }
- function select(i){
-  if(done)return;
-  if(selected===i){selected=-1;render('Selezione annullata.');return;}
-  if(selected<0){selected=i;render();return;}
-  const previous=countMatches(puzzle,tiles);tiles=swapTiles(tiles,selected,i);selected=-1;moves++;
-  const now=countMatches(puzzle,tiles);const error=now<=previous;if(error)errors++;
-  if(isSolved(puzzle,tiles)){done=true;render();ctx.complete({moves,errors});return;}
-  ctx.feedback?.(error?"wrong":"correct");
-  render(error?'Lo scambio non ha migliorato il mosaico.':'Ben fatto: hai avvicinato il mosaico al modello!',error);
- }
- reset.addEventListener('click',()=>{if(done)return;const changed=tiles.filter((t,i)=>t!==puzzle.initial[i]).length;if(!changed)return;tiles=puzzle.initial.slice();selected=-1;moves+=Math.ceil(changed/2);render('Mosaico ripristinato.');},opts);
- render();return ()=>{abort.abort();root.remove();};
+  function onKey(e) {
+    if (done || e.altKey || e.metaKey || e.ctrlKey) return;
+    const k = g.cells.indexOf(e.target); if (k < 0) return;
+    const d = { ArrowUp: -SIZE, ArrowDown: SIZE, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (d) { e.preventDefault(); g.cells[(k + d + TOTAL) % TOTAL].focus?.(); }
+    else if (e.key === 'Escape' && selected >= 0) { selected = -1; render('Selezione annullata.'); }
+  }
+  p.root.addEventListener('keydown', onKey);
+  reset.addEventListener('click', () => {
+    if (done) return;
+    const changed = tiles.filter((t, i) => t !== puzzle.initial[i]).length;
+    if (!changed) return;
+    tiles = puzzle.initial.slice(); selected = -1; moves += Math.ceil(changed / 2);
+    for (let i = 0; i < TOTAL; i++) fresh.add(i);
+    render('Mosaico ripristinato.');
+  });
+  render();
+  return () => { off(); p.root.removeEventListener?.('keydown', onKey); p.destroy(); };
 }
 export const game={id:'mosaico',title:'Mosaico',subtitle:'Ricostruisci la stampa',description:'Scambia le tessere per ricreare il modello di forme e colori.',icon:'◆',accent:'#8866a3',category:'visuale',create};

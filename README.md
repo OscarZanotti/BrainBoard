@@ -1,11 +1,11 @@
 # BrainBoard
 
-**Quiet Play — v0.3** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone.
+**Il quaderno — v0.4 (in integrazione sul branch `feature/quaderno`)** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. La v0.3 «Quiet Play» resta quella pubblicata su `main` finché il proprietario non autorizza il rilascio.
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
-- **Stato:** PWA funzionante, in fase di prototipo pubblico; 17 giochi × 3 livelli di allenamento, cinque categorie e cinque palette.
-- **Ultimo collaudo funzionale documentato:** 20 dicembre 2026, [QA v0.3](docs/QA-v03.md).
+- **Stato:** PWA funzionante; 17 giochi × 3 livelli di allenamento, cinque categorie. Sul branch `feature/quaderno` l'interfaccia diventa un quaderno disegnato a mano (direzione D dei prototipi) con tre materiali di carta; non ancora rilasciata.
+- **Ultimo collaudo funzionale documentato:** 20 dicembre 2026, [QA v0.3](docs/QA-v03.md) (produzione). La v0.4 del branch è verificata solo in Chromium headless (vedi sezione 9).
 
 Questo documento è la fonte di riferimento tecnica per chi sviluppa il progetto, compresi Claude e altri agenti di coding. Distingue ciò che esiste già da ciò che è solamente previsto.
 
@@ -74,14 +74,23 @@ GitHub Pages rimane un possibile secondo hosting statico. I path sono relativi p
 
 ```text
 BrainBoard/
-├── index.html             # Shell HTML, nav, container #app, manifest e CSS
-├── app.js                 # Registro dei giochi, routing, schermate, game lifecycle
-├── styles.css             # Layout e componenti di base
-├── theme.css              # Identità Quiet Play, temi, animazioni, override dei giochi
+├── index.html             # Libro: pagina #app, linguette #tabs, filtro acquerello #wc, font precaricati
+├── app.js                 # Registro dei giochi, router, pagine del quaderno, ciclo di vita della partita
+├── styles.css             # Stile della shell: carta, copertina, linguette, cartelline, pagine
 ├── data.js                # Persistenza, normalizzazione, classifiche e aggregazioni
-├── stats.js               # Rendering delle statistiche personali
+├── stats.js               # Statistiche personali (markup usato nel Profilo)
 ├── audio.js               # Effetti e musica originale via WebAudio
+├── ui/                    # Kit a matita condiviso e moduli della shell
+│   ├── pencil.js          #   tratti a mano seminati (Pen, ink, raw)
+│   ├── materials.js       #   3 materiali (quadretti, avorio, puntini) → custom properties
+│   ├── kit.js             #   paper(), gridBoard(), wordButton()… per i giochi; setMaterial()
+│   ├── paper.css          #   font, tracciatura, impaginazione delle partite
+│   ├── shell-draw.js      #   decorate(): disegna a matita gli elementi [data-ink] della shell
+│   ├── shell-brain.js     #   il cervello della copertina (5 aree)
+│   └── shell-icons.js     #   vignette dei 17 giochi
+├── fonts/                 # 10 font scritti a mano in woff2, locali (offline)
 ├── games/                 # 17 minigiochi isolati (file ES Module per gioco)
+├── dev/                   # Banco di prova dei giochi e screenshot (non pubblicato)
 ├── sw.js                  # Service worker, cache offline e aggiornamenti
 ├── manifest.webmanifest   # Metadati PWA, scope/start_url relativi
 ├── icon.svg / icon-*.png  # Identità e icone PWA
@@ -90,7 +99,7 @@ BrainBoard/
 ├── .nojekyll              # Compatibilità GitHub Pages
 ├── tests/                 # Suite Node, senza dipendenze npm richieste
 ├── docs/                  # QA storica e di rilascio
-├── prototypes/            # Proposte di nuova home/identità (non servite, non implementate)
+├── prototypes/            # Proposte di nuova home/identità (non servite); la D è in integrazione
 ├── README.md              # Architettura, contratti, regole di sviluppo
 └── CLAUDE.md              # Guida breve per gli agenti Claude Code
 ```
@@ -113,22 +122,29 @@ Installazione PWA: Safari su iPhone → **Condividi → Aggiungi alla schermata 
 
 ## 5. Frontend e navigazione
 
-Il router in `app.js` usa `location.hash`; non dipende da riscritture server per le singole schermate. Il markup è renderizzato dentro `#app`. La navigazione usa pulsanti con attributi `data-*` e delega degli eventi. Il registro `categories` contiene gli oggetti `game` importati dai moduli.
+**Implementato sul branch `feature/quaderno` (v0.4, non ancora su `main`).** L'app è un quaderno/agenda disegnato a mano: copertina con il cervello a matita, linguette colorate a destra (copertina, 5 categorie, Calendario, Preferiti, Profilo), cartelline dei giochi in ogni sezione, pagina del gioco con statistiche, partita a tutta altezza, vittoria disegnata.
 
-| Route | Schermata |
+Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona) e scrive il markup di ogni pagina come stringa con escaping dentro `#app` (`.page`), con delega degli eventi su attributi `data-*` (`data-nav`, `data-play`, `data-favorite`, `data-result`, `data-material`, `data-setting`…). Tutti i comandi sono veri `<button>` con testo o `aria-label`. Il disegno a matita è un passaggio successivo e facoltativo: gli elementi marcati `data-ink="<tipo>"` sono disegnati da `decorate()` di `ui/shell-draw.js` dopo il layout, solo nel browser; ai ridisegni (resize, materiale) il tratto si rifà senza animazione. Nel DOM sostitutivo dei test il disegno non avviene e la logica funziona lo stesso.
+
+| Route | Pagina del quaderno |
 | --- | --- |
-| `#home` (o hash vuoto) | Dashboard, progresso giornaliero e quadratoni categoria |
-| `#category/<categoryId>` | Catalogo della categoria |
-| `#favorites` | Giochi preferiti |
-| `#calendar[/YYYY-MM-DD]` | Calendario e sfide del giorno selezionato; date future non giocabili |
-| `#practice/<gameId>` | Scelta del livello prima dell'avvio |
-| `#play/<gameId>/<daily\|practice>/<easy\|normal\|hard>/<date>` | Partita |
-| `#result/<gameId>/<resultId>` | Risultato salvato |
-| `#ranking` | Classifiche personali per gioco, modalità, periodo e livello |
-| `#profile` | Nickname e statistiche personali |
-| `#settings` | Temi/colori, suoni, musica, movimento, vibrazione |
+| `#home` (o hash vuoto) | Copertina: cervello con 5 aree toccabili (→ cartellina), data, progresso di oggi /17 e serie scritti a mano; tocco altrove → indice |
+| `#index` | Indice delle cartelline con «numeri di pagina», riquadro «Oggi» con i giochi da fare (nuova in v0.4) |
+| `#category/<categoryId>` | Sezione: cartelline dei giochi, stato della sfida di oggi, cuore |
+| `#favorites` | Giochi preferiti, con cuore per toglierli |
+| `#calendar[/YYYY-MM-DD]` | Mese a quadretti: crocetta nei giorni giocati davvero (`getPlayedDate`), numero di sfide di quella data, oggi cerchiato; elenco delle 17 sfide del giorno scelto; date future non giocabili |
+| `#practice/<gameId>` | Pagina del gioco: cuore, sfida di oggi (o «fatta in…»), allenamento Facile/Normale/Difficile, statistiche (partite, migliore e media delle sfide, correttezza), grafico a matita degli ultimi 14 giorni, record per livello |
+| `#play/<gameId>/<daily\|practice>/<easy\|normal\|hard>/<date>` | Partita: intestazione a matita (‹ indietro, titolo, modalità/livello, timer) e contenitore a tutta altezza; linguette nascoste |
+| `#result/<gameId>/<resultId>` | Vittoria: «Fatto!» (o «Record!») cerchiato, tempo, mosse, errori, correttezza; «allenati/ancora», «alla pagina», classifica |
+| `#ranking` | Classifica personale (modalità, gioco, periodo, livello, ordinamento) |
+| `#profile` | Nome sul cartellino, riepilogo, materiali, statistiche (`stats.js`) |
+| `#settings` | Materiale, suoni e volumi, musica, animazioni, vibrazione (se supportata) |
 
-Il tema è applicato al documento tramite attributi e custom properties CSS; `theme.css` deve restare caricato dopo `styles.css`. I temi sono Salvia, Petalo, Lavanda, Marea e Sabbia (`sage`, `rose`, `lavender`, `ocean`, `sand`). I colori personalizzati di sfondo e pedine devono mantenere contrasto sufficiente e non distruggere i colori funzionali di errori, successi e simboli del puzzle. Rispettare `prefers-reduced-motion` e la preferenza di movimento. Testare griglie anche su schermi stretti, tenendo conto delle safe area iOS e della barra di navigazione inferiore.
+**Materiali.** `ui/materials.js` definisce `quadretti` (matita HB e pastelli), `avorio` (grafite e acquerello, usa il filtro SVG `#wc` definito una volta in `index.html`) e `puntini` (stilografica ed evidenziatori). La shell chiama `applyMaterial(id)` (custom properties di carta, inchiostro, aree, font e grana) e `setMaterial(id)` di `ui/kit.js`, così anche i giochi disegnano col materiale scelto. I colori delle aree sono `--a-<categoria>` (campitura) e `--ai-<categoria>` (inchiostro); dentro un elemento con `data-area` valgono `--a`/`--ai`.
+
+**Movimento.** Con le animazioni spente (impostazione) `<html data-motion="reduced">`; con `prefers-reduced-motion` del sistema le tracciature e le pagine che girano si fermano comunque. La copertina traccia il cervello al primo avvio in ~1,5 s; un tocco salta l'intro.
+
+**Layout.** Mobile-first 390×844, verificato anche a 360×640 e 768×1024; safe area iOS sulle pagine e sulle linguette; target ≥ 44 px; nessuno scroll orizzontale; durante la partita la pagina non scorre (la tavola di `paper()` si restringe). Su `.play-mount` resta una piccola compatibilità CSS per eventuali giochi con le vecchie classi v0.3 (`.game-grid`, `.game-cell`…); oggi tutti i 17 giochi usano `paper()`.
 
 `audio.js` espone `initAudio(getSettings)`, `updateAudio()` e `feedback(kind, variant)`; usa WebAudio con suoni originali (goccia, corretto, errore, completamento) e musica ambient procedurale opzionale. L'audio si sblocca dopo un gesto dell'utente; non introdurre autoplay, risorse musicali non autorizzate o player esterni. Sospendere la musica quando il documento non è visibile e mantenere volumi separati. La vibrazione è opzionale e funziona solo dove il browser la supporta; non prometterla su iPhone/Safari.
 
@@ -182,9 +198,9 @@ export const game = {
 
 1. Definire regole, difficoltà, condizioni di vittoria, UX touch e generazione risolvibile; non copiare livello, arte o interfaccia proprietaria di un gioco esistente.
 2. Aggiungere `games/<id>.js` rispettando il contratto. Esportare generatori/validatori puri e una funzione di cleanup.
-3. Importare e inserire il modulo in `categories` di `app.js`. Aggiornare miniatura e stili leggibili (inclusi temi e colori custom), senza introdurre dipendenze globali inutili.
+3. Importare e inserire il modulo in `categories` di `app.js`; aggiungere la vignetta in `ui/shell-icons.js`. Usare `paper()` del kit e i colori `--a`/`--ai`, provando i tre materiali, senza dipendenze globali inutili.
 4. Aggiungere il modulo alla lista `CORE` in `sw.js`; verificare `.assetsignore`, manifest/descrizione e testi del catalogo solo se necessario.
-5. Aggiungere test del generatore per più seed, determinismo, correttezza/risolvibilità e tre livelli. Aggiornare le aspettative di registro/asset in `tests/release-v3.mjs` e i test di navigazione compatibili, non disabilitarli.
+5. Aggiungere test del generatore per più seed, determinismo, correttezza/risolvibilità e tre livelli. Aggiornare le aspettative di registro/asset in `tests/release-v4.mjs` (il grafo degli asset è calcolato: basta aggiungere il modulo a `CORE`) e i test di navigazione compatibili, non disabilitarli.
 6. Provare il gioco in tutte le modalità e su viewport mobile. Controllare timer, esito, preferiti, statistiche, calendario, audio e cleanup.
 
 ## 7. Modello dati e statistiche
@@ -194,7 +210,7 @@ Tutta la persistenza effettiva passa da `data.js`. Le chiavi correnti in `localS
 | Chiave | Contenuto |
 | --- | --- |
 | `brainboard:profile:v1` | Nickname locale (`name`), non login/autenticazione |
-| `brainboard:settings:v1` | Tema, colori `background`/`pieces`, preferiti, `motion`, `sound`, `music`, `haptics`, `volume`, `musicVolume` |
+| `brainboard:settings:v1` | `material` (v0.4), preferiti, `motion`, `sound`, `music`, `haptics`, `volume`, `musicVolume`; campi legacy `theme`, `background`, `pieces` |
 | `brainboard:results:v1` | Array dei risultati normalizzati |
 
 Un risultato tipico ha la forma seguente (esempio):
@@ -217,13 +233,15 @@ Un risultato tipico ha la forma seguente (esempio):
 
 `time` è in secondi, `accuracy` in percentuale (0–100). La shell calcola l'accuratezza a partire da mosse ed errori. `date` identifica la sfida, mentre `createdAt` è l'istante di completamento effettivo: giocare oggi una sfida di ieri non deve far apparire una falsa attività di ieri. `getPlayedDate`, `getStreak` e `getAnalytics` trattano questa differenza. Le medie si riferiscono alle partite filtrate per periodo, modalità e livello; confrontare i tempi soprattutto a parità di gioco e difficoltà. La classifica locale ordina per correttezza, tempo, errori e mosse; l'interfaccia permette l'ordinamento per velocità.
 
-Le funzioni pubbliche di `data.js` includono `getProfile/setProfile`, `getSettings/setSettings`, `getFavorites/toggleFavorite`, `getResults/saveResult`, `getRanking`, `getStats/getAnalytics`, `filterResults/summarizeResults`. `stats.js` presenta il modello restituito da `getAnalytics` con `renderAnalytics`.
+**Campo `material` (v0.4).** Valori `quadretti` (default), `avorio`, `puntini` (`MATERIAL_IDS`); un valore mancante o non valido torna a `quadretti`, quindi le impostazioni della v0.3 restano valide. **Campi legacy:** `theme`, `background` e `pieces` della v0.3 sono ancora normalizzati, letti e riscritti (non cancellati), ma la shell del quaderno non li usa più; potranno essere rimossi solo con una migrazione dichiarata.
+
+Le funzioni pubbliche di `data.js` includono `getProfile/setProfile`, `getSettings/setSettings`, `getFavorites/toggleFavorite`, `getResults/saveResult`, `getRanking`, `getStats/getAnalytics`, `filterResults/summarizeResults`. `stats.js` presenta il modello restituito da `getAnalytics` con `renderAnalytics`. La shell v0.4 usa inoltre `getStreak`, `getPlayedDate` e `summarizeResults` per copertina, calendario e pagina del gioco: nessun dato di esempio, solo i risultati veri del dispositivo.
 
 Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. Non esiste sincronizzazione tra dispositivi/browser/origini.
 
 ## 8. PWA e offline
 
-`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precaching `CORE` nella cache `brainboard-shell-v3`, aggiornamento network-first e fallback offline. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
+`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precarica `CORE` nella cache `brainboard-shell-v4` (v0.4: shell, `ui/*.js`, `ui/paper.css`, i 10 font in `fonts/`, i 17 giochi; `theme.css` è stato eliminato), aggiornamento network-first e fallback offline. All'attivazione elimina solo le altre cache `brainboard-shell-*`; `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css` e `fonts/*.woff2`; `dev/` e `prototypes/` restano esclusi. `tests/release-v4.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
 
 ## 9. Qualità e test
 
@@ -242,11 +260,13 @@ node tests/difficulty-b.mjs
 node tests/legacy-seeds-v3.mjs
 node tests/data-v3.mjs
 node tests/audio-v3.mjs
-node tests/shell-v3.mjs
-node tests/release-v3.mjs
+node tests/shell-v4.mjs
+node tests/release-v4.mjs
 ```
 
-`tests/integration-v2.mjs` è una verifica storica del layout v0.2 e **non** è la suite UI corrente: è stata sostituita da shell/release v0.3. I test originali dei generatori rimangono regressioni valide. Aggiungere nuove suite versionate dove serve. Prima della distribuzione eseguire anche un controllo visuale e un gioco completo su browser reale; annotare cosa non si è potuto testare. Non dichiarare PASS per test non eseguiti.
+`tests/integration-v2.mjs` è una verifica storica del layout v0.2 e **non** è la suite UI corrente. In v0.4 `shell-v3`/`release-v3` sono sostituite da `tests/shell-v4.mjs` (tutte le route su DOM sostitutivo, 17 cartelline per categoria, preferiti, calendario con giorno di gioco reale, una sfida di Sudoku giocata davvero dalla shell, risultato giornaliero unico, impostazioni, escaping, classifica) e `tests/release-v4.mjs` (registro, grafo degli asset = `CORE`, cache v4, pulizia limitata, allowlist senza dev/prototipi, manifest). `data-v3` copre anche il campo `material`. Per la verifica visiva: `dev/shot.py` e `dev/gioco.html` (non pubblicati). I test originali dei generatori rimangono regressioni valide. Aggiungere nuove suite versionate dove serve. **Verifica v0.4 (21 dicembre 2026, branch).** Verificato: 12 suite PASS; Chromium headless a 390×844, 360×640 e 768×1024 con screenshot di copertina (vuota e con dati), indice, sezione, pagina del gioco, partita, vittoria, calendario, preferiti, classifica, profilo e impostazioni nei tre materiali; una sfida di oggi di Sudoku vinta con tocchi reali dalla copertina (risultato salvato, crocetta nel calendario, serie a 1, seconda apertura → risultato, indietro del browser); i 17 giochi montati dalla shell in sfida e in allenamento difficile senza errori di console né scroll. **Non verificato:** Safari/iOS e Android reali (safe area, touch, fps della tracciatura), lettori di schermo, installazione PWA e offline reale con la cache v4, audio su dispositivo.
+
+Prima della distribuzione eseguire anche un controllo visuale e un gioco completo su browser reale; annotare cosa non si è potuto testare. Non dichiarare PASS per test non eseguiti.
 
 ## 10. Roadmap, non ancora implementata
 
@@ -264,7 +284,7 @@ L'interfaccia attuale è giudicata troppo anonima. In [`prototypes/`](prototypes
 - tre home 3D con un cervello diviso nelle 5 aree (organico luminoso, costellazione su carta, lobi materici), in Three.js;
 - un quaderno/agenda disegnato a mano, con copertina-cervello, linguette colorate per sezioni, pagine-gioco con statistiche e quattro giochi ridisegnati e giocabili.
 
-La direzione non è ancora scelta. L'integrazione richiederà un branch dedicato e il rispetto dei vincoli di questo documento: ID, seed, dati locali, `sw.js`, `.assetsignore`, test e doppio hosting. Prima del rilascio servirà una verifica su telefoni reali (fps, touch, Safari).
+**Stato (dicembre 2026): direzione D scelta e in integrazione** sul branch `feature/quaderno` (vedi sezione 5). Le direzioni A–C restano solo come riferimento. L'integrazione richiede un branch dedicato e il rispetto dei vincoli di questo documento: ID, seed, dati locali, `sw.js`, `.assetsignore`, test e doppio hosting. Prima del rilascio servirà una verifica su telefoni reali (fps, touch, Safari).
 
 ### Priorità B — utenti e classifiche online
 
