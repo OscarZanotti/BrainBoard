@@ -1,0 +1,70 @@
+/* Base condivisa del quaderno: font, tracciatura dei tratti, componenti del kit dei giochi.
+   Le variabili di carta, inchiostro e aree le imposta applyMaterial() (ui/materials.js).
+   I giochi aggiungono il loro CSS con css('<id>', ...) prefissato dalla classe del gioco. */
+@font-face{font-family:'Kalam';src:url(../fonts/kalam-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Kalam';src:url(../fonts/kalam-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Reenie Beanie';src:url(../fonts/reenie-beanie-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Klee One';src:url(../fonts/klee-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Klee One';src:url(../fonts/klee-one-latin-600-normal.woff2) format('woff2');font-weight:600 700;font-display:swap}
+@font-face{font-family:'Caveat';src:url(../fonts/caveat-latin-500-normal.woff2) format('woff2');font-weight:400 500;font-display:swap}
+@font-face{font-family:'Caveat';src:url(../fonts/caveat-latin-700-normal.woff2) format('woff2');font-weight:600 700;font-display:swap}
+@font-face{font-family:'Shadows Into Light Two';src:url(../fonts/shadows-into-light-two-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Nanum Pen Script';src:url(../fonts/nanum-pen-script-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Patrick Hand';src:url(../fonts/patrick-hand-latin-400-normal.woff2) format('woff2');font-display:swap}
+
+:root{--paper:#fbfbf7;--paper-edge:#e9e9e2;--ink:#3b3d43;--ink-soft:#666a72;--faint:rgba(59,61,67,.33);--red:#b9412f;
+--f-title:'Kalam',cursive;--f-note:'Reenie Beanie',cursive;--f-body:'Klee One',cursive;--f-num:'Klee One',cursive;
+--title-w:700;--num-w:600;--title-k:1;--note-k:1.35;--num-k:1;--a:var(--ink);--ai:var(--ink)}
+[data-area=logica]{--a:var(--a-logica);--ai:var(--ai-logica)}
+[data-area=visuale]{--a:var(--a-visuale);--ai:var(--ai-visuale)}
+[data-area=numeri]{--a:var(--a-numeri);--ai:var(--ai-numeri)}
+[data-area=memoria]{--a:var(--a-memoria);--ai:var(--ai-memoria)}
+[data-area=parole]{--a:var(--a-parole);--ai:var(--ai-parole)}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* tracciatura dei tratti */
+.trace{stroke-dasharray:1 1;stroke-dashoffset:1;animation:trace var(--t,.5s) var(--d,0s) cubic-bezier(.45,.1,.35,1) both}
+@keyframes trace{0%{stroke-dashoffset:1;visibility:hidden}1%{visibility:visible}100%{stroke-dashoffset:0;visibility:visible}}
+.fade{animation:fadein .5s var(--d,0s) ease-out both}
+@keyframes fadein{from{opacity:0}}
+.static .trace,.static .fade{animation:none!important;stroke-dashoffset:0;visibility:visible}
+@media (prefers-reduced-motion:reduce){.trace,.fade{animation:none!important;stroke-dashoffset:0;visibility:visible}}
+[data-motion=reduced] .trace,[data-motion=reduced] .fade{animation:none!important;stroke-dashoffset:0;visibility:visible}
+
+/* parole cerchiate e riquadri a matita */
+.word{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:48px;padding:6px 16px;font:var(--title-w) calc(21px*var(--title-k))/1 var(--f-title);white-space:nowrap;color:var(--ink)}
+.word .word-ring,.box-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.word .word-t{position:relative}
+.word.big{font-size:calc(25px*var(--title-k));padding:10px 26px;min-height:58px}
+.word.small{font:calc(18px*var(--note-k))/1 var(--f-note);color:var(--ink-soft);padding:6px 10px}
+.word:disabled{opacity:.35}
+.word:active:not(:disabled){transform:scale(.97)}
+.row-words{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+
+/* impaginazione di una partita: tutto raccolto in alto, la tavola si restringe se manca altezza */
+.pp{display:flex;flex-direction:column;align-items:stretch;gap:8px;height:100%;min-height:0;width:100%;max-width:560px;margin:0 auto}
+.pp-note{flex:none;margin:0;font-size:14px;line-height:1.35;color:var(--ink-soft);text-align:center;text-wrap:balance}
+.pp-note:empty{display:none}
+.pp-board{flex:0 1 auto;width:100%;aspect-ratio:var(--aspect,1);min-height:120px;max-height:100%;container-type:size;display:grid;place-items:center;position:relative}
+.pp-tools{flex:none}
+.pp-tools:empty{display:none}
+.pp-status{flex:none;min-height:1.3em;margin:0;text-align:center;font:calc(18px*var(--note-k))/1.2 var(--f-note);color:var(--ink-soft)}
+.pp-status.bad{color:var(--red)}
+
+/* griglie */
+.sq{position:relative;width:min(100cqw,100cqh*var(--cols,1)/var(--rows,1));aspect-ratio:var(--cols,1)/var(--rows,1);touch-action:none}
+.sq .board-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.sq .cells{position:absolute;inset:2%;display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr)}
+.cell{display:grid;place-items:center;font:var(--num-w) calc(min(100cqw,100cqh)/var(--cols,4)*.5*var(--num-k))/1 var(--f-num);color:var(--ai);transform:rotate(var(--rot));min-width:0;min-height:0;position:relative}
+.cell.given{color:var(--ink)}
+.cell.bad{color:var(--red)}
+.cell:focus-visible{outline:2px dashed var(--ink);outline-offset:-6px}
+
+/* tastierini e scelte */
+.keys{display:grid;grid-template-columns:repeat(var(--k,5),minmax(0,1fr));gap:4px;max-width:440px;margin:0 auto;width:100%}
+.key{position:relative;min-height:52px;font:var(--num-w) calc(26px*var(--num-k))/1 var(--f-num);display:grid;place-items:center;color:var(--ink)}
+.key.small{font:calc(18px*var(--note-k))/1 var(--f-note)}
+.key:active:not(:disabled){transform:scale(.94)}
+.key:disabled{opacity:.35}
+.key[aria-pressed=true]{color:var(--ai);background:color-mix(in srgb,var(--a) 22%,transparent);border-radius:10px}
