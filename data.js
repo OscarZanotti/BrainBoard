@@ -1,10 +1,77 @@
-// Device-only persistence. The original profile and result keys are kept so v0.2
-// players retain existing history. There is deliberately no shared leaderboard.
+// Offline-first persistence. Legacy keys remain the guest namespace; verified
+// account caches use separate keys. A cookie/session is never stored here.
 const PROFILE_KEY = 'brainboard:profile:v1';
 const RESULTS_KEY = 'brainboard:results:v1';
 const SETTINGS_KEY = 'brainboard:settings:v1';
 const memory = new Map();
 const memoryOnly = new Set();
+const ACTIVE_KEY = 'brainboard:account:active:v1';
+const accountId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
+let scope = accountId(read(ACTIVE_KEY, null));
+let onChange = () => {};
+export const getAccountScope = () => scope;
+export const setDataChangeListener = fn => { onChange = typeof fn === 'function' ? fn : () => {}; };
+function dataKey(key, id=scope) { return id ? key + ':account:' + id : key; }
+function metaKey(id=scope) { return 'brainboard:sync:v1:' + id; }
+export function getSyncMeta() {
+  const m = scope ? read(metaKey(), {}) : {};
+  return { resultsDirty: m?.resultsDirty === true, settingsPatch: m?.settingsPatch || {} };
+}
+function markDirty(kind, patch={}) {
+  if (!scope) return;
+  const meta = getSyncMeta();
+  if (kind === 'results') meta.resultsDirty = true;
+  if (kind === 'settings') meta.settingsPatch = {...meta.settingsPatch,...patch};
+  write(metaKey(), meta);
+  onChange();
+}
+function remove(key) {
+  memory.delete(key);
+  try { globalThis.localStorage?.removeItem(key); memoryOnly.delete(key); }
+  catch { memoryOnly.add(key); }
+}
+export function activateAccount(id, name) {
+  if (!accountId(id)) throw new TypeError('Invalid account id');
+  scope = id; write(ACTIVE_KEY,id);
+  write(dataKey(PROFILE_KEY), {name:cleanName(name)});
+}
+export function leaveAccount({erase=false}={}) {
+  const id=scope; scope=null; remove(ACTIVE_KEY);
+  if (id && erase) for (const key of [dataKey(PROFILE_KEY,id),dataKey(SETTINGS_KEY,id),dataKey(RESULTS_KEY,id),metaKey(id)]) remove(key);
+}
+export function getGuestResults() {
+  const raw=read(RESULTS_KEY,[]);
+  return Array.isArray(raw)?raw.map(normalizeResult).filter(Boolean):[];
+}
+export function importGuestResults() {
+  if (!scope) return 0;
+  const original=getResults(), items=new Map(original.map(r=>[r.id,r]));
+  const daily=new Set(original.filter(r=>r.mode==='daily').map(r=>r.gameId+'|'+r.date));
+  for (const r of getGuestResults()) {
+    const key=r.gameId+'|'+r.date;
+    if(items.has(r.id)||(r.mode==='daily'&&daily.has(key))) continue;
+    items.set(r.id,{...r,name:getProfile().name}); if(r.mode==='daily')daily.add(key);
+  }
+  write(dataKey(RESULTS_KEY),[...items.values()]); markDirty('results');
+  return items.size-original.length;
+}
+// Apply only a response for the still-active account. Preserve edits and
+// results written while a request was in flight; never overwrite the guest.
+export function applyCloudSnapshot(id, remote, sent, name) {
+  if (scope!==id || !Array.isArray(remote?.results)) return false;
+  const meta=getSyncMeta(), local=getResults();
+  const sentIds=new Set(sent.results.map(r=>r.id));
+  const remoteIds=new Set(remote.results.map(r=>r.id));
+  const unsent=local.filter(r=>!sentIds.has(r.id)&&!remoteIds.has(r.id));
+  const patch={...meta.settingsPatch};
+  for (const [k,v] of Object.entries(sent.settingsPatch)) if (JSON.stringify(patch[k])===JSON.stringify(v)) delete patch[k];
+  write(dataKey(RESULTS_KEY), [...remote.results.map(r=>({...r,name})),...unsent].map(normalizeResult).filter(Boolean));
+  write(dataKey(SETTINGS_KEY), normalizeSettings({...remote.settings,...patch}));
+  write(dataKey(PROFILE_KEY),{name:cleanName(name)});
+  write(metaKey(),{resultsDirty:unsent.length>0,settingsPatch:patch});
+  return true;
+}
+
 
 export const THEMES = Object.freeze(['sage', 'lavender', 'sand', 'ocean', 'rose']);
 export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
@@ -84,11 +151,12 @@ function normalizeSettings(raw) {
 }
 
 export function getSettings() {
-  return normalizeSettings(read(SETTINGS_KEY, null));
+  return normalizeSettings(read(dataKey(SETTINGS_KEY), null));
 }
 export function setSettings(patch) {
   const settings = normalizeSettings({...getSettings(), ...(patch && typeof patch === 'object' ? patch : {})});
-  write(SETTINGS_KEY, settings);
+  write(dataKey(SETTINGS_KEY), settings);
+  markDirty('settings', Object.fromEntries(Object.keys(patch || {}).filter(k => Object.hasOwn(settings,k)).map(k=>[k,settings[k]])));
   return settings;
 }
 export function getFavorites() {
@@ -105,12 +173,12 @@ export function toggleFavorite(gameId) {
 }
 
 export function getProfile() {
-  const profile = read(PROFILE_KEY, null);
+  const profile = read(dataKey(PROFILE_KEY), null);
   return { name: cleanName(profile?.name) };
 }
 export function setProfile(name) {
   const profile = { name: cleanName(name) };
-  write(PROFILE_KEY, profile);
+  write(dataKey(PROFILE_KEY), profile);
   return profile;
 }
 
@@ -136,7 +204,7 @@ function normalizeResult(item) {
 }
 
 export function getResults() {
-  const items = read(RESULTS_KEY, []);
+  const items = read(dataKey(RESULTS_KEY), []);
   return Array.isArray(items) ? items.map(normalizeResult).filter(Boolean) : [];
 }
 
@@ -152,7 +220,8 @@ export function saveResult(result) {
   });
   if (!entry) throw new TypeError('Invalid game result');
   items.push(entry);
-  write(RESULTS_KEY, items);
+  write(dataKey(RESULTS_KEY), items);
+  markDirty('results');
   return entry;
 }
 

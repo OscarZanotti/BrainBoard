@@ -46,15 +46,15 @@ let installPaths = [], currentCache, claimed = false, skipped = false;
 const events = new Map(), deleted = [];
 const cache = { addAll: async paths => { installPaths = Array.from(paths); }, put: async () => {} };
 const self = { registration: { scope: 'https://example.test/BrainBoard/' }, addEventListener: (n, fn) => events.set(n, fn), skipWaiting: async () => { skipped = true; }, clients: { claim: async () => { claimed = true; } } };
-const caches = { open: async n => { currentCache = n; return cache; }, keys: async () => ['brainboard-shell-v1', 'brainboard-shell-v3', currentCache, 'another-app-cache', 'brainboard-user-data'], delete: async n => { deleted.push(n); return true; }, match: async req => ({ cached: typeof req === 'string' ? req : req.url }) };
+const caches = { open: async n => { currentCache = n; return cache; }, keys: async () => ['brainboard-shell-v1', 'brainboard-shell-v3', 'brainboard-shell-v4', currentCache, 'another-app-cache', 'brainboard-user-data'], delete: async n => { deleted.push(n); return true; }, match: async req => ({ cached: typeof req === 'string' ? req : req.url }) };
 vm.runInNewContext(sw, { self, caches, URL, Set, Promise, fetch: async () => { throw new Error('offline'); } });
 let p; events.get('install')({ waitUntil: v => { p = v; } }); await p;
-assert.equal(currentCache, 'brainboard-shell-v4'); assert(skipped);
+assert.equal(currentCache, 'brainboard-shell-v4-account1'); assert(skipped);
 const expected = [...needed].filter(x => x !== './sw.js').sort();
 assert.deepEqual([...installPaths].sort(), expected, 'CORE must list every offline asset and nothing else');
 for (const x of installPaths) await access(resolve(root, x));
 events.get('activate')({ waitUntil: v => { p = v; } }); await p;
-assert.deepEqual(deleted, ['brainboard-shell-v1', 'brainboard-shell-v3'], 'only old brainboard-shell caches are removed'); assert(claimed);
+assert.deepEqual(deleted, ['brainboard-shell-v1', 'brainboard-shell-v3', 'brainboard-shell-v4'], 'only old brainboard-shell caches are removed'); assert(claimed);
 for (const asset of ['index.html', 'styles.css', 'ui/kit.js', 'ui/shell-draw.js', 'fonts/kalam-latin-700-normal.woff2', 'games/sudoku.js']) {
   const url = 'https://example.test/BrainBoard/' + asset;
   events.get('fetch')({ request: { method: 'GET', mode: asset === 'index.html' ? 'navigate' : 'cors', url }, respondWith: v => { p = v; } });
@@ -79,10 +79,15 @@ function ignored(path) { // path relativo alla root, senza ./
   return out;
 }
 for (const x of needed) if (x !== './') assert(!ignored(x.slice(2)), 'published: ' + x);
-for (const x of ['tests/shell-v4.mjs', 'docs/QA-v03.md', 'dev/shot.py', 'dev/gioco.html', 'prototypes/d-matita/app.js', 'prototypes/README.md', 'README.md', 'CLAUDE.md', 'wrangler.jsonc', 'ui/notes.md', 'fonts/LICENSE.txt', 'games/README.md'])
+for (const x of ['tests/shell-v4.mjs', 'docs/QA-v03.md', 'dev/shot.py', 'dev/gioco.html', 'prototypes/d-matita/app.js', 'prototypes/README.md', 'README.md', 'CLAUDE.md', 'wrangler.jsonc', 'backend/worker.js', 'migrations/0001_accounts.sql', 'ui/notes.md', 'fonts/LICENSE.txt', 'games/README.md'])
   assert(ignored(x), 'not published: ' + x);
 
 // Manifest e documento coerenti con la carta del quaderno; Cloudflare invariato.
+for(const path of ['api/session','api/auth/callback','api/export','api/sync']){
+  let intercepted=false;
+  events.get('fetch')({request:{method:'GET',mode:'navigate',url:'https://example.test/BrainBoard/'+path},respondWith:()=>{intercepted=true;}});
+  assert.equal(intercepted,false,'API must bypass service worker: '+path);
+}
 const manifest = JSON.parse(await file('manifest.webmanifest'));
 assert.equal(manifest.background_color, '#fbfbf7'); assert.equal(manifest.theme_color, '#fbfbf7');
 assert.equal(manifest.start_url, './'); assert.equal(manifest.scope, './');
@@ -91,5 +96,5 @@ assert.match(html, /viewport-fit=cover/);
 assert.match(html, /<filter id="wc"/, 'watercolour filter used by areaFill (avorio) is defined once in the document');
 assert.doesNotMatch(html + source, /(?:href|src|from)\s*=?\s*["']\/(?!\/)/, 'no absolute paths (GitHub Pages subdirectory)');
 const wrangler = JSON.parse(await file('wrangler.jsonc'));
-assert.equal(wrangler.name, 'brainboard'); assert.equal(wrangler.workers_dev, true); assert.equal(wrangler.assets.directory, '.');
+assert.equal(wrangler.name, 'brainboard'); assert.equal(wrangler.workers_dev, true); assert.equal(wrangler.assets.directory, '.'); assert.equal(wrangler.main,'backend/worker.js'); assert.deepEqual(wrangler.assets.run_worker_first,['/api/*']); assert.equal(wrangler.vars.ACCOUNTS_ENABLED,'0');
 console.log(`PASS v0.4 — ${ids.length} game modules; ${installPaths.length} offline assets (shell, ui kit, 10 fonts); cache v4; allowlist without dev/prototypes; manifest on paper colours.`);

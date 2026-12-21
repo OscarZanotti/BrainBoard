@@ -3,8 +3,17 @@
   "compatibility_date": "2026-12-20",
   "assets": {
     "directory": ".",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  "main": "backend/worker.js",
+  "vars": {
+    "ACCOUNTS_ENABLED": "0",
+    "APP_ORIGIN": "https://brainboard.oscar-zanotti-oz.workers.dev"
+  }
 }

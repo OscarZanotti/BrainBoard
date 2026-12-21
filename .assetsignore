@@ -3,6 +3,9 @@
 !/styles.css
 !/app.js
 !/data.js
+!/account.js
+!/legal.js
+!/legal-config.js
 !/audio.js
 !/stats.js
 !/manifest.webmanifest

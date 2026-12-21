@@ -1,10 +1,10 @@
 /* v0.4 quaderno: shell, kit a matita (ui/) e font locali sono tutti precaricati per l'offline.
    La pulizia all'attivazione tocca solo le cache brainboard-shell-* (mai localStorage).
    Scope-relative paths allow the same PWA to run under a GitHub Pages project subdirectory. */
-const CACHE = 'brainboard-shell-v4';
+const CACHE = 'brainboard-shell-v4-account1';
 const CORE = [
   './', './index.html', './styles.css', './app.js', './data.js', './audio.js', './stats.js',
-  './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
+  './account.js', './legal.js', './legal-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css',
   './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js',
   './games/torri.js', './games/orbita.js', './games/sentiero.js', './games/nonogram.js', './games/sudoku.js', './games/circuito.js',
@@ -32,6 +32,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return;
+  // API and OAuth navigations must always reach the network; no shell/cache fallback.
+  if (new URL(req.url).pathname.startsWith(new URL('./api/', BASE).pathname)) return;
   if (req.mode === 'navigate') {
     // Prefer fresh documents; offline always fall back to the installed application shell.
     event.respondWith(fetch(req).then(response => {

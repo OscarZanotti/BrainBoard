@@ -1,5 +1,7 @@
 # BrainBoard
 
+> **Branch sperimentale account Codex**: indipendente da Claude e da main. Backend, migrazione D1, onboarding Google, sync offline-first e testi legali IT/EN sono nel codice, ma non sono pubblicati/attivi. Leggere [docs/backend.md](docs/backend.md) prima di qualsiasi configurazione o deploy.
+
 **Il quaderno — v0.4 (in integrazione sul branch `feature/quaderno`)** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. La v0.3 «Quiet Play» resta quella pubblicata su `main` finché il proprietario non autorizza il rilascio.
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
@@ -46,7 +48,7 @@ flowchart TD
 | Esecuzione dei giochi | Nel browser del giocatore | Attiva |
 | Offline/installazione | PWA, Service Worker e manifest | Implementata; collaudo su dispositivo fisico da completare |
 | Persistenza | `localStorage`, fallback in memoria | Attiva, locale all'origine browser |
-| Backend API, database e account | Nessuno | Previsti, non implementati |
+| Backend API, database e account | Worker + D1 (migrazione SQL) | Implementazione sperimentale in questo branch, disabilitata e non pubblicata |
 | Classifiche globali | Nessuna API condivisa | Da sviluppare |
 | iOS App Store / Google Play | Nessun pacchetto nativo pubblicato | Da valutare |
 
@@ -104,7 +106,7 @@ BrainBoard/
 └── CLAUDE.md              # Guida breve per gli agenti Claude Code
 ```
 
-Non c'è `package.json`, toolchain React, framework server o database remoto da configurare. Le dipendenze runtime sono le API native del browser. Un futuro refactoring deve essere motivato da un beneficio reale e mantenere compatibilità con il sistema di deployment.
+Non c'è `package.json` o toolchain React. Il prototipo account aggiunge un Worker nativo, senza dipendenze runtime esterne; il database remoto non è richiesto per giocare da ospite. Le dipendenze runtime sono le API native del browser. Un futuro refactoring deve essere motivato da un beneficio reale e mantenere compatibilità con il sistema di deployment.
 
 ## 4. Esecuzione in locale
 
@@ -237,11 +239,11 @@ Un risultato tipico ha la forma seguente (esempio):
 
 Le funzioni pubbliche di `data.js` includono `getProfile/setProfile`, `getSettings/setSettings`, `getFavorites/toggleFavorite`, `getResults/saveResult`, `getRanking`, `getStats/getAnalytics`, `filterResults/summarizeResults`. `stats.js` presenta il modello restituito da `getAnalytics` con `renderAnalytics`. La shell v0.4 usa inoltre `getStreak`, `getPlayedDate` e `summarizeResults` per copertina, calendario e pagina del gioco: nessun dato di esempio, solo i risultati veri del dispositivo.
 
-Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. Non esiste sincronizzazione tra dispositivi/browser/origini.
+Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `normal`; le chiavi `v1` e gli ID dei risultati sono mantenuti. Aggiungere campi in modo compatibile, con default e validazione. Non azzerare storage, nickname, preferiti o cronologia durante un upgrade. Con storage indisponibile l'app resta utilizzabile in memoria, ma i progressi non possono essere garantiti dopo la chiusura. Cancellare i dati browser elimina i dati locali. L'ospite non sincronizza tra dispositivi/browser/origini; il prototipo account implementa sync privata su Cloudflare, disattivata finché non viene configurata.
 
 ## 8. PWA e offline
 
-`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precarica `CORE` nella cache `brainboard-shell-v4` (v0.4: shell, `ui/*.js`, `ui/paper.css`, i 10 font in `fonts/`, i 17 giochi; `theme.css` è stato eliminato), aggiornamento network-first e fallback offline. All'attivazione elimina solo le altre cache `brainboard-shell-*`; `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css` e `fonts/*.woff2`; `dev/` e `prototypes/` restano esclusi. `tests/release-v4.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
+`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi. `sw.js` precarica `CORE` nella cache `brainboard-shell-v4-account1` (v0.4: shell, `ui/*.js`, `ui/paper.css`, i 10 font in `fonts/`, i 17 giochi; `theme.css` è stato eliminato), aggiornamento network-first e fallback offline. All'attivazione elimina solo le altre cache `brainboard-shell-*`; `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css` e `fonts/*.woff2`; `dev/` e `prototypes/` restano esclusi. `tests/release-v4.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
 
 ## 9. Qualità e test
 
@@ -288,7 +290,7 @@ L'interfaccia attuale è giudicata troppo anonima. In [`prototypes/`](prototypes
 
 ### Priorità B — utenti e classifiche online
 
-Architettura consigliata da progettare, **non attiva oggi**: Cloudflare Worker con API e database D1 (SQL gestito), autenticazione affidabile e frontend PWA esistente. Possibile schema concettuale: `users`, `profiles`, `games`, `challenges`, `attempts`, `favorites` (e record delle preferenze); challenge ID legato a data, game ID, versione e livello; una chiave univoca per la prima prova giornaliera accettata. Definire migrazioni e indici, test di concorrenza, privacy, esportazione/eliminazione account e recupero dati. Il server deve determinare giorno/identità/seed, controllare e validare gli invii, filtrare duplicati e abuso, e non fidarsi ciecamente di timer/punteggi del client.
+**Prototipo account Codex:** [specifica, setup e confronto](docs/backend.md) e [QA](docs/QA-account-codex.md). Gli account non sono attivi in produzione. Per la futura classifica competitiva, architettura da progettare: Cloudflare Worker con API e database D1 (SQL gestito), autenticazione affidabile e frontend PWA esistente. Possibile schema concettuale: `users`, `profiles`, `games`, `challenges`, `attempts`, `favorites` (e record delle preferenze); challenge ID legato a data, game ID, versione e livello; una chiave univoca per la prima prova giornaliera accettata. Definire migrazioni e indici, test di concorrenza, privacy, esportazione/eliminazione account e recupero dati. Il server deve determinare giorno/identità/seed, controllare e validare gli invii, filtrare duplicati e abuso, e non fidarsi ciecamente di timer/punteggi del client.
 
 Richiedere l'approvazione del proprietario prima di creare servizi, database reali, account, modificare ruoli/permessi o attivare piani a pagamento. Tenere eventuali token e chiavi nei secret/binding del runtime, mai in `app.js`, storage browser o repo pubblica. Prima delle classifiche condivise, predisporre controllo accessi, moderazione dei nickname, rate limit, minimizzazione dei dati e modalità offline/sync. Non trasformare i risultati locali preesistenti in record competitivi certificati senza una strategia di verifica.
 

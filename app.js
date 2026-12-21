@@ -19,6 +19,9 @@ import { game as anagrammi } from './games/anagrammi.js';
 import { game as lessico } from './games/lessico.js';
 import { game as alfabeto } from './games/alfabeto.js';
 import { getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults } from './data.js';
+import { getAccountScope } from './data.js';
+import { accountPanel, mountAccountPanel, initAccounts } from './account.js';
+import { renderLegal } from './legal.js';
 import { renderAnalytics } from './stats.js';
 import { initAudio, updateAudio, feedback } from './audio.js';
 import { MATERIALS, applyMaterial } from './ui/materials.js';
@@ -348,9 +351,12 @@ function materialPicker(s) {
 function renderProfile() {
   const profile = getProfile(), stats = getStats(), s = getSettings();
   return `${crumbs([{ t: 'Profilo' }])}${title('Profilo', null, 'e impostazioni del quaderno')}
-  <form class="nametag" id="profile-form" data-ink="box" data-seed="nome"><label for="profile-name">questo quaderno è di</label><span class="name-row"><input id="profile-name" type="text" maxlength="40" autocomplete="nickname" value="${esc(profile.name === 'Ospite' ? '' : profile.name)}" placeholder="il tuo nome">${'<button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button>'}</span></form>
+  ${getAccountScope() ? '' : `<form class="nametag" id="profile-form" data-ink="box" data-seed="nome"><label for="profile-name">questo quaderno è di</label><span class="name-row"><input id="profile-name" type="text" maxlength="40" autocomplete="nickname" value="${esc(profile.name === 'Ospite' ? '' : profile.name)}" placeholder="il tuo nome">${'<button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button>'}</span></form>`}
   <p class="body">${stats.completed ? `${plural(stats.daysPlayed, 'giorno giocato', 'giorni giocati')} · ${plural(stats.dailyCompleted, 'sfida completata', 'sfide completate')} · ${plural(stats.practiceCompleted, 'allenamento', 'allenamenti')} · serie di ${plural(stats.streak, 'giorno', 'giorni')}` : 'Nessuna partita ancora: le tue statistiche si scriveranno qui, una partita alla volta.'}</p>
   <div class="row-words left">${word('classifica', 'data-nav="ranking"', 'small')}${word('impostazioni', 'data-nav="settings"', 'small')}</div>
+  ${rule('account')}
+  <h2 class="h2">Account</h2>
+  ${accountPanel()}
   ${rule('pr1')}
   <h2 class="h2">Carta e strumento</h2>${materialPicker(s)}
   ${rule('pr2')}
@@ -359,7 +365,7 @@ function renderProfile() {
   ${rule('pr3')}
   <h2 class="h2">Sul telefono</h2>
   <p class="body">Su iPhone, in Safari: Condividi → «Aggiungi alla schermata Home». Su Android usa il menu del browser. Dopo il primo caricamento puoi giocare anche offline.</p>
-  <p class="note">I progressi restano in questo browser. BrainBoard ${VERSION}</p>`;
+  <p class="note">I progressi si salvano prima su questo dispositivo. BrainBoard ${VERSION}</p>`;
 }
 function toggle(key, label, hint, s) {
   return `<button type="button" class="toggle" role="switch" data-setting="${key}" data-ink="toggle" aria-checked="${Boolean(s[key])}"><span class="tg-box" aria-hidden="true"></span><span class="tg-t"><b>${label}</b><small>${hint}</small></span></button>`;
@@ -393,7 +399,7 @@ function applySettings() {
 }
 
 /* ---------------- router ---------------- */
-const DEPTH = { home: 0, index: 1, category: 2, calendar: 2, favorites: 2, profile: 2, practice: 3, ranking: 3, settings: 3, play: 4, result: 4 };
+const DEPTH = { home: 0, index: 1, category: 2, calendar: 2, favorites: 2, profile: 2, practice: 3, ranking: 3, settings: 3, privacy: 3, terms: 3, play: 4, result: 4 };
 let pageView = 'home';
 function setPage(view, area, html) {
   pageView = view;
@@ -405,7 +411,7 @@ function viewTab(page, parts) {
   if (page === 'home') return 'cover';
   if (page === 'category') return parts[1];
   if (['practice', 'play', 'result'].includes(page)) { const g = games.find(x => x.id === parts[1]); return g ? categoryOf(g).id : ''; }
-  return { calendar: 'calendario', favorites: 'preferiti', profile: 'profilo', settings: 'profilo', ranking: 'profilo' }[page] || '';
+  return { calendar: 'calendario', favorites: 'preferiti', profile: 'profilo', settings: 'profilo', ranking: 'profilo', privacy: 'profilo', terms: 'profilo' }[page] || '';
 }
 let renderToken = 0, introTimer = 0;
 function render(opts = {}) {
@@ -427,6 +433,7 @@ function render(opts = {}) {
   else if (page === 'ranking') setPage('ranking', '', renderRanking());
   else if (page === 'profile') setPage('profile', '', renderProfile());
   else if (page === 'settings') setPage('settings', '', renderSettings());
+  else if (page === 'privacy' || page === 'terms') setPage(page, '', renderLegal(page, parts[1]));
   else page = 'home';
   if (page === 'home') setPage('home', '', renderCover());
   book?.classList?.toggle('playing', page === 'play');
@@ -460,6 +467,7 @@ function turnPage(old, back, fromCover) {
 }
 function bindPage(page) {
   if (page === 'profile') {
+    mountAccountPanel();
     app.querySelector('#profile-form')?.addEventListener('submit', e => { e.preventDefault(); setProfile(app.querySelector('#profile-name').value); notify('Nome salvato'); rerender(); });
     for (const type of ['mode', 'period', 'difficulty']) app.querySelector('#analytics-' + type)?.addEventListener('change', e => { analyticsOpts[type] = e.target.value; rerender(); app.querySelector('#analytics-' + type)?.focus?.({ preventScroll: true }); });
   }
@@ -549,4 +557,8 @@ renderTabs();
 initAudio(getSettings);
 render();
 drawTabs();
+initAccounts({changed: () => {
+  if (pageView === 'play') return;
+  applySettings(); updateAudio(); renderTabs(); rerender(); drawTabs();
+}, maySwitch: () => pageView !== 'play'});
 if ('serviceWorker' in (globalThis.navigator || {})) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline non disponibile', e));
