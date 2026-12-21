@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#C7D1B8">
+<title>BrainBoard prototipo materico</title>
+<meta name="claude:search" content="Prototipo della home di BrainBoard, app di giochi di allenamento mentale. Un cervello 3D fatto di cinque lobi colorati come argilla soft-touch su un piedistallo: si trascina per ruotarlo e si tocca un lobo per vedere i giochi appesi come perle. Interfaccia mobile in italiano con progresso del giorno e palette di colori.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="intro">
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<!-- Etichette proiettate: veri pulsanti per aree e giochi -->
+<div id="labels"></div>
+
+<header class="top" id="top">
+  <div class="brand" id="brand">
+    <p class="wordmark" aria-label="BrainBoard"><span>Brain</span><span>Board</span></p>
+    <p class="date" id="date"></p>
+  </div>
+  <div class="areahead" id="areahead" hidden>
+    <button class="back" id="backBtn" aria-label="Torna al cervello">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+    </button>
+    <div>
+      <h1 class="areatitle" id="areaTitle">Memoria</h1>
+      <p class="areameta" id="areaMeta"></p>
+    </div>
+  </div>
+</header>
+
+<section class="today" id="today" aria-label="Oggi">
+  <div class="count"><span id="doneN">5</span><span class="of">/<span id="totN">17</span></span></div>
+  <div class="todaytext">
+    <p class="todayline">sfide di oggi</p>
+    <div class="track" id="track" aria-hidden="true"></div>
+    <p class="streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.4 5 5.6 5 10a5 5 0 0 1-10 0c0-2.2 1.1-3.6 2.3-4.6.2 1.6 1 2.6 2 2.9C10.9 9 11 6 12 3Z"/></svg><b id="streakN">4</b> giorni di fila</p>
+  </div>
+</section>
+
+<nav class="dock" id="dock" aria-label="Navigazione">
+  <button data-screen="calendario"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/></svg><span>Calendario</span></button>
+  <button data-screen="preferiti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/></svg><span>Preferiti</span></button>
+  <button data-screen="profilo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>Profilo</span></button>
+  <button data-screen="impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>Impostazioni</span></button>
+</nav>
+
+<p class="hint" id="hint">Trascina per girarlo, tocca un'area</p>
+
+<!-- Scheda gioco -->
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="gTitle" tabindex="-1" hidden>
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sheethead">
+    <p class="garea" id="gArea"></p>
+    <button class="heart" id="gFav" aria-pressed="false" aria-label="Aggiungi ai preferiti">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/></svg>
+    </button>
+    <button class="close" id="gClose" aria-label="Chiudi scheda">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+    </button>
+  </div>
+  <h2 class="gtitle" id="gTitle"></h2>
+  <p class="gsub" id="gSub"></p>
+  <p class="gdesc" id="gDesc"></p>
+  <div class="daily" id="gDaily"></div>
+  <div class="train">
+    <div class="trainhead"><h3>Allenamento</h3><p>Livelli liberi, quando vuoi</p></div>
+    <div class="levels" role="radiogroup" aria-label="Livello di allenamento" id="gLevels">
+      <button role="radio" aria-checked="false" data-l="Facile">Facile</button>
+      <button role="radio" aria-checked="true" data-l="Normale">Normale</button>
+      <button role="radio" aria-checked="false" data-l="Difficile">Difficile</button>
+    </div>
+    <button class="play ghost" id="gTrain">Allenati</button>
+  </div>
+</section>
+
+<!-- Schermate secondarie -->
+<section class="screen" id="screen" role="dialog" aria-modal="true" aria-labelledby="sTitle" hidden>
+  <div class="screenhead">
+    <button class="back" id="sBack" aria-label="Torna al cervello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <h2 id="sTitle"></h2>
+  </div>
+  <div class="screenbody" id="sBody"></div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="intro" id="intro" aria-hidden="true">
+  <p class="wordmark big"><span>Brain</span><span>Board</span></p>
+  <p class="introsub">tocca per entrare</p>
+</div>
+
+<script src="three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

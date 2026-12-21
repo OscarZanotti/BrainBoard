@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a120f">
+<title>BrainBoard prototipo organico</title>
+<meta name="claude:search" content="Prototipo della home di BrainBoard, app di giochi di allenamento mentale. Un cervello anatomico 3D fatto di migliaia di punti di luce bioluminescenti su fondo notturno, con cinque lobi colorati come aree di gioco. Si trascina per ruotarlo e si tocca un lobo per entrare e vedere i giochi come neuroni. Interfaccia mobile in italiano.">
+<link rel="preload" href="fonts/cormorant-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2710%27 fill=%27%23bfe0b0%27/%3E%3C/svg%3E">
+</head>
+<body class="is-intro" data-view="home">
+
+<div class="sky" aria-hidden="true"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- Etichette aree e nodi: veri pulsanti, posizionati sopra la scena -->
+<svg class="leaders" id="leaders" aria-hidden="true"></svg>
+<nav class="area-layer" id="areaLayer" aria-label="Aree del cervello"></nav>
+<div class="node-layer" id="nodeLayer" role="group" aria-label="Giochi dell'area"></div>
+
+<!-- Testata -->
+<header class="top">
+  <div class="top-home">
+    <h1 class="mark" aria-label="BrainBoard"><span>Brain</span><em>board</em></h1>
+    <p class="date" id="date"></p>
+  </div>
+  <div class="top-area">
+    <button class="back" id="backBtn" type="button" aria-label="Torna al cervello">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      <span>Cervello</span>
+    </button>
+    <div class="area-head">
+      <p class="eyebrow" id="areaLobe"></p>
+      <h2 class="area-title" id="areaTitle"></h2>
+      <p class="area-count" id="areaCount"></p>
+    </div>
+  </div>
+</header>
+
+<p class="hint hint-home" id="hintHome">Tocca un’area per entrare</p>
+<p class="hint hint-area">Tocca un gioco · trascina per ruotare</p>
+
+<!-- Fondo pagina: oggi + navigazione -->
+<section class="hud" aria-label="Oggi">
+  <div class="thread" id="thread" aria-hidden="true"></div>
+  <div class="today">
+    <p class="stat">
+      <span class="num"><span id="doneNum">5</span><span class="of" id="doneOf">/17</span></span>
+      <span class="cap">sfide di oggi</span>
+    </p>
+    <p class="sample">dati di<br>esempio</p>
+    <p class="stat stat-r">
+      <span class="num" id="streakNum">4</span>
+      <span class="cap">giorni di fila</span>
+    </p>
+  </div>
+  <nav class="dock" aria-label="Sezioni">
+    <button type="button" data-page="calendario"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Calendario</span></button>
+    <button type="button" data-page="preferiti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6Z"/></svg><span>Preferiti</span></button>
+    <button type="button" data-page="profilo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5.5 19.5c1.2-3.2 3.6-4.8 6.5-4.8s5.3 1.6 6.5 4.8"/></svg><span>Profilo</span></button>
+    <button type="button" data-page="impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h7M16 17h3"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg><span>Impostazioni</span></button>
+  </nav>
+</section>
+
+<!-- Scheda gioco -->
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="gTitle" hidden>
+  <div class="handle" aria-hidden="true"></div>
+  <div class="sheet-row">
+    <p class="eyebrow"><i class="dot" aria-hidden="true"></i><span id="gCat"></span></p>
+    <div class="sheet-actions">
+      <button class="icon-btn heart" id="gFav" type="button" aria-pressed="false" aria-label="Aggiungi ai preferiti">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6Z"/></svg>
+      </button>
+      <button class="icon-btn" id="gClose" type="button" aria-label="Chiudi scheda">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+      </button>
+    </div>
+  </div>
+  <h2 class="g-title" id="gTitle"></h2>
+  <p class="g-sub" id="gSub"></p>
+  <p class="g-desc" id="gDesc"></p>
+
+  <div class="card daily" id="gDaily"></div>
+
+  <div class="card train">
+    <p class="card-cap">Allenamento</p>
+    <div class="seg" role="radiogroup" aria-label="Livello di allenamento" id="gLevels">
+      <button type="button" role="radio" aria-checked="false" data-level="facile">Facile</button>
+      <button type="button" role="radio" aria-checked="true" data-level="normale">Normale</button>
+      <button type="button" role="radio" aria-checked="false" data-level="difficile">Difficile</button>
+    </div>
+    <button class="btn ghost" type="button" id="gTrain">Allenati</button>
+  </div>
+</section>
+
+<!-- Schermate secondarie -->
+<section class="page" id="page" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pageTitle" hidden>
+  <div class="page-top">
+    <button class="back" type="button" id="pageBack" aria-label="Torna al cervello">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      <span>Cervello</span>
+    </button>
+  </div>
+  <div class="page-body" id="pageBody"></div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="intro" id="intro" aria-hidden="true">
+  <p class="intro-mark"><span>Brain</span><em>board</em></p>
+  <p class="intro-line">un momento per la mente</p>
+</div>
+
+<script src="three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

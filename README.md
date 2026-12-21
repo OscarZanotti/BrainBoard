@@ -90,6 +90,7 @@ BrainBoard/
 ├── .nojekyll              # Compatibilità GitHub Pages
 ├── tests/                 # Suite Node, senza dipendenze npm richieste
 ├── docs/                  # QA storica e di rilascio
+├── prototypes/            # Proposte di nuova home/identità (non servite, non implementate)
 ├── README.md              # Architettura, contratti, regole di sviluppo
 └── CLAUDE.md              # Guida breve per gli agenti Claude Code
 ```
@@ -255,6 +256,15 @@ node tests/release-v3.mjs
 - Migliorare tutorial contestuali, accessibilità, ritmo e onboarding senza appesantire l'app.
 - Definire rotazione delle sfide quotidiane, versioni dei generatori e fairness. Mantenere accessibile l'archivio.
 - In futuro prevedere lingue aggiuntive, obiettivi e statistiche più ricche, mantenendo i dati portabili.
+
+### Esplorazione: nuova home e identità (proposta, dicembre 2026)
+
+L'interfaccia attuale è giudicata troppo anonima. In [`prototypes/`](prototypes/README.md) ci sono quattro prototipi navigabili, **non integrati nell'app né serviti da Cloudflare**:
+
+- tre home 3D con un cervello diviso nelle 5 aree (organico luminoso, costellazione su carta, lobi materici), in Three.js;
+- un quaderno/agenda disegnato a mano, con copertina-cervello, linguette colorate per sezioni, pagine-gioco con statistiche e quattro giochi ridisegnati e giocabili.
+
+La direzione non è ancora scelta. L'integrazione richiederà un branch dedicato e il rispetto dei vincoli di questo documento: ID, seed, dati locali, `sw.js`, `.assetsignore`, test e doppio hosting. Prima del rilascio servirà una verifica su telefoni reali (fps, touch, Safari).
 
 ### Priorità B — utenti e classifiche online
 
