@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_SETTINGS, getSettings, setSettings, getFavorites, toggleFavorite, setFavorite,
+  clearDeviceData, DEFAULT_SETTINGS, getSettings, setSettings, getFavorites, toggleFavorite, setFavorite,
   setProfile, getProfile, getResults, saveResult, getRanking, getStats, getAnalytics, getPlayedDate
 } from '../data.js';
 import {renderAnalytics} from '../stats.js';
@@ -17,7 +17,7 @@ assert.deepEqual(getSettings(), DEFAULT_SETTINGS);
 assert.equal(getSettings().favorites.length, 0);
 setSettings({theme:'ocean', background:'#ABC', pieces:'#3a89EE', sound:false, music:true, volume:3, musicVolume:-2});
 assert.deepEqual(getSettings(), {
-  theme:'ocean', background:'#aabbcc', pieces:'#3a89ee', material:'quadretti', motion:true, sound:false, haptics:false,
+  theme:'ocean', background:'#aabbcc', pieces:'#3a89ee', material:'chalk', motion:true, sound:false, haptics:false,
   music:true, volume:1, musicVolume:0, favorites:[]
 });
 setSettings({background:'url(https://evil.invalid)', pieces:'#xyz', theme:'invalid', motion:'no', sound:false, volume:NaN});
@@ -47,14 +47,15 @@ assert.equal(getSettings().theme, 'rose');
 assert.equal(getSettings().volume, .4);
 assert.ok(storage.has('brainboard:settings:v1'));
 // v0.4: material of the notebook, validated with a safe default; legacy fields survive.
-assert.equal(getSettings().material,'quadretti');
-setSettings({material:'avorio'}); assert.equal(getSettings().material,'avorio');
-setSettings({material:'puntini'}); assert.equal(getSettings().material,'puntini');
-setSettings({material:'<script>'}); assert.equal(getSettings().material,'quadretti');
-setSettings({material:'avorio'}); setSettings({volume:.4}); assert.equal(getSettings().material,'avorio');
+// v0.6 Chalk: one material only; v0.4 paper materials fall back to the slate.
+assert.equal(getSettings().material,'chalk');
+setSettings({material:'avorio'}); assert.equal(getSettings().material,'chalk');
+setSettings({material:'puntini'}); assert.equal(getSettings().material,'chalk');
+setSettings({material:'<script>'}); assert.equal(getSettings().material,'chalk');
+setSettings({material:'chalk'}); setSettings({volume:.4}); assert.equal(getSettings().material,'chalk');
 assert.equal(getSettings().theme,'rose','legacy theme kept while material changes');
 storage.set('brainboard:settings:v1', JSON.stringify({theme:'lavender',background:'#112233',pieces:'#445566',favorites:['eco'],material:42}));
-assert.equal(getSettings().material,'quadretti','v0.3 settings without a valid material default to quadretti');
+assert.equal(getSettings().material,'chalk','v0.3 settings without a valid material default to chalk');
 assert.equal(getSettings().theme,'lavender'); assert.equal(getSettings().background,'#112233'); assert.deepEqual(getFavorites(),['eco']);
 setSettings({material:'puntini'});
 assert.deepEqual(JSON.parse(storage.get('brainboard:settings:v1')).pieces,'#445566','legacy colours are not deleted');
@@ -86,9 +87,13 @@ assert.equal(getResults().length,5);
 assert.equal(getResults()[0].id,'old');
 assert.equal(getResults()[0].difficulty,'normal');
 assert.equal(getPlayedDate(getResults()[2]),'2026-03-10');
-assert.equal(getRanking('eco','2026-02-01','daily','normal')[0].id,'archive');
-assert.equal(getRanking('torri',null,'practice','hard')[0].id,'hard');
-assert.equal(getRanking('torri',null,'practice','normal').length,0);
+// v0.6: records compare only results played with the same rules; older ones are kept (rulesVersion 1, no bonus).
+assert.deepEqual([getResults()[0].rulesVersion, getResults()[0].scoringVersion, getResults()[0].hints, getResults()[0].checks], [1,0,0,0]);
+assert(getResults().every(r => Number.isInteger(r.score) && r.score >= 0 && r.score <= 1000));
+assert.equal(getRanking('eco','2026-02-01','daily','normal').length,0,'pre-Chalk results are not ranked with current ones');
+assert.equal(getRanking('eco','2026-02-01','daily','normal',1)[0].id,'archive');
+assert.equal(getRanking('torri',null,'practice','hard','all')[0].id,'hard');
+assert.equal(getRanking('torri',null,'practice','normal','all').length,0);
 const all = getAnalytics(categories,{now});
 assert.equal(all.summary.completed,5);
 assert.equal(all.summary.dailyCompleted,4);
@@ -135,8 +140,34 @@ assert.match(renderAnalytics(categories,{mode:'practice',difficulty:'easy',now})
 const record = saveResult({gameId:'eco',date:'2026-01-03',mode:'practice',difficulty:'easy',time:15,moves:4,errors:1});
 assert.equal(record.difficulty,'easy');
 assert.equal(record.accuracy,75);
+assert.deepEqual([record.rulesVersion, record.scoringVersion], [2,1], 'new results use the current rules and scoring');
+const expert = saveResult({gameId:'eco',date:'2026-01-03',mode:'practice',difficulty:'expert',time:60,moves:10,errors:0,hints:9,checks:-3,score:5000});
+assert.deepEqual([expert.difficulty, expert.hints, expert.checks], ['expert', 2, 0], 'five levels; hints and checks clamped');
+const {scoreResult} = await import('../scoring.js');
+assert.equal(expert.score, scoreResult(expert).score, 'score is always recomputed, never read from the record');
 assert.equal(getRanking('eco',null,'practice','easy')[0].id,record.id);
 assert.equal(getResults()[0].id,'old');
 assert.equal(saveResult({gameId:'eco',date:'2026-01-03',moves:0,errors:1}).accuracy,0);
 assert.throws(() => saveResult({gameId:'<invalid>', time:10}),TypeError);
-console.log('PASS: v0.3 settings, favorites, storage failure, v0.2 migration, difficulty, real-day streak, filtered personal analytics and safe markup.');
+// v0.5: «Cancella i dati da questo dispositivo» — solo le chiavi brainboard:*, anche senza storage enumerabile.
+readBlocked = false; writeBlocked = false;
+globalThis.localStorage.removeItem = key => { storage.delete(key); };
+storage.set('brainboard:sync:v1', '{"v":1}'); storage.set('brainboard:future:v9', 'x'); storage.set('other-app', 'keep'); storage.set('brainboardish', 'keep');
+setProfile('Ada'); setSettings({volume:.3});
+assert(getResults().length > 0);
+clearDeviceData();
+for (const k of ['brainboard:profile:v1', 'brainboard:results:v1', 'brainboard:settings:v1', 'brainboard:sync:v1']) assert(!storage.has(k), 'cleared ' + k);
+assert.equal(storage.get('other-app'), 'keep'); assert.equal(storage.get('brainboardish'), 'keep');
+assert.deepEqual(getResults(), []); assert.equal(getProfile().name, 'Ospite'); assert.deepEqual(getSettings(), DEFAULT_SETTINGS);
+// con uno storage enumerabile cancella anche chiavi brainboard:* non note
+const enumerable = new Map([['brainboard:future:v9', 'x'], ['brainboard:results:v1', '[]'], ['other-app', 'keep']]);
+const saved = globalThis.localStorage;
+globalThis.localStorage = { get length() { return enumerable.size; }, key: i => [...enumerable.keys()][i] ?? null, getItem: k => enumerable.get(k) ?? null, setItem: (k, v) => enumerable.set(k, String(v)), removeItem: k => enumerable.delete(k) };
+const removed = clearDeviceData();
+assert(removed.includes('brainboard:future:v9')); assert.deepEqual([...enumerable.keys()], ['other-app']);
+// storage bloccato: nessuna eccezione, la memoria di riserva viene svuotata
+globalThis.localStorage = { getItem() { throw Error('blocked'); }, setItem() { throw Error('blocked'); }, removeItem() { throw Error('blocked'); } };
+setProfile('Memo'); assert.equal(getProfile().name, 'Memo');
+clearDeviceData(); assert.equal(getProfile().name, 'Ospite');
+globalThis.localStorage = saved;
+console.log('PASS: v0.6 chalk material, five levels, hints/checks/score/rules version, v0.3 settings, favorites, storage failure, v0.2 migration, difficulty, real-day streak, filtered personal analytics, safe markup and device data clearing (brainboard:* only).');

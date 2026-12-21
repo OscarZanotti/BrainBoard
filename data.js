@@ -1,83 +1,20 @@
-import {DIFFICULTIES, MAX_CHECKS, hintLimit, scoreResult} from './scoring.js';
-export {DIFFICULTIES};
-// Offline-first persistence. Legacy keys remain the guest namespace; verified
-// account caches use separate keys. A cookie/session is never stored here.
+import {DIFFICULTIES, MAX_CHECKS, RULES_VERSION, SCORING_VERSION, hintLimit, scoreResult} from './scoring.js';
+export {DIFFICULTIES, RULES_VERSION};
+// Persistenza sul dispositivo (fonte primaria, offline-first). Le chiavi v1 sono quelle della v0.2:
+// la cronologia esistente resta. Con un account, sync.js ne invia una copia al server.
 const PROFILE_KEY = 'brainboard:profile:v1';
 const RESULTS_KEY = 'brainboard:results:v1';
 const SETTINGS_KEY = 'brainboard:settings:v1';
 const memory = new Map();
 const memoryOnly = new Set();
-const ACTIVE_KEY = 'brainboard:account:active:v1';
-const accountId = id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
-let scope = accountId(read(ACTIVE_KEY, null));
-let onChange = () => {};
-export const getAccountScope = () => scope;
-export const setDataChangeListener = fn => { onChange = typeof fn === 'function' ? fn : () => {}; };
-function dataKey(key, id=scope) { return id ? key + ':account:' + id : key; }
-function metaKey(id=scope) { return 'brainboard:sync:v1:' + id; }
-export function getSyncMeta() {
-  const m = scope ? read(metaKey(), {}) : {};
-  return { resultsDirty: m?.resultsDirty === true, settingsPatch: m?.settingsPatch || {} };
-}
-function markDirty(kind, patch={}) {
-  if (!scope) return;
-  const meta = getSyncMeta();
-  if (kind === 'results') meta.resultsDirty = true;
-  if (kind === 'settings') meta.settingsPatch = {...meta.settingsPatch,...patch};
-  write(metaKey(), meta);
-  onChange();
-}
-function remove(key) {
-  memory.delete(key);
-  try { globalThis.localStorage?.removeItem(key); memoryOnly.delete(key); }
-  catch { memoryOnly.add(key); }
-}
-export function activateAccount(id, name) {
-  if (!accountId(id)) throw new TypeError('Invalid account id');
-  scope = id; write(ACTIVE_KEY,id);
-  write(dataKey(PROFILE_KEY), {name:cleanName(name)});
-}
-export function leaveAccount({erase=false}={}) {
-  const id=scope; scope=null; remove(ACTIVE_KEY);
-  if (id && erase) for (const key of [dataKey(PROFILE_KEY,id),dataKey(SETTINGS_KEY,id),dataKey(RESULTS_KEY,id),metaKey(id)]) remove(key);
-}
-export function getGuestResults() {
-  const raw=read(RESULTS_KEY,[]);
-  return Array.isArray(raw)?raw.map(normalizeResult).filter(Boolean):[];
-}
-export function importGuestResults() {
-  if (!scope) return 0;
-  const original=getResults(), items=new Map(original.map(r=>[r.id,r]));
-  const daily=new Set(original.filter(r=>r.mode==='daily').map(r=>r.gameId+'|'+r.date));
-  for (const r of getGuestResults()) {
-    const key=r.gameId+'|'+r.date;
-    if(items.has(r.id)||(r.mode==='daily'&&daily.has(key))) continue;
-    items.set(r.id,{...r,name:getProfile().name}); if(r.mode==='daily')daily.add(key);
-  }
-  write(dataKey(RESULTS_KEY),[...items.values()]); markDirty('results');
-  return items.size-original.length;
-}
-// Apply only a response for the still-active account. Preserve edits and
-// results written while a request was in flight; never overwrite the guest.
-export function applyCloudSnapshot(id, remote, sent, name) {
-  if (scope!==id || !Array.isArray(remote?.results)) return false;
-  const meta=getSyncMeta(), local=getResults();
-  const sentIds=new Set(sent.results.map(r=>r.id));
-  const remoteIds=new Set(remote.results.map(r=>r.id));
-  const unsent=local.filter(r=>!sentIds.has(r.id)&&!remoteIds.has(r.id));
-  const patch={...meta.settingsPatch};
-  for (const [k,v] of Object.entries(sent.settingsPatch)) if (JSON.stringify(patch[k])===JSON.stringify(v)) delete patch[k];
-  write(dataKey(RESULTS_KEY), [...remote.results.map(r=>({...r,name})),...unsent].map(normalizeResult).filter(Boolean));
-  write(dataKey(SETTINGS_KEY), normalizeSettings({...remote.settings,...patch}));
-  write(dataKey(PROFILE_KEY),{name:cleanName(name)});
-  write(metaKey(),{resultsDirty:unsent.length>0,settingsPatch:patch});
-  return true;
-}
-
+// v0.5: avvisi per la sincronizzazione facoltativa (sync.js). Un errore di un ascoltatore non blocca mai il gioco.
+const listeners = new Set();
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+function emit(event) { for (const fn of listeners) { try { fn(event); } catch (e) { console.warn('sync listener', e); } } }
 
 export const THEMES = Object.freeze(['sage', 'lavender', 'sand', 'ocean', 'rose']);
-// v0.4: materiale del quaderno (carta e strumento). I campi theme/background/pieces
-// della v0.3 restano normalizzati e salvati per compatibilità, ma la shell non li usa più.
+// Chalk Edition: un solo materiale, la lavagna. I vecchi valori (quadretti, avorio, puntini)
+// sono normalizzati a 'chalk'; theme/background/pieces della v0.3 restano per compatibilità.
 export const MATERIAL_IDS = Object.freeze(['chalk']);
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'sage', background: null, pieces: null, material: 'chalk', motion: true, sound: true, haptics: false,
@@ -152,12 +89,12 @@ function normalizeSettings(raw) {
 }
 
 export function getSettings() {
-  return normalizeSettings(read(dataKey(SETTINGS_KEY), null));
+  return normalizeSettings(read(SETTINGS_KEY, null));
 }
-export function setSettings(patch) {
+export function setSettings(patch, options = {}) {
   const settings = normalizeSettings({...getSettings(), ...(patch && typeof patch === 'object' ? patch : {})});
-  write(dataKey(SETTINGS_KEY), settings);
-  markDirty('settings', Object.fromEntries(Object.keys(patch || {}).filter(k => Object.hasOwn(settings,k)).map(k=>[k,settings[k]])));
+  write(SETTINGS_KEY, settings);
+  emit({type: 'settings', source: options.source || 'local'});
   return settings;
 }
 export function getFavorites() {
@@ -173,13 +110,32 @@ export function toggleFavorite(gameId) {
   return setFavorite(gameId, !getFavorites().includes(gameId));
 }
 
+// v0.5: «Cancella i dati da questo dispositivo». Rimuove SOLO le chiavi brainboard:* (risultati, impostazioni,
+// profilo, coda di sincronizzazione…) da localStorage e dalla memoria di riserva; le altre chiavi del sito restano.
+const KNOWN_KEYS = [PROFILE_KEY, RESULTS_KEY, SETTINGS_KEY, 'brainboard:sync:v1'];
+export function clearDeviceData() {
+  const keys = new Set(KNOWN_KEYS);
+  for (const k of memory.keys()) if (k.startsWith('brainboard:')) keys.add(k);
+  const storage = globalThis.localStorage;
+  try {
+    const n = Number(storage?.length) || 0;
+    for (let i = 0; i < n; i++) { const k = storage.key?.(i); if (typeof k === 'string' && k.startsWith('brainboard:')) keys.add(k); }
+  } catch { /* storage non enumerabile: bastano le chiavi note */ }
+  for (const k of keys) {
+    memory.delete(k); memoryOnly.delete(k);
+    try { storage?.removeItem?.(k); } catch { /* storage bloccato */ }
+  }
+  emit({type: 'cleared'});
+  return [...keys].sort();
+}
+
 export function getProfile() {
-  const profile = read(dataKey(PROFILE_KEY), null);
+  const profile = read(PROFILE_KEY, null);
   return { name: cleanName(profile?.name) };
 }
 export function setProfile(name) {
   const profile = { name: cleanName(name) };
-  write(dataKey(PROFILE_KEY), profile);
+  write(PROFILE_KEY, profile);
   return profile;
 }
 
@@ -201,15 +157,19 @@ function normalizeResult(item) {
     accuracy: clamp(validNumber(item.accuracy, estimatedAccuracy), 0, 100),
     name: cleanName(item.name), createdAt,
     id: typeof item.id === 'string' && item.id ? item.id : 'legacy-' + [item.gameId,date,Date.parse(createdAt)].join('-'),
-    hints: clamp(Math.round(validNumber(item.hints)),0,hintLimit(item.gameId)),
-    checks: clamp(Math.round(validNumber(item.checks)),0,MAX_CHECKS),
-    scoringVersion: item.scoringVersion === 1 ? 1 : 0
+    // Chalk Edition: indizi e verifiche usati; versione della formula del punteggio (0 = risultato
+    // precedente, senza bonus non documentabili) e delle regole (1 = prima della Chalk Edition, 2 = Chalk).
+    hints: clamp(Math.round(validNumber(item.hints)), 0, hintLimit(item.gameId)),
+    checks: clamp(Math.round(validNumber(item.checks)), 0, MAX_CHECKS),
+    scoringVersion: item.scoringVersion === 1 ? 1 : 0,
+    rulesVersion: item.rulesVersion === RULES_VERSION ? RULES_VERSION : 1
   };
-  return {...record, ...scoreResult(record,{legacy:record.scoringVersion!==1})};
+  // Il punteggio è sempre ricalcolato dai dati della partita, mai letto dal dato salvato.
+  return {...record, score: scoreResult(record, {legacy: record.scoringVersion !== 1}).score};
 }
 
 export function getResults() {
-  const items = read(dataKey(RESULTS_KEY), []);
+  const items = read(RESULTS_KEY, []);
   return Array.isArray(items) ? items.map(normalizeResult).filter(Boolean) : [];
 }
 
@@ -220,22 +180,47 @@ export function saveResult(result) {
     gameId: cleanId(result.gameId),
     date: cleanDate(result.date, dateKey(new Date())),
     name: getProfile().name,
+    rulesVersion: RULES_VERSION, scoringVersion: SCORING_VERSION, // una partita nuova usa sempre regole e punteggio attuali
     createdAt: new Date().toISOString(),
     id: globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
   });
   if (!entry) throw new TypeError('Invalid game result');
   items.push(entry);
-  write(dataKey(RESULTS_KEY), items);
-  markDirty('results');
+  write(RESULTS_KEY, items);
+  emit({type: 'result', result: entry});
   return entry;
 }
 
+// v0.5: unisce i risultati arrivati dal server (unione per id, nessuna cancellazione).
+// Un id già presente cambia solo la modalità, se il server l'ha corretta (seconda sfida giornaliera → allenamento).
+export function mergeResults(incoming) {
+  if (!Array.isArray(incoming) || !incoming.length) return {added: 0, updated: 0};
+  const items = getResults(), byId = new Map(items.map(r => [r.id, r]));
+  const name = getProfile().name;
+  let added = 0, updated = 0;
+  for (const raw of incoming) {
+    if (!raw || typeof raw.id !== 'string') continue;
+    const known = byId.get(raw.id);
+    if (known) {
+      if ((raw.mode === 'daily' || raw.mode === 'practice') && known.mode !== raw.mode) { known.mode = raw.mode; updated++; }
+      continue;
+    }
+    const entry = normalizeResult({...raw, name});
+    if (!entry) continue;
+    items.push(entry); byId.set(entry.id, entry); added++;
+  }
+  if (added || updated) { write(RESULTS_KEY, items); emit({type: 'merge', added, updated}); }
+  return {added, updated};
+}
+
 // A separate list for each game, day, play mode and optional difficulty.
-// Rankings and analytics operate on this device only.
-export function getRanking(gameId, dateOrNull = null, mode = 'daily', difficultyOrNull = null) {
+// Rankings and analytics operate on this device only. Records compare only results
+// played with the same rules (rulesVersion): pre-Chalk results are kept but ranked apart.
+export function getRanking(gameId, dateOrNull = null, mode = 'daily', difficultyOrNull = null, rulesVersion = RULES_VERSION) {
   return getResults()
     .filter(r => (!gameId || r.gameId === gameId) && (!dateOrNull || r.date === dateOrNull)
-      && r.mode === mode && (!DIFFICULTIES.includes(difficultyOrNull) || r.difficulty === difficultyOrNull))
+      && r.mode === mode && (!DIFFICULTIES.includes(difficultyOrNull) || r.difficulty === difficultyOrNull)
+      && (rulesVersion === 'all' || r.rulesVersion === rulesVersion))
     .sort((a, b) => b.score - a.score || b.accuracy - a.accuracy || a.time - b.time || a.errors - b.errors || a.moves - b.moves || a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -270,7 +255,7 @@ export function summarizeResults(results) {
   let bestTime = null, dailyCompleted = 0;
   const games = new Set(), days = new Set();
   for (const r of results) {
-    totalTime += r.time; totalAccuracy += r.accuracy; totalScore += r.score||0; bestScore=Math.max(bestScore,r.score||0);
+    totalTime += r.time; totalAccuracy += r.accuracy; totalScore += r.score || 0; bestScore = Math.max(bestScore, r.score || 0);
     totalMoves += r.moves; totalErrors += r.errors;
     if (bestTime === null || r.time < bestTime) bestTime = r.time;
     if (r.mode === 'daily') dailyCompleted++;

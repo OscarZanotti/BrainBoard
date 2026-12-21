@@ -1,6 +1,7 @@
-// v0.4 — shell "quaderno" su DOM sostitutivo (nessun layout): tutte le route, le 17 cartelline per
-// categoria, preferiti, calendario con risultato salvato, partita reale di Sudoku giocata dalla shell,
-// risultato giornaliero unico, impostazioni (materiale, movimento, suoni), profilo con escaping, classifica.
+// v0.6 — shell «lavagna» (Chalk Edition + account) su DOM sostitutivo (nessun layout); sostituisce shell-v4:
+// tutte le route, 17 cartelline per categoria, 5 livelli, preferiti, calendario con risultato salvato, una sfida
+// di Sudoku giocata davvero dalla shell, risultato giornaliero unico, record separati per versione delle regole,
+// impostazioni, profilo con escaping, classifica, account assente senza API, cancellazione dei dati locali.
 import assert from 'node:assert/strict';
 
 const store = new Map(), docListeners = new Map(), winListeners = new Map();
@@ -59,7 +60,7 @@ class Element {
   focus() {}
 }
 const body = new Element('body'), html = new Element('html');
-for (const id of ['app', 'tabs', 'toast', 'book']) { const e = new Element('div'); e.setAttribute('id', id); body.appendChild(e); }
+for (const id of ['app', 'tabs', 'bookmarks', 'toast', 'book']) { const e = new Element('div'); e.setAttribute('id', id); body.appendChild(e); }
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 globalThis.document = {
   documentElement: html, body, createElement: t => new Element(t),
@@ -78,116 +79,131 @@ const button = sel => { const b = app.querySelector(sel); assert(b, 'missing ' +
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pad = n => String(n).padStart(2, '0');
 const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const today = day();
 
+const bookmarks = body.querySelector('#bookmarks');
+const today = day();
 await import('../app.js');
 const data = await import('../data.js');
-
-// Copertina al primo avvio: progresso vero, serie, aree toccabili, linguette, stato vuoto.
-assert.match(app.className, /view-home/);
-assert.match(app.innerHTML, /0\/17/);
-assert.match(app.innerHTML, /nessuna partita ancora/);
-assert.match(app.innerHTML, /0 giorni/);
 const groups = { logica: ['torri', 'orbita', 'circuito', 'bilancia'], visuale: ['sentiero', 'nonogram', 'mosaico'], numeri: ['sudoku', 'somma', 'serie', 'frazioni'], memoria: ['eco', 'duo', 'lampo'], parole: ['anagrammi', 'lessico', 'alfabeto'] };
+const levels = ['beginner', 'easy', 'normal', 'hard', 'expert'];
+
+// Lavagna principale al primo avvio: progresso vero (0/17), serie, aree toccabili; segnalibri e filtri.
+assert.match(app.className, /view-home/);
+assert.match(app.innerHTML, /0<small>\/17<\/small>/);
+assert.match(app.innerHTML, /Ciao, Ospite!/); assert.match(app.innerHTML, /0 giorni/);
 for (const id of Object.keys(groups)) {
-  assert(app.querySelector(`[data-nav="category/${id}"]`)?.tagName === 'BUTTON', 'cover area is a real button: ' + id);
-  assert(tabs.querySelector(`[data-nav="category/${id}"]`)?.tagName === 'BUTTON', 'tab is a real button: ' + id);
+  assert(app.querySelector(`[data-nav="category/${id}"]`)?.tagName === 'BUTTON', 'board area is a real button: ' + id);
+  assert(tabs.querySelector(`[data-category-filter="${id}"]`)?.tagName === 'BUTTON', 'category filter: ' + id);
 }
-for (const nav of ['home', 'calendar', 'favorites', 'profile']) assert(tabs.querySelector(`[data-nav="${nav}"]`), 'tab ' + nav);
-assert.equal(tabs.querySelector('[data-tab="cover"]').classList.contains('on'), true);
-press(button('[data-nav="index"]')); assert.equal(location.hash, '#index'); navigate('index');
-assert.match(app.innerHTML, /class="toc"/); assert.match(app.innerHTML, /Nessuna partita ancora/);
+for (const nav of ['home', 'calendar', 'favorites', 'friends', 'ranking', 'profile', 'statistics']) assert(bookmarks.querySelector(`[data-nav="${nav}"]`), 'bookmark ' + nav);
+navigate('index'); assert.equal(location.hash, '#home', 'old #index route goes to the board');
 
 // Ogni categoria: le sue cartelline (e solo quelle), ognuna apre la pagina del gioco.
 for (const [id, list] of Object.entries(groups)) {
   navigate('category/' + id);
   assert.equal(app.getAttribute('data-area'), id);
-  const folders = app.querySelectorAll('.folder').map(b => b.dataset.game);
-  assert.deepEqual(folders, list);
+  assert.deepEqual(app.querySelectorAll('.folder').map(b => b.dataset.game), list);
   for (const g of list) assert(app.querySelector(`[data-nav="practice/${g}"]`));
-  assert.equal(tabs.querySelector(`[data-tab="${id}"]`).classList.contains('on'), true);
 }
 assert.equal(new Set(Object.values(groups).flat()).size, 17);
 
-// Pagina del gioco: sfida di oggi, tre livelli, statistiche vuote, nessun timer.
+// Pagina del gioco e allenamento a 5 livelli; nessun timer prima di giocare.
 navigate('practice/lampo');
-assert.match(app.innerHTML, /data-mode="daily"/);
-for (const level of ['easy', 'normal', 'hard']) assert(app.querySelector(`[data-difficulty="${level}"]`), level);
-assert.doesNotMatch(app.innerHTML, /id="timer"/, 'timer started before playing');
-assert.match(app.innerHTML, /nessuna partita ancora/);
-press(button('[data-difficulty="hard"]')); assert.equal(location.hash, `#play/lampo/practice/hard/${today}`);
+assert.match(app.innerHTML, /data-mode="daily"/); assert(app.querySelector('#world-box'), '«Oggi nel mondo» placeholder');
+assert.doesNotMatch(app.innerHTML, /id="timer"/);
+press(button('[data-nav="training/lampo"]')); assert.equal(location.hash, '#training/lampo'); navigate('training/lampo');
+for (const level of levels) assert(app.querySelector(`[data-difficulty="${level}"]`), level);
+press(button('[data-difficulty="expert"]')); assert.equal(location.hash, `#play/lampo/practice/expert/${today}`);
+navigate('play/lampo/daily/expert/' + today); assert.match(location.hash, new RegExp(`^#play/lampo/daily/expert/`));
+assert.match(app.innerHTML, /normale/, 'the daily challenge is always normal');
 
-// Preferiti dal cuore della pagina del gioco.
+// Preferiti dal cuore.
 navigate('practice/lampo');
 const heart = button('[data-favorite="lampo"]'); press(heart);
 assert.equal(heart.getAttribute('aria-pressed'), 'true'); assert.deepEqual(data.getFavorites(), ['lampo']);
 navigate('favorites'); assert(app.querySelector('[data-nav="practice/lampo"]')); assert(!app.querySelector('[data-nav="practice/torri"]'));
 press(button('[data-favorite="lampo"]')); assert.deepEqual(data.getFavorites(), []); assert.match(app.innerHTML, /Ancora nessun cuore/);
 
-// Calendario: archivio di ieri, risultato salvato, seconda apertura → risultato, date future non giocabili.
+// Calendario: sfida di ieri salvata, seconda apertura → risultato.
 const yesterday = day(-1);
-navigate('calendar/' + yesterday);
-assert(app.querySelector('.cal-grid')); assert(app.querySelectorAll('[data-play="lampo"]').some(b => b.dataset.date === yesterday));
-const r = data.saveResult({ gameId: 'lampo', date: yesterday, mode: 'daily', difficulty: 'normal', moves: 6, errors: 1, time: 40, accuracy: 83 });
-navigate('calendar/' + yesterday);
-assert(app.querySelector(`[data-result="${r.id}"]`));
-assert.equal(app.querySelector(`[data-date="${today}"]`).getAttribute('data-played'), '1', 'calendar uses the real play day (createdAt)');
+const r = data.saveResult({ gameId: 'lampo', date: yesterday, mode: 'daily', difficulty: 'normal', moves: 6, errors: 1, time: 40, accuracy: 83, scoringVersion: 1 });
+navigate('calendar/' + yesterday + '/day');
+assert(app.querySelector(`[data-result="${r.id}"]`), 'calendar lists the saved result');
 navigate('play/lampo/daily/normal/' + yesterday);
-assert.equal(location.hash, '#result/lampo/' + r.id); assert.match(app.innerHTML, /83%/); assert.match(app.innerHTML, /Fatto!/);
-assert.equal(data.getResults().length, 1);
-navigate('home'); assert.match(app.innerHTML, /0\/17/, 'archive result not counted in today');
+assert.equal(location.hash, '#result/lampo/' + r.id); navigate(location.hash.slice(1));
+assert.match(app.innerHTML, /83%/); assert.match(app.innerHTML, new RegExp(r.score + ' pt'));
+navigate('home'); assert.match(app.innerHTML, /0<small>\/17<\/small>/, 'archive result not counted in today');
 assert.match(app.innerHTML, /1 giorno/, 'streak counts the real play day');
-navigate('calendar/' + day(40)); assert.match(app.innerHTML, /data-today="1"/, 'future date falls back to today');
-navigate('play/sudoku/daily/normal/' + day(3)); assert.match(location.hash, new RegExp(`^#play/sudoku/daily/normal/${day(3)}`));
-assert.match(app.innerHTML, /sfida di oggi/, 'future daily challenge is played as today');
 
-// Partita vera di Sudoku dalla shell: seed giornaliero, timer della shell, salvataggio, risultato unico.
+// Una sfida di Sudoku vera dalla shell: seed giornaliero, timer della shell, salvataggio con le regole attuali.
 const sudoku = await import('../games/sudoku.js');
 const seedFrom = t => { let n = 2166136261; for (const c of t) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; };
 navigate('play/sudoku/daily/normal/' + today);
-assert.match(app.innerHTML, /id="timer"/);
-assert.equal(body.querySelector('#book').classList.contains('playing'), true, 'tabs hidden while playing');
+assert.match(app.innerHTML, /id="timer/);
+assert.equal(body.querySelector('#book').classList.contains('playing'), true, 'navigation hidden while playing');
 const mount = app.querySelector('#game-mount');
 const puzzle = sudoku.generatePuzzle(seedFrom(today + '|sudoku'), 'normal');
 for (const [i, v] of puzzle.solution.flat().entries()) if (!puzzle.givens.flat()[i]) { mount.querySelectorAll('.sd-cell')[i].click(); mount.querySelectorAll('.sd-key')[v - 1].click(); }
-await sleep(700);
+await sleep(2000);
 assert.match(location.hash, /^#result\/sudoku\//, 'completed daily goes to the result');
 const saved = data.getResults().find(x => x.gameId === 'sudoku');
-assert.equal(saved.mode, 'daily'); assert.equal(saved.date, today); assert.equal(saved.difficulty, 'normal'); assert.equal(saved.accuracy, 100); assert(saved.time > 0);
+assert.deepEqual([saved.mode, saved.date, saved.difficulty, saved.accuracy, saved.rulesVersion, saved.scoringVersion, saved.hints], ['daily', today, 'normal', 100, 2, 1, 0]);
+assert(saved.time > 0 && saved.score > 500, 'perfect game scores high');
 assert.equal(body.querySelector('#book').classList.contains('playing'), false);
 navigate('play/sudoku/daily/normal/' + today);
 assert.equal(location.hash, '#result/sudoku/' + saved.id, 'second opening shows the saved result');
 assert.equal(data.getResults().filter(x => x.gameId === 'sudoku').length, 1);
-navigate('home'); assert.match(app.innerHTML, /1\/17/);
-navigate('category/numeri'); assert.match(app.innerHTML, /sfida fatta/);
-navigate('practice/sudoku'); assert(app.querySelector(`[data-result="${saved.id}"]`)); assert.match(app.innerHTML, /fatta in/);
-navigate('calendar/' + today); assert(app.querySelector(`[data-result="${saved.id}"]`));
+navigate('home'); assert.match(app.innerHTML, /1<small>\/17<\/small>/);
+navigate('practice/sudoku'); assert(app.querySelector(`[data-result="${saved.id}"]`));
 
-// Allenamento: seed variabile, nessun conflitto con il giornaliero; cleanup all'uscita.
-navigate('play/sudoku/practice/hard/' + today);
-assert.equal(app.querySelector('#game-mount').querySelectorAll('.sd-cell').length, 36);
+// Allenamento: seed variabile, livello esperto più grande del principiante; uscita pulita.
+navigate('play/sudoku/practice/beginner/' + today);
+const small = app.querySelector('#game-mount').querySelectorAll('.sd-cell').length;
+navigate('play/sudoku/practice/expert/' + today);
+assert(app.querySelector('#game-mount').querySelectorAll('.sd-cell').length > small, 'expert board larger than beginner');
 navigate('practice/sudoku'); assert.doesNotMatch(app.innerHTML, /id="timer"/);
 
-// Impostazioni: materiale (nuovo campo), movimento, suoni; i campi legacy restano.
+// Regole precedenti: un vecchio record (v0.4) non è confrontato con le partite Chalk.
+const legacy = { id: 'legacy-x', gameId: 'torri', date: yesterday, mode: 'practice', difficulty: 'hard', time: 5, moves: 4, errors: 0, accuracy: 100, createdAt: new Date().toISOString() };
+store.set('brainboard:results:v1', JSON.stringify([...JSON.parse(store.get('brainboard:results:v1')), legacy]));
+navigate('training/torri'); assert.match(app.innerHTML, /Mai giocato/, 'legacy result not shown as a Chalk record');
+navigate('ranking'); assert(!app.querySelector('[data-result="legacy-x"]'));
+assert(data.getResults().some(x => x.id === 'legacy-x' && x.rulesVersion === 1), 'legacy result kept');
+
+// Impostazioni: un solo materiale (lavagna), movimento e suoni; i campi legacy restano.
 navigate('settings');
-for (const m of ['quadretti', 'avorio', 'puntini']) assert(app.querySelector(`[data-material="${m}"]`));
-press(button('[data-material="avorio"]'));
-assert.equal(data.getSettings().material, 'avorio'); assert.equal(html.getAttribute('data-material'), 'avorio');
+assert.equal(data.getSettings().material, 'chalk'); assert.equal(html.getAttribute('data-material'), 'chalk');
 assert.equal(data.getSettings().theme, 'sage', 'legacy theme field untouched');
 press(button('[data-setting="motion"]')); assert.equal(data.getSettings().motion, false); assert.equal(html.getAttribute('data-motion'), 'reduced');
 press(button('[data-setting="music"]')); assert.equal(data.getSettings().music, true);
 press(button('[data-setting="sound"]')); assert.equal(data.getSettings().sound, false);
 
-// Profilo: nickname con escaping, statistiche, materiali; classifica personale.
+// Profilo con escaping; statistiche; classifica.
 data.setProfile('<img src=x onerror=alert(1)>');
-navigate('profile');
-assert.match(app.innerHTML, /Tempo medio/); assert.match(app.innerHTML, /Per gioco/); assert.match(app.innerHTML, /Per categoria/);
-assert.doesNotMatch(app.innerHTML, /<img src=x onerror=alert/); assert(app.querySelector('[data-material="puntini"]'));
+navigate('profile'); assert.doesNotMatch(app.innerHTML, /<img src=x onerror=alert/);
 navigate('home'); assert.doesNotMatch(app.innerHTML, /<img src=x/);
+navigate('statistics'); assert.match(app.innerHTML, /analytics/);
 navigate('ranking'); for (const id of Object.values(groups).flat()) assert.match(app.innerHTML, new RegExp('<option value="' + id + '"'));
 navigate('practice/sudoku'); press(button('[data-rank="sudoku"]')); assert.equal(location.hash, '#ranking'); navigate('ranking');
 assert(app.querySelector(`[data-result="${saved.id}"]`), 'ranking lists the saved daily result');
-navigate('result/sudoku/nonexistent'); assert.match(app.className, /view-home/);
-navigate('unknown'); assert.match(app.className, /view-home/);
-navigate('practice/nonexistent'); assert.match(app.className, /view-home/);
-console.log('PASS v0.4 — notebook shell: every route, 17 folders by category, favorites, calendar with real play day, a real Sudoku daily played through the shell, single daily result, material/motion/sound settings, escaping and ranking (DOM stub).');
+navigate('friends'); assert.match(app.innerHTML, /non sono ancora disponibili/); assert.doesNotMatch(app.innerHTML, /dimostrativ/);
+for (const bad of ['result/sudoku/nonexistent', 'unknown', 'practice/nonexistent', 'privacy', 'terms']) { navigate(bad); assert.match(app.className, /view-home/, bad); }
+
+// Account: senza API (DOM sostitutivo, nessun document.baseURI) non compare; link alle informative sempre presenti.
+navigate('profile'); await sleep(10); navigate('profile');
+assert(app.querySelector('[href="legal/privacy-it.html"]') && app.querySelector('[href="legal/termini-it.html"]'), 'privacy and terms links in profile');
+assert(!app.querySelector('[data-account="login"]'), 'no sign-in without a configured API');
+assert(!app.querySelector('[data-account="guest-accept"]'), 'no guest import without an account');
+// Cancella i dati da questo dispositivo, con conferma.
+store.set('unrelated', 'keep');
+press(button('[data-device="clear-open"]')); assert(app.querySelector('[data-device="clear-confirm"]'), 'confirmation shown');
+assert.match(app.innerHTML, /Non si può annullare/); assert(data.getResults().length > 0, 'nothing deleted before confirming');
+press(button('[data-device="clear-close"]')); assert(!app.querySelector('[data-device="clear-confirm"]'));
+press(button('[data-device="clear-open"]')); press(button('[data-device="clear-confirm"]')); await sleep(20);
+assert.deepEqual(data.getResults(), []); assert.equal(data.getProfile().name, 'Ospite'); assert.equal(store.get('unrelated'), 'keep');
+assert(![...store.keys()].some(k => k.startsWith('brainboard:')), 'no brainboard:* key left');
+navigate('account-new'); assert.match(app.innerHTML, /Nuovo account/);
+assert.doesNotMatch(app.innerHTML, /signup-form/, 'no signup form when the account is unavailable');
+assert(app.querySelector('[href="legal/privacy-it.html"]') && app.querySelector('[href="legal/termini-it.html"]'), 'privacy and terms links on #account-new');
+console.log('PASS v0.6 — chalk shell: every route, 17 folders by category, five training levels, favorites, calendar, a real Sudoku daily played through the shell (rules 2, score), single daily result, legacy records kept apart, settings, escaping, ranking, no account UI without API, device data clearing (DOM stub).');
+process.exit(0);

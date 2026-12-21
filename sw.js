@@ -1,12 +1,13 @@
-/* v0.4 quaderno: shell, kit a matita (ui/) e font locali sono tutti precaricati per l'offline.
-   La pulizia all'attivazione tocca solo le cache brainboard-shell-* (mai localStorage).
+/* v0.6 Chalk + account: shell a lavagna, kit (ui/), font locali, scoring.js e sync.js precaricati per l'offline.
+   Le API /api/* (account, sincronizzazione) non passano MAI dalla cache: rete diretta, gestite dal browser.
+   La pulizia all'attivazione tocca solo le cache brainboard-shell-* e brainboard-chalk-* (mai localStorage).
    Scope-relative paths allow the same PWA to run under a GitHub Pages project subdirectory. */
-const CACHE = 'brainboard-chalk-v10';
+const CACHE = 'brainboard-shell-v6';
 const CORE = [
-  './', './index.html', './styles.css', './app.js', './calendar.js', './data.js', './scoring.js', './audio.js', './stats.js',
-  './demo-api.js', './demo-progress.js', './account.js', './legal.js', './legal-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
+  './', './index.html', './styles.css', './app.js', './calendar.js', './data.js', './scoring.js', './sync.js', './audio.js', './stats.js',
+  './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css',
-  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js', './ui/notebook-icons.js', './ui/chalkboard.js',
+  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js', './ui/notebook-icons.js', './ui/chalkboard.js', './ui/countries.js',
   './games/torri.js', './games/orbita.js', './games/sentiero.js', './games/nonogram.js', './games/sudoku.js', './games/circuito.js',
   './games/bilancia.js', './games/mosaico.js', './games/somma.js', './games/serie.js', './games/frazioni.js', './games/eco.js',
   './games/duo.js', './games/lampo.js', './games/anagrammi.js', './games/lessico.js', './games/alfabeto.js',
@@ -18,6 +19,8 @@ const CORE = [
 ];
 const BASE = self.registration.scope;
 const knownAssets = new Set(CORE.map(path => new URL(path, BASE).href));
+const API = new URL('api/', BASE).href;
+const isApi = url => url.startsWith(API) || new URL(url).pathname.startsWith('/api/');
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new Request(new URL(path, BASE), {cache:'reload'})))).then(() => self.skipWaiting()));
@@ -25,15 +28,15 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => (key.startsWith('brainboard-chalk-')) && key !== CACHE)
+    .filter(key => (key.startsWith('brainboard-shell-') || key.startsWith('brainboard-chalk-')) && key !== CACHE)
     .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', event => {
   const req = event.request;
+  // API: network only, nessuna risposta in cache (dati personali, cookie, redirect OAuth)
+  if (isApi(req.url)) return;
   if (req.method !== 'GET' || !req.url.startsWith(BASE)) return;
-  // API and OAuth navigations must always reach the network; no shell/cache fallback.
-  if (new URL(req.url).pathname.startsWith(new URL('./api/', BASE).pathname)) return;
   if (req.mode === 'navigate') {
     // Prefer fresh documents; offline always fall back to the installed application shell.
     event.respondWith(fetch(req).then(response => {

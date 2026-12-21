@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="it" data-terms-version="2026-12-21">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="index, follow">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#fbfbf7">
+<title>Informativa privacy — BrainBoard</title>
+<link rel="alternate" hreflang="en" href="privacy-en.html">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'Kalam';src:url(../fonts/kalam-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Klee One';src:url(../fonts/klee-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Klee One';src:url(../fonts/klee-one-latin-600-normal.woff2) format('woff2');font-weight:600 700;font-display:swap}
+@font-face{font-family:'Caveat';src:url(../fonts/caveat-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{--paper:#fbfbf7;--edge:#e9e9e2;--ink:#3b3d43;--soft:#5f636b;--line:rgba(59,61,67,.16);--grid:rgba(90,120,170,.09);--red:#b9412f;--hi:#fff3b8}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--edge)}
+body{margin:0;color:var(--ink);font:400 16px/1.6 'Klee One',system-ui,sans-serif;background:var(--paper) repeating-linear-gradient(0deg,transparent 0 23px,var(--grid) 23px 24px),var(--paper);background-color:var(--paper);max-width:46rem;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 48px max(18px,env(safe-area-inset-left));min-height:100vh;box-shadow:0 0 0 1px var(--edge)}
+a{color:var(--ink);text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--red);outline-offset:2px;border-radius:3px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:15px}
+.top a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+h1,h2{font-family:'Kalam','Klee One',cursive;font-weight:700;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(28px,8vw,38px);margin:14px 0 4px}
+h2{font-size:clamp(21px,5.6vw,25px);margin:34px 0 8px;padding-bottom:2px;border-bottom:2px solid var(--line)}
+h3{font-size:17px;margin:20px 0 4px;font-weight:600}
+p,ul,ol{margin:8px 0}
+ul,ol{padding-left:1.3em}
+li{margin:4px 0}
+.meta{color:var(--soft);font-size:14px;margin:0}
+.tldr{margin:20px 0 8px;padding:14px 16px 10px;background:rgba(255,243,184,.55);border:2px solid var(--ink);border-radius:14px 10px 16px 9px / 10px 15px 9px 14px}
+.tldr h2{margin:0 0 4px;border:0;font-size:22px}
+.tldr ol{padding-left:1.4em}
+.tldr li{margin:7px 0}
+.ph{background:var(--hi);color:#7a2a1c;font-weight:600;padding:0 3px;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.note{border-left:4px solid var(--red);padding:4px 0 4px 12px;margin:12px 0;color:var(--soft)}
+strong{font-weight:700;color:#1f2126;background:linear-gradient(transparent 62%,rgba(185,65,47,.16) 62%)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em;background:rgba(59,61,67,.07);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:rgba(59,61,67,.05)}
+nav.toc ol{columns:2 14rem;column-gap:24px;font-size:15px}
+nav.toc li{break-inside:avoid}
+.foot{margin-top:40px;padding-top:12px;border-top:2px solid var(--line);font-size:14px;color:var(--soft)}
+@media (max-width:600px){body{font-size:15.5px}
+ .tw table,.tw tbody,.tw tr,.tw td{display:block;width:100%}
+ .tw thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .tw tr{padding:8px 0;border-bottom:1px solid var(--line)}
+ .tw td{border:0;padding:2px 0}
+ .tw td:first-child{font-weight:600}
+ .tw td+td::before{content:attr(data-label) ": ";color:var(--soft);font-size:13.5px}}
+@media print{body{background:#fff;box-shadow:none}.top{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="../index.html#profile">← torna a BrainBoard</a>
+  <a href="privacy-en.html" hreflang="en" lang="en">English version</a>
+</header>
+
+<main>
+<h1>Informativa sulla privacy</h1>
+<p class="meta">BrainBoard · Versione <strong>2026-12-21</strong> · in vigore dal 21 dicembre 2026</p>
+
+<section class="tldr" aria-labelledby="tldr">
+  <h2 id="tldr">In breve</h2>
+  <ol>
+    <li><strong>Puoi giocare senza account.</strong> In quel caso partite e impostazioni restano solo sul tuo telefono: noi non le vediamo.</li>
+    <li><strong>L'account è facoltativo</strong> e serve solo a salvare i progressi online e ritrovarli su un altro dispositivo. Puoi aprirlo se hai <strong>almeno 16 anni</strong>.</li>
+    <li><strong>Accedi con Google, ma teniamo solo un codice anonimo.</strong> Google ci manda anche il nome e la foto del tuo profilo, ma li buttiamo via subito senza salvarli. L'email non la riceviamo proprio. Il codice che identifica il tuo account lo salviamo trasformato in un'impronta illeggibile.</li>
+    <li><strong>Salviamo solo:</strong> il nome utente che scegli, i risultati delle partite, le impostazioni e, <strong>solo se vuoi</strong>, il tuo Paese (per statistiche anonime per Paese, che puoi togliere quando vuoi). Niente nome vero, foto, posizione, contatti.</li>
+    <li><strong>Niente pubblicità, niente tracciamento, niente vendita di dati.</strong> Usiamo un solo cookie tecnico per tenerti collegato (più due cookie di pochi minuti durante l'accesso): per questo non vedi banner.</li>
+    <li><strong>I dati dell'account sono in un database nell'Unione europea</strong>, protetti da cifratura.</li>
+    <li><strong>Decidi tu:</strong> dal profilo puoi scaricare tutti i tuoi dati o cancellare l'account in qualunque momento; la cancellazione è immediata e definitiva.</li>
+    <li>Se qualcosa non ti torna, scrivici a <span class="ph">[EMAIL DI CONTATTO]</span> o rivolgiti al Garante privacy.</li>
+  </ol>
+</section>
+
+<p>Questa informativa spiega, ai sensi degli articoli 13 e 14 del Regolamento (UE) 2016/679 («GDPR») e del Codice in materia di protezione dei dati personali (d.lgs. 196/2003, «Codice privacy»), quali dati personali tratta BrainBoard, perché e con quali diritti per te. Vale per l'app web BrainBoard (anche installata come app sul telefono), con e senza account. Esiste anche una <a href="privacy-en.html" hreflang="en">versione inglese</a> con lo stesso contenuto; in caso di differenze prevale questa versione italiana.</p>
+
+<nav class="toc" aria-label="Indice">
+  <ol>
+    <li><a href="#titolare">Chi è il titolare</a></li>
+    <li><a href="#dati">Quali dati trattiamo (e quali no)</a></li>
+    <li><a href="#senza-account">Senza account: tutto sul dispositivo</a></li>
+    <li><a href="#google">Con account: accesso con Google</a></li>
+    <li><a href="#basi">Finalità e basi giuridiche</a></li>
+    <li><a href="#fornitori">Fornitori e trasferimenti fuori dall'UE</a></li>
+    <li><a href="#conservazione">Per quanto tempo</a></li>
+    <li><a href="#sicurezza">Sicurezza</a></li>
+    <li><a href="#cookie">Cookie e memoria locale</a></li>
+    <li><a href="#eta">Età minima</a></li>
+    <li><a href="#diritti">I tuoi diritti</a></li>
+    <li><a href="#reclamo">Reclamo a un'autorità</a></li>
+    <li><a href="#extra-ue">Se vivi fuori dall'UE</a></li>
+    <li><a href="#altro">Altre informazioni</a></li>
+    <li><a href="#modifiche">Modifiche</a></li>
+  </ol>
+</nav>
+
+<h2 id="titolare">1. Chi è il titolare del trattamento</h2>
+<p>Il titolare è <span class="ph">[NOME E COGNOME DEL TITOLARE]</span>, persona fisica, con sede in <span class="ph">[CITTÀ, PAESE]</span>, che sviluppa e gestisce BrainBoard come progetto gratuito e non commerciale.</p>
+<p>Contatto per ogni questione sulla privacy: <span class="ph">[EMAIL DI CONTATTO]</span>.</p>
+<p>Non è stato nominato un responsabile della protezione dei dati (DPO), perché non è obbligatorio per questo tipo di trattamento (art. 37 GDPR).</p>
+
+<h2 id="dati">2. Quali dati trattiamo (e quali no)</h2>
+<div class="tw"><table>
+<thead><tr><th>Dato</th><th>Quando</th><th>Dove</th></tr></thead>
+<tbody>
+<tr><td data-label="Dato">Risultati delle partite: gioco, data della sfida, modalità, livello, tempo, mosse, errori, precisione, istante di completamento</td><td data-label="Quando">Sempre</td><td data-label="Dove">Sul tuo dispositivo; con account anche sul server (più l'istante di ricezione)</td></tr>
+<tr><td data-label="Dato">Impostazioni: carta, suoni, musica, vibrazione, volume, animazioni, giochi preferiti</td><td data-label="Quando">Sempre</td><td data-label="Dove">Sul tuo dispositivo; con account anche sul server</td></tr>
+<tr><td data-label="Dato">Soprannome locale per le classifiche del dispositivo</td><td data-label="Quando">Se lo scrivi</td><td data-label="Dove">Solo sul tuo dispositivo, mai inviato</td></tr>
+<tr><td data-label="Dato">Impronta dell'identificativo Google (vedi <a href="#google">§4</a>)</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
+<tr><td data-label="Dato">Nome utente scelto da te</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
+<tr><td data-label="Dato">Paese (codice di 2 lettere, es. IT), vedi <a href="#paese">§4</a></td><td data-label="Quando">Solo se lo scegli nel profilo (predefinito: «Preferisco non dirlo»)</td><td data-label="Dove">Server (UE)</td></tr>
+<tr><td data-label="Dato">Identificativo interno casuale dell'account, date di creazione e ultima attività, versione dei termini accettata, conferma di avere almeno 16 anni</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
+<tr><td data-label="Dato">Sessioni di accesso: impronta del codice di sessione, data di inizio e di scadenza</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
+<tr><td data-label="Dato">Dati tecnici di rete: indirizzo IP, tipo di browser e dispositivo, orario e indirizzo delle richieste</td><td data-label="Quando">A ogni visita, come per qualunque sito</td><td data-label="Dove">Infrastruttura Cloudflare (vedi <a href="#fornitori">§6</a>)</td></tr>
+</tbody>
+</table></div>
+
+<h3>Cosa NON raccogliamo</h3>
+<ul>
+  <li>Email, numero di telefono o rubrica: non li chiediamo e Google non ce li invia. Nome, foto e lingua del profilo Google arrivano al server durante l'accesso ma vengono scartati subito, senza essere salvati (vedi <a href="#google">§4</a>).</li>
+  <li>Nazionalità o origine: non le chiediamo. Il Paese è facoltativo e non viene mai dedotto dall'indirizzo IP.</li>
+  <li>Posizione geografica, contatti, dati di pagamento (BrainBoard è gratuito).</li>
+  <li>Nessuna pubblicità, nessun servizio di statistiche o analisi di terze parti, nessun pixel di social network, nessuna profilazione e nessuna vendita o cessione di dati.</li>
+  <li>Nessun dato di categorie particolari (salute, opinioni, ecc.). I risultati dei giochi non sono usati per valutare le tue capacità o per altre decisioni su di te.</li>
+</ul>
+
+<h2 id="senza-account">3. Senza account: tutto resta sul dispositivo</h2>
+<p>Senza account BrainBoard funziona completamente, anche offline. Risultati, impostazioni e soprannome sono salvati nella memoria locale del browser (<code>localStorage</code>) del tuo dispositivo e non vengono mai inviati a noi. Non li vediamo, non possiamo recuperarli e non possiamo cancellarli al posto tuo: puoi eliminarli dal profilo dell'app o cancellando i dati del sito dal browser.</p>
+<p>Anche senza account, quando apri l'app il tuo dispositivo scarica i file dal nostro fornitore di hosting, che vede i dati tecnici di rete descritti al <a href="#fornitori">§6</a>.</p>
+
+<h2 id="google">4. Con account: accesso con Google</h2>
+<p>L'account serve a salvare una copia dei tuoi progressi su un server e a ritrovarli su altri dispositivi. Si accede solo con un account Google. Ecco cosa succede:</p>
+<ol>
+  <li>Premi «Accedi con Google» e vai sulla pagina di Google, dove inserisci le tue credenziali. <strong>Noi non vediamo mai la tua password.</strong></li>
+  <li>Chiediamo a Google le autorizzazioni <code>openid</code> e <code>profile</code>, il minimo che Google consente per questo tipo di accesso. Con esse Google invia al nostro server anche nome, foto e lingua del tuo profilo Google: il server <strong>li scarta immediatamente</strong>, senza salvarli né scriverli in alcun registro. Non chiediamo l'email e Google non ce la invia.</li>
+  <li>Google ci restituisce un identificativo numerico stabile del tuo account Google (il campo <code>sub</code>). Il nostro server lo trasforma subito con un'impronta crittografica (HMAC-SHA256 con una chiave segreta che esiste solo sul server) e conserva <strong>solo l'impronta</strong>. L'identificativo originale non viene salvato.</li>
+  <li>Alla prima volta, prima di creare l'account, ti chiediamo di confermare di avere almeno 16 anni, di accettare i <a href="termini-it.html">termini d'uso</a> e di aver letto questa informativa, e di scegliere un nome utente. Se ti fermi prima, non viene creato nulla.</li>
+  <li>Da quel momento le partite si salvano prima sul dispositivo e poi vengono inviate al server appena c'è connessione. Le impostazioni seguono la modifica più recente. Al primo accesso su un dispositivo che contiene già partite, queste vengono aggiunte al tuo account.</li>
+</ol>
+<p>Per la parte di accesso che avviene sulle sue pagine, Google agisce come titolare autonomo secondo la propria <a href="https://policies.google.com/privacy?hl=it" rel="noopener">informativa privacy</a>: Google saprà che hai usato il tuo account per accedere a BrainBoard.</p>
+<p>Il nome utente è visibile a te; oggi non esistono classifiche pubbliche con i nomi. Se in futuro il nome utente diventerà visibile ad altri, aggiorneremo questa informativa prima di farlo.</p>
+<h3 id="paese">Paese (facoltativo)</h3>
+<p>Nel profilo puoi indicare il tuo Paese (codice di 2 lettere secondo lo standard ISO 3166, per esempio IT) oppure lasciare «Preferisco non dirlo», che è la scelta predefinita. Non deduciamo mai il Paese dal tuo indirizzo IP o in altri modi.</p>
+<ul>
+  <li><strong>A cosa serve:</strong> solo a calcolare statistiche aggregate per Paese delle sfide del giorno (numero di giocatori, tempo mediano, correttezza media).</li>
+  <li><strong>Cosa vede il pubblico:</strong> solo numeri complessivi, senza nomi utente, e solo per i Paesi con almeno 5 giocatori diversi nella sfida, così nessuno può essere riconosciuto.</li>
+  <li><strong>Base giuridica:</strong> il tuo consenso (art. 6.1.a GDPR). Puoi revocarlo quando vuoi dal profilo, scegliendo «Preferisco non dirlo», senza alcuna conseguenza sul gioco o sull'account; da quel momento non vieni più conteggiato. La revoca non rende illecito quanto fatto prima (art. 7.3).</li>
+  <li>Il Paese è incluso nell'esportazione dei dati e viene cancellato con l'account.</li>
+  <li><strong>Perché il Paese e non la nazionalità:</strong> il Paese in cui giochi basta per le statistiche ed è un dato meno delicato. La nazionalità può rivelare, o far dedurre, l'origine razziale o etnica, che il GDPR tutela in modo speciale (art. 9): per minimizzare i dati (art. 5.1.c) non la chiediamo.</li>
+</ul>
+
+<h2 id="basi">5. Finalità e basi giuridiche</h2>
+<div class="tw"><table>
+<thead><tr><th>Perché</th><th>Dati</th><th>Base giuridica</th></tr></thead>
+<tbody>
+<tr><td data-label="Perché">Fornirti l'app e i giochi, salvare i progressi sul dispositivo</td><td data-label="Dati">Dati locali; dati tecnici di rete</td><td data-label="Base giuridica">Esecuzione del servizio che chiedi (art. 6.1.b GDPR)</td></tr>
+<tr><td data-label="Perché">Creare e gestire l'account, tenerti collegato, sincronizzare risultati e impostazioni, esportare o eliminare i dati</td><td data-label="Dati">Impronta Google, nome utente, risultati, impostazioni, sessioni, date</td><td data-label="Base giuridica">Esecuzione del contratto/servizio richiesto (art. 6.1.b)</td></tr>
+<tr><td data-label="Perché">Statistiche aggregate per Paese delle sfide del giorno (vedi <a href="#paese">§4</a>)</td><td data-label="Dati">Paese, risultati delle sfide del giorno</td><td data-label="Base giuridica">Consenso (art. 6.1.a), revocabile in ogni momento dal profilo</td></tr>
+<tr><td data-label="Perché">Proteggere il servizio: impedire accessi abusivi, attacchi e uso improprio, controllare i nomi utente offensivi, diagnosticare errori</td><td data-label="Dati">Dati tecnici di rete, sessioni, nome utente</td><td data-label="Base giuridica">Legittimo interesse alla sicurezza del servizio e degli utenti (art. 6.1.f)</td></tr>
+<tr><td data-label="Perché">Dimostrare che hai accettato termini e informativa e dichiarato l'età</td><td data-label="Dati">Versione accettata, conferma età, data</td><td data-label="Base giuridica">Esecuzione del servizio (art. 6.1.b) e legittimo interesse a dimostrare il rispetto delle regole (art. 6.1.f, art. 5.2)</td></tr>
+<tr><td data-label="Perché">Rispondere a richieste delle autorità o difendere un diritto in giudizio</td><td data-label="Dati">Solo i dati necessari</td><td data-label="Base giuridica">Obbligo di legge (art. 6.1.c) o legittimo interesse (art. 6.1.f)</td></tr>
+</tbody>
+</table></div>
+<p>Non usiamo i dati per finalità di marketing, pubblicità o profilazione. Il consenso serve solo per il Paese, che è facoltativo; quando usiamo il legittimo interesse puoi opporti (vedi <a href="#diritti">§11</a>).</p>
+
+<h2 id="fornitori">6. Fornitori e trasferimenti fuori dall'UE</h2>
+<p>Non vendiamo né cediamo dati a nessuno. Usiamo due fornitori:</p>
+<ul>
+  <li><strong>Cloudflare, Inc.</strong> (Stati Uniti) e società collegate: ospita l'app e il server, gestisce il database e protegge il sito dagli attacchi. Agisce come <em>responsabile del trattamento</em> (art. 28 GDPR) in base al proprio <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" rel="noopener">accordo sul trattamento dei dati</a>. Per far funzionare la sua rete globale e proteggerla, Cloudflare tratta i dati tecnici di rete (IP, browser, richieste) anche in data center fuori dall'UE; per alcuni dati sulla sicurezza della propria rete può agire come titolare autonomo secondo la sua <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">informativa</a>.</li>
+  <li><strong>Google</strong> (Google Ireland Limited per gli utenti dello Spazio economico europeo e della Svizzera, Google LLC negli Stati Uniti): solo per l'autenticazione, come titolare autonomo (vedi <a href="#google">§4</a>).</li>
+</ul>
+<h3>Il database è nell'Unione europea</h3>
+<p>Il database dell'account (Cloudflare D1) è creato con la giurisdizione «UE»: Cloudflare garantisce che il database funzioni e salvi i dati soltanto all'interno dell'Unione europea. Le richieste possono comunque transitare per data center di Cloudflare vicini a te, anche fuori dall'UE, prima di raggiungerlo.</p>
+<h3>Garanzie per i trasferimenti</h3>
+<p>Quando dati personali escono dallo Spazio economico europeo (in particolare verso gli Stati Uniti), il trasferimento si basa su:</p>
+<ul>
+  <li>la <strong>decisione di adeguatezza</strong> della Commissione europea sull'EU-U.S. Data Privacy Framework (decisione di esecuzione (UE) 2023/1795 del 10 luglio 2023), cui Cloudflare, Inc. e Google LLC hanno aderito; la decisione è stata confermata dal Tribunale dell'UE il 3 settembre 2025 (causa T-553/23) ed è oggetto di un'impugnazione pendente davanti alla Corte di giustizia (causa C-703/25 P);</li>
+  <li>in mancanza, o in aggiunta, le <strong>clausole contrattuali tipo</strong> approvate dalla Commissione (decisione di esecuzione (UE) 2021/914), previste negli accordi di entrambi i fornitori.</li>
+</ul>
+<p>Puoi chiederci informazioni su queste garanzie scrivendo a <span class="ph">[EMAIL DI CONTATTO]</span>.</p>
+
+<h2 id="conservazione">7. Per quanto tempo conserviamo i dati</h2>
+<div class="tw"><table>
+<thead><tr><th>Dati</th><th>Durata</th></tr></thead>
+<tbody>
+<tr><td data-label="Dati">Dati sul dispositivo (senza o con account)</td><td data-label="Durata">Finché non li cancelli tu dal profilo o dal browser</td></tr>
+<tr><td data-label="Dati">Account, nome utente, impostazioni e risultati sul server</td><td data-label="Durata">Finché non elimini l'account. Cancellazione immediata e definitiva di tutte le righe</td></tr>
+<tr><td data-label="Dati">Paese</td><td data-label="Durata">Finché non scegli «Preferisco non dirlo» o elimini l'account. Le statistiche pubblicate sono solo numeri complessivi e non contengono dati personali</td></tr>
+<tr><td data-label="Dati">Nome, foto e lingua del profilo Google</td><td data-label="Durata">Non conservati: scartati durante l'accesso</td></tr>
+<tr><td data-label="Dati">Account inattivi</td><td data-label="Durata">Se per 24 mesi non usi l'account su nessun dispositivo, viene eliminato automaticamente con tutti i suoi dati. Non possiamo avvisarti prima perché non conosciamo la tua email; i dati sul tuo dispositivo restano</td></tr>
+<tr><td data-label="Dati">Sessioni di accesso</td><td data-label="Durata">90 giorni dall'ultimo rinnovo, oppure fino a quando esci</td></tr>
+<tr><td data-label="Dati">Dati temporanei dell'accesso con Google</td><td data-label="Durata">Al massimo 10 minuti (registrazione in sospeso: 15 minuti)</td></tr>
+<tr><td data-label="Dati">Dati tecnici di rete presso Cloudflare</td><td data-label="Durata">Per il tempo breve previsto dai sistemi di sicurezza e dai registri di Cloudflare; non li usiamo per altri scopi</td></tr>
+</tbody>
+</table></div>
+<p>Il fornitore mantiene in automatico una cronologia del database per il ripristino in caso di guasto (7 giorni con il piano gratuito, 30 con quello a pagamento): i dati cancellati possono restarvi per questo periodo e poi spariscono definitivamente. Non la usiamo per recuperare account eliminati.</p>
+
+<h2 id="sicurezza">8. Sicurezza</h2>
+<ul>
+  <li>Tutte le comunicazioni sono cifrate (HTTPS). Il database è cifrato a riposo dal fornitore (AES-256).</li>
+  <li>L'identità Google è salvata solo come impronta con chiave segreta; i codici di sessione sono salvati solo come impronta (SHA-256): chi leggesse il database non potrebbe usarli.</li>
+  <li>Il database non contiene email, nomi reali o altri dati di contatto.</li>
+  <li>Le chiavi segrete stanno solo nell'ambiente protetto del server, mai nel codice pubblico. Le richieste che modificano dati sono verificate contro gli attacchi tra siti e ogni dato ricevuto è controllato.</li>
+  <li>In caso di violazione dei dati la documentiamo e, quando previsto, la notifichiamo al Garante entro 72 ore (art. 33 GDPR) e informiamo gli utenti interessati come possibile (art. 34), ad esempio con un avviso nell'app.</li>
+</ul>
+<p>Nessun sistema è sicuro al 100%: proteggi il tuo account Google (per esempio con la verifica in due passaggi) e non lasciare il dispositivo sbloccato.</p>
+
+<h2 id="cookie">9. Cookie e memoria locale: perché non c'è un banner</h2>
+<p>BrainBoard non usa cookie di profilazione, pubblicitari o di statistica. Usa solo strumenti <strong>strettamente necessari</strong> a fornire il servizio che chiedi, che la legge esenta dal consenso (art. 5, par. 3, direttiva 2002/58/CE «ePrivacy» e art. 122 del Codice privacy). Per questo non vedi un banner.</p>
+<div class="tw"><table>
+<thead><tr><th>Nome</th><th>Tipo</th><th>A cosa serve</th><th>Durata</th></tr></thead>
+<tbody>
+<tr><td data-label="Nome"><code>__Host-bb_session</code></td><td data-label="Tipo">Cookie tecnico, solo con account</td><td data-label="A cosa serve">Ti tiene collegato al tuo account</td><td data-label="Durata">90 giorni (si rinnova se usi l'app), cancellato quando esci</td></tr>
+<tr><td data-label="Nome"><code>__Host-bb_oauth</code></td><td data-label="Tipo">Cookie tecnico, solo durante l'accesso</td><td data-label="A cosa serve">Collega il ritorno da Google al tuo browser (protezione da attacchi)</td><td data-label="Durata">10 minuti</td></tr>
+<tr><td data-label="Nome"><code>__Host-bb_pending</code></td><td data-label="Tipo">Cookie tecnico, solo alla prima registrazione</td><td data-label="A cosa serve">Ricorda che hai fatto accesso con Google mentre scegli il nome utente</td><td data-label="Durata">15 minuti</td></tr>
+<tr><td data-label="Nome"><code>brainboard:profile:v1</code>, <code>brainboard:settings:v1</code>, <code>brainboard:results:v1</code>, <code>brainboard:sync:v1</code></td><td data-label="Tipo">Memoria locale del browser</td><td data-label="A cosa serve">Soprannome, impostazioni, risultati e coda di invio delle partite</td><td data-label="Durata">Finché non li cancelli</td></tr>
+<tr><td data-label="Nome">Cache dell'app (Service Worker)</td><td data-label="Tipo">Memoria locale del browser</td><td data-label="A cosa serve">Far funzionare l'app anche senza connessione</td><td data-label="Durata">Finché non la cancelli o fino all'aggiornamento</td></tr>
+</tbody>
+</table></div>
+<p>I cookie sono di prima parte (solo del nostro dominio), accessibili solo tramite connessione sicura e non leggibili da script. Se li blocchi, l'app funziona ma non puoi usare l'account.</p>
+
+<h2 id="eta">10. Età minima</h2>
+<ul>
+  <li><strong>Per aprire un account devi avere almeno 16 anni.</strong> Te lo chiediamo con una dichiarazione al momento della registrazione; non chiediamo la data di nascita né documenti.</li>
+  <li><strong>Sotto i 16 anni puoi usare BrainBoard per intero senza account:</strong> i dati restano solo sul tuo dispositivo.</li>
+  <li>Abbiamo scelto 16 anni per prudenza: è la soglia più alta prevista dall'art. 8 GDPR per i servizi online, è superiore ai 14 anni fissati in Italia (art. 2-quinquies Codice privacy) e ai 13 anni della legge statunitense COPPA. Il servizio non è rivolto ai bambini sotto i 13 anni.</li>
+  <li>Se sei un genitore e pensi che tuo figlio con meno di 16 anni abbia creato un account, scrivici: lo elimineremo. Il ragazzo o la ragazza può anche eliminarlo da solo dal profilo.</li>
+</ul>
+
+<h2 id="diritti">11. I tuoi diritti e come esercitarli</h2>
+<p>Hai diritto di:</p>
+<ul>
+  <li><strong>accesso</strong> e <strong>portabilità</strong> (artt. 15 e 20): dal profilo, «Esporta i miei dati», scarichi subito un file JSON con tutto ciò che il server conserva su di te;</li>
+  <li><strong>rettifica</strong> (art. 16): puoi cambiare il nome utente e il Paese dal profilo;</li>
+  <li><strong>revoca del consenso</strong> (art. 7.3): per il Paese, scegli «Preferisco non dirlo» nel profilo;</li>
+  <li><strong>cancellazione</strong> (art. 17): dal profilo, «Elimina account», cancelli in modo immediato e definitivo account, sessioni e risultati dal server. I dati sul dispositivo restano finché non li cancelli dal profilo;</li>
+  <li><strong>limitazione</strong> (art. 18) e <strong>opposizione</strong> (art. 21) ai trattamenti basati sul legittimo interesse;</li>
+  <li>non essere sottoposto a decisioni basate unicamente su trattamenti automatizzati (art. 22): BrainBoard non ne prende.</li>
+</ul>
+<p>Per tutto ciò che non puoi fare dall'app scrivi a <span class="ph">[EMAIL DI CONTATTO]</span>. Poiché non conosciamo la tua identità né la tua email, per trovare il tuo account potremmo chiederti il nome utente e di confermare la richiesta dall'app stessa. Rispondiamo senza costi entro un mese, prorogabile di altri due mesi nei casi complessi, dandotene notizia (art. 12 GDPR).</p>
+
+<h2 id="reclamo">12. Reclamo a un'autorità</h2>
+<p>Se ritieni che il trattamento violi la normativa, puoi proporre reclamo all'autorità di controllo dello Stato membro in cui vivi, lavori o in cui è avvenuta la violazione (art. 77 GDPR). In Italia è il <a href="https://www.garanteprivacy.it/" rel="noopener">Garante per la protezione dei dati personali</a>, Piazza Venezia 11, 00187 Roma (<a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/4535524" rel="noopener">modello di reclamo</a>). L'elenco delle autorità degli altri Paesi è sul sito del <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_it" rel="noopener">Comitato europeo per la protezione dei dati</a>. Puoi anche rivolgerti all'autorità giudiziaria. Ti invitiamo però a scriverci prima: proveremo a risolvere subito.</p>
+
+<h2 id="extra-ue">13. Se vivi fuori dall'Unione europea</h2>
+<p>Applichiamo a tutti gli utenti, ovunque si trovino, le stesse regole e gli stessi diritti descritti qui, compresi esportazione ed eliminazione dall'app.</p>
+<h3>California (CCPA/CPRA) e altri Stati USA</h3>
+<p>Per la natura del progetto il titolare non rientra, allo stato, tra le imprese soggette al California Consumer Privacy Act come modificato dal California Privacy Rights Act; ti diamo comunque queste informazioni:</p>
+<ul>
+  <li>Categorie raccolte negli ultimi 12 mesi: identificativi (impronta dell'ID Google, nome utente, identificativo interno, indirizzo IP nei registri tecnici), informazioni sull'attività in internet (dati tecnici delle richieste), dati sull'uso dell'app (risultati e impostazioni) e, se lo indichi, il Paese. Nome e foto del profilo Google sono ricevuti ma scartati subito. Fonti: tu e il tuo dispositivo; Google per l'identificativo. Finalità: quelle del <a href="#basi">§5</a>. Conservazione: <a href="#conservazione">§7</a>.</li>
+  <li><strong>Non vendiamo e non condividiamo</strong> («sell» o «share», anche per pubblicità comportamentale cross-context) dati personali e non lo abbiamo fatto negli ultimi 12 mesi, nemmeno di minori di 16 anni. Non usiamo dati sensibili.</li>
+  <li>Puoi chiedere di conoscere, correggere ed eliminare i tuoi dati (in gran parte direttamente dall'app) e non subirai alcuna discriminazione per averlo fatto.</li>
+</ul>
+<h3>Altri Paesi</h3>
+<p>Se la legge del tuo Paese (per esempio Regno Unito, Svizzera, Brasile, Canada) ti dà diritti ulteriori, puoi esercitarli scrivendo a <span class="ph">[EMAIL DI CONTATTO]</span>. I tuoi dati sono trattati come descritto ai <a href="#fornitori">§6</a> e conservati nel database nell'Unione europea.</p>
+
+<h2 id="altro">14. Altre informazioni</h2>
+<ul>
+  <li><strong>Fornire i dati è facoltativo.</strong> L'unica conseguenza del non fornirli è che non puoi usare l'account (o, per il Paese, che non vieni conteggiato nelle statistiche per Paese); il gioco resta completo.</li>
+  <li><strong>Nessuna decisione automatizzata</strong> e nessuna profilazione.</li>
+  <li>I dati dell'account non provengono da altre fonti, salvo l'identificativo che ci comunica Google quando accedi (art. 14 GDPR).</li>
+  <li>Il codice dell'app è pubblicato: chiunque può verificare cosa fa.</li>
+</ul>
+
+<h2 id="modifiche">15. Modifiche a questa informativa</h2>
+<p>Questa è la versione <strong>2026-12-21</strong>. Se cambiamo il modo in cui trattiamo i dati, pubblicheremo qui la nuova versione con una nuova data e, per i cambiamenti importanti, te lo segnaleremo nell'app prima che si applichino. La versione che hai accettato è registrata nel tuo account.</p>
+</main>
+
+<footer class="foot">
+  <p>BrainBoard · Informativa privacy · Versione 2026-12-21 · <a href="termini-it.html">Termini d'uso</a> · <a href="privacy-en.html" hreflang="en" lang="en">English</a></p>
+  <p><a href="../index.html#profile">← torna a BrainBoard</a></p>
+</footer>
+</body>
+</html>

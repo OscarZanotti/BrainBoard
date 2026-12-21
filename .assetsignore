@@ -3,6 +3,7 @@
 !/styles.css
 !/app.js
 !/data.js
+!/sync.js
 !/audio.js
 !/stats.js
 !/manifest.webmanifest
@@ -22,9 +23,7 @@
 !/fonts/*.woff2
 !/calendar.js
 !/scoring.js
-!/account.js
-!/demo-api.js
-!/demo-progress.js
-!/legal.js
-!/legal-config.js
 !/fonts/OFL-*.txt
+!/legal/
+/legal/*
+!/legal/*.html

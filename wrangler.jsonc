@@ -1,10 +1,28 @@
+// BrainBoard — Worker "brainboard": file statici (assets) + API account su /api/* (v0.5, branch feature/account).
+// ATTENZIONE: unire su main SOLO dopo l'attivazione descritta in docs/backend.md §9
+// (database D1 creato in UE, database_id reale qui sotto, migrazioni applicate, segreti impostati).
+// Con il segnaposto Cloudflare non trova il database e il deploy dovrebbe essere rifiutato (non verificato).
 {
   "name": "brainboard",
   "compatibility_date": "2026-12-20",
+  "main": "worker/index.js",
   "assets": {
     "directory": ".",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "brainboard-db",
+      // SEGNAPOSTO: sostituire con l'id stampato da `npx wrangler d1 create brainboard-db --jurisdiction=eu`
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // pulizia giornaliera (sessioni scadute, stati OAuth, account inattivi da 24 mesi): ore 03:17 UTC
+  "triggers": { "crons": ["17 3 * * *"] },
   "workers_dev": true,
   "preview_urls": false
 }

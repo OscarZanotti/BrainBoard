@@ -1,13 +1,22 @@
-// Local, provisional scoring. Competitive results must eventually be verified server-side.
+// Punteggio (provvisorio, Chalk Edition). Modulo puro condiviso da PWA e Worker: il server
+// ricalcola il punteggio con questa stessa funzione e non si fida di quello del client.
+// Non protegge da risultati inventati (serve la validazione completa, roadmap): solo plausibilità.
 export const DIFFICULTIES = Object.freeze(['beginner','easy','normal','hard','expert']);
 export const LEVELS = Object.freeze({beginner:'Principiante',easy:'Facile',normal:'Normale',hard:'Difficile',expert:'Esperto'});
 export const MAX_CHECKS = 5;
+// Versione delle regole di gioco: 1 = fino al quaderno v0.4, 2 = Chalk Edition (nuove regole, 5 livelli).
+export const RULES_VERSION = 2;
+export const SCORING_VERSION = 1;
+const LEVEL_FACTOR = [.65,.8,1,1.35,1.65];
 const BASE_SECONDS = Object.freeze({torri:35,orbita:100,circuito:65,bilancia:70,sentiero:65,nonogram:100,mosaico:80,sudoku:100,somma:100,serie:100,frazioni:100,eco:70,duo:90,lampo:65,anagrammi:100,lessico:90,alfabeto:110});
 export const HINT_LIMITS = Object.freeze(Object.fromEntries(Object.keys(BASE_SECONDS).map(id=>[id,['eco','mosaico','lampo','duo'].includes(id)?2:3])));
 export function hintLimit(id){return HINT_LIMITS[id]??3;}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(v))?Number(v):min));
+export function referenceSeconds(gameId,difficulty){return (BASE_SECONDS[gameId]||90)*(LEVEL_FACTOR[DIFFICULTIES.indexOf(difficulty)]??1);}
+// Tempo minimo plausibile per una partita vinta (5% del tempo di riferimento, almeno 2 s).
+export function minPlausibleSeconds(gameId,difficulty){return Math.max(2,Math.round(referenceSeconds(gameId,difficulty)*.05*10)/10);}
 export function scoreResult(r,{legacy=false}={}){
- const seconds=(BASE_SECONDS[r.gameId]||90)*([.65,.8,1,1.35,1.65][DIFFICULTIES.indexOf(r.difficulty)]??1);
+ const seconds=referenceSeconds(r.gameId,r.difficulty);
  const accuracy=clamp(r.accuracy,0,100), time=clamp(r.time,0,604800), errors=clamp(r.errors,0,1000000);
  const hints=clamp(r.hints,0,hintLimit(r.gameId)), checks=clamp(r.checks,0,MAX_CHECKS);
  const precision=Math.round(500*accuracy/100), speed=Math.round(300*seconds/(seconds+time));

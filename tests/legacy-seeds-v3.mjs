@@ -72,9 +72,18 @@ const snapshots={
     "22c35b4c52558a67db76820e749c79ef3318444b212e45ba555fa70408d43b79"
   ]
 };
+// v0.6 Chalk Edition: eccezione DICHIARATA (decisione del proprietario, 21/12/2026). Sentiero ha regole nuove
+// (tutte le caselle libere vanno attraversate; le caselle fuori dal percorso diventano ostacoli), quindi le sue
+// 8 sfide normali cambiano. Non si conserva il vecchio generatore: i risultati passati restano (rulesVersion 1)
+// ma la stessa data oggi genera la sfida nuova. Le nuove impronte di tutti i giochi e livelli: legacy-seeds-v4.mjs.
+const CHANGED_IN_V06 = new Set(['sentiero.js']);
+let kept = 0;
 for(const [file,[generator,hash]] of Object.entries(snapshots)){
  const mod=await import(new URL('../games/'+file,import.meta.url));
  const normalized=seeds.map(seed=>mod[generator](seed,'normal'));
- assert.equal(createHash('sha256').update(JSON.stringify(normalized)).digest('hex'),hash,file+' standard daily seed changed');
+ const actual=createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+ if(CHANGED_IN_V06.has(file)){ assert.notEqual(actual,hash,file+' is listed as changed: remove it from CHANGED_IN_V06 if it matches again'); continue; }
+ kept += seeds.length;
+ assert.equal(actual,hash,file+' standard daily seed changed');
 }
-console.log('PASS: 136 legacy daily puzzles exactly match v0.2 fingerprints.');
+console.log(`PASS: ${kept} legacy daily puzzles (16 games) exactly match v0.2 fingerprints; Sentiero changed by declared decision (v0.6).`);

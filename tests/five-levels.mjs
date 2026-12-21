@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {DIFFICULTIES,scoreResult} from '../scoring.js';
-import {cleanResult} from '../demo-progress.js';
+import {checkResult} from '../worker/validate.js'; // v0.6: il validatore vero del Worker (demo-progress.js rimosso)
 const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto'];
 const modules=Object.fromEntries(await Promise.all(ids.map(async id=>[id,await import('../games/'+id+'.js')])));
 for(const id of ids)for(const d of DIFFICULTIES)for(let seed=0;seed<30;seed++){
@@ -30,5 +30,7 @@ const r={gameId:'torri',difficulty:'normal',accuracy:100,time:30,errors:0,checks
 const score=x=>scoreResult({...r,...x}).score;
 assert(score({})>score({time:60}));assert(score({})>score({hints:1}));assert(score({})>score({errors:1}));assert(score({})>score({checks:1}));assert(score({})>score({accuracy:90}));assert(score({})<=1000);
 const valid={...r,id:'example',date:'2026-12-21',mode:'practice',difficulty:'expert',moves:10,createdAt:'2026-12-21T15:00:00Z',hints:2,checks:3,scoringVersion:1};
-assert.equal(cleanResult(valid).hints,2);assert.equal(cleanResult(valid).score,scoreResult(valid).score);assert.throws(()=>cleanResult({...valid,hints:4}));assert.throws(()=>cleanResult({...valid,checks:6}));
+const now=new Date('2026-12-21T16:00:00Z'), ok=checkResult({...valid,rulesVersion:2},now);
+assert(ok.ok);assert.equal(ok.row.hints,2);assert.equal(ok.row.score,scoreResult(valid).score);
+assert.equal(checkResult({...valid,rulesVersion:2,hints:4},now).reason,'assists');assert.equal(checkResult({...valid,rulesVersion:2,checks:6},now).reason,'assists');
 console.log('PASS: 2550 generated puzzles across 17 games and 5 levels; scoring and sync validation.');

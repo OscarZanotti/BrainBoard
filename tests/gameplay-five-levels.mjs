@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {DIFFICULTIES,scoreResult} from '../scoring.js';
-import {cleanResult} from '../demo-progress.js';
 const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto'];
 const modules=Object.fromEntries(await Promise.all(ids.map(async id=>[id,await import('../games/'+id+'.js')])));
 class Element{
