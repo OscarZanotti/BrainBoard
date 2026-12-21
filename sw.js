@@ -7,7 +7,7 @@ const CORE = [
   './', './index.html', './styles.css', './app.js', './data.js', './sync.js', './audio.js', './stats.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css',
-  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js',
+  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js', './ui/countries.js',
   './games/torri.js', './games/orbita.js', './games/sentiero.js', './games/nonogram.js', './games/sudoku.js', './games/circuito.js',
   './games/bilancia.js', './games/mosaico.js', './games/somma.js', './games/serie.js', './games/frazioni.js', './games/eco.js',
   './games/duo.js', './games/lampo.js', './games/anagrammi.js', './games/lessico.js', './games/alfabeto.js',

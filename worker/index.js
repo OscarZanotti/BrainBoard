@@ -3,7 +3,7 @@
 import { HttpError, json, fail, redirect, setCookie, clearCookie, getCookie, checkWrite, readJson } from './http.js';
 import { randomToken, sha256hex, sha256b64url, hmacHex, hmacSign, hmacVerify, b64url, fromB64url } from './crypto.js';
 import { authorizeUrl, exchangeCode, verifyIdToken } from './google.js';
-import { checkUsername, checkResult, checkSettings, TERMS_VERSION, MAX_RESULTS_PER_SYNC } from './validate.js';
+import { checkUsername, checkResult, checkSettings, checkCountry, validDay, dayKey, MIN_DAY, GAME_IDS, TERMS_VERSION, MAX_RESULTS_PER_SYNC } from './validate.js';
 
 const SESSION_COOKIE = '__Host-bb_session';
 const PENDING_COOKIE = '__Host-bb_pending';
@@ -57,7 +57,7 @@ async function getSession(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token || token.length !== 43) return null;
   const hash = await sha256hex(token), now = Date.now();
-  const row = await env.DB.prepare(`SELECT s.token_hash, s.expires_at, u.id, u.username, u.settings, u.created_at, u.updated_at, u.last_seen_at, u.terms_version, u.age_confirmed, u.google_hash
+  const row = await env.DB.prepare(`SELECT s.token_hash, s.expires_at, u.id, u.username, u.settings, u.created_at, u.updated_at, u.last_seen_at, u.terms_version, u.age_confirmed, u.google_hash, u.country, u.country_set_at
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`).bind(hash, iso(now)).first();
   if (!row) return null;
   const cookies = [], stmts = [];
@@ -175,8 +175,41 @@ async function getMe(request, env) {
   const s = await getSession(request, env);
   if (!s) return json({ error: 'not_signed_in', pending: Boolean(await readPending(request, env)) }, 401);
   const u = s.user;
-  return json({ id: u.id, username: u.username, settings: parseSettings(u.settings), createdAt: u.created_at,
+  return json({ id: u.id, username: u.username, country: u.country ?? null, settings: parseSettings(u.settings), createdAt: u.created_at,
     termsVersion: u.terms_version, currentTermsVersion: TERMS_VERSION, termsOutdated: u.terms_version !== TERMS_VERSION }, 200, { 'Set-Cookie': s.cookies });
+}
+
+/** Paese facoltativo (consenso revocabile): codice ISO o null = "preferisco non dirlo" */
+async function setCountry(request, env) {
+  checkWrite(request);
+  const s = await requireSession(request, env), body = await readJson(request);
+  if (!('country' in body)) throw new HttpError(400, 'country_invalid');
+  const country = checkCountry(body.country), now = iso();
+  await env.DB.prepare('UPDATE users SET country = ?, country_set_at = ?, updated_at = ? WHERE id = ?').bind(country, country ? now : null, now, s.user.id).run();
+  return json({ country }, 200, { 'Set-Cookie': s.cookies });
+}
+
+/* ---------------- statistiche aggregate per Paese (pubbliche, solo daily, soglia k = 5) ---------------- */
+export const MIN_PLAYERS = 5;
+const median = xs => { const a = xs.slice().sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+const summary = rows => ({ players: rows.length, medianTime: Math.round(median(rows.map(r => r.time)) * 10) / 10, averageAccuracy: Math.round(rows.reduce((t, r) => t + r.accuracy, 0) / rows.length) });
+async function countryStats(request, env, ctx) {
+  const url = new URL(request.url), game = url.searchParams.get('game'), date = url.searchParams.get('date');
+  if (!GAME_IDS.includes(game)) throw new HttpError(400, 'game_invalid');
+  if (!validDay(date) || date < MIN_DAY || date > dayKey(new Date(Date.now() + 86400000))) throw new HttpError(400, 'date_invalid');
+  const cache = globalThis.caches?.default, key = new Request(`${url.origin}/api/stats/countries?game=${game}&date=${date}`);
+  if (cache) { const hit = await cache.match(key); if (hit) return hit; }
+  // una sola sfida giornaliera per utente/gioco/data (indice unico): una riga = un giocatore distinto
+  const rows = (await env.DB.prepare(`SELECT u.country AS country, r.time AS time, r.accuracy AS accuracy FROM results r JOIN users u ON u.id = r.user_id
+    WHERE r.game_id = ? AND r.date = ? AND r.mode = 'daily' AND u.country IS NOT NULL LIMIT 200000`).bind(game, date).all()).results || [];
+  const groups = new Map();
+  for (const r of rows) { if (!groups.has(r.country)) groups.set(r.country, []); groups.get(r.country).push(r); }
+  const countries = [], rest = [];
+  for (const [country, list] of groups) if (list.length >= MIN_PLAYERS) countries.push({ country, ...summary(list) }); else rest.push(...list);
+  countries.sort((a, b) => a.medianTime - b.medianTime || b.players - a.players || (a.country < b.country ? -1 : 1));
+  const res = json({ game, date, minPlayers: MIN_PLAYERS, countries, others: rest.length >= MIN_PLAYERS ? summary(rest) : null }, 200, { 'Cache-Control': 'public, max-age=300' });
+  if (cache) { const p = cache.put(key, res.clone()).catch(() => {}); if (ctx?.waitUntil) ctx.waitUntil(p); }
+  return res;
 }
 
 /** riaccettazione dopo un aggiornamento di termini/informativa */
@@ -251,7 +284,7 @@ async function exportData(request, env) {
   const sessions = (await env.DB.prepare('SELECT created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at').bind(u.id).all()).results || [];
   const data = {
     format: 'brainboard-export-v1', exportedAt: iso(),
-    account: { id: u.id, username: u.username, createdAt: u.created_at, updatedAt: u.updated_at, lastSeenAt: u.last_seen_at, termsVersion: u.terms_version, ageConfirmed: u.age_confirmed === 1, googleIdHash: u.google_hash },
+    account: { id: u.id, username: u.username, country: u.country ?? null, countrySetAt: u.country_set_at ?? null, createdAt: u.created_at, updatedAt: u.updated_at, lastSeenAt: u.last_seen_at, termsVersion: u.terms_version, ageConfirmed: u.age_confirmed === 1, googleIdHash: u.google_hash },
     settings: parseSettings(u.settings),
     results: results.map(r => ({ ...rowToResult(r), receivedAt: r.received_at })),
     sessions: sessions.map(x => ({ createdAt: x.created_at, expiresAt: x.expires_at })),
@@ -289,6 +322,8 @@ const ROUTES = {
   '/api/me': { GET: getMe, DELETE: deleteAccount },
   '/api/me/username': { PUT: changeUsername },
   '/api/me/terms': { POST: acceptTerms },
+  '/api/me/country': { PUT: setCountry },
+  '/api/stats/countries': { GET: countryStats },
   '/api/me/export': { GET: exportData },
   '/api/sync': { POST: sync },
 };

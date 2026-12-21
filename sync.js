@@ -106,7 +106,7 @@ export async function refresh(force = false) {
     meAt = Date.now();
     try {
       const me = await call('GET', 'api/me');
-      view.user = { id: String(me.id), username: String(me.username || ''), termsOutdated: me.termsOutdated === true }; view.pending = false;
+      view.user = { id: String(me.id), username: String(me.username || ''), country: typeof me.country === 'string' ? me.country : null, termsOutdated: me.termsOutdated === true }; view.pending = false;
       link(me);
       changed('state');
       await syncNow();
@@ -218,6 +218,27 @@ export async function changeUsername(username) {
   changed('state');
   return data;
 }
+/** Paese facoltativo: codice ISO o null ("preferisco non dirlo") */
+export async function setCountry(country) {
+  const data = await call('PUT', 'api/me/country', { country: country || null });
+  if (view.user) view.user.country = data.country ?? null;
+  changed('state');
+  return data;
+}
+/** statistiche aggregate per Paese della sfida di un giorno (pubbliche); null se non disponibili */
+const statsCache = new Map();
+export async function countryStats(game, date) {
+  if (view.available !== true) return null;
+  const key = game + '|' + date, hit = statsCache.get(key);
+  if (hit && Date.now() - hit.at < 300000) return hit.data;
+  try {
+    const data = await call('GET', `api/stats/countries?game=${encodeURIComponent(game)}&date=${encodeURIComponent(date)}`);
+    if (statsCache.size > 40) statsCache.clear();
+    statsCache.set(key, { at: Date.now(), data });
+    return data;
+  } catch { return null; }
+}
+
 /** riaccetta termini e informativa aggiornati (versione corrente) */
 export async function acceptTerms() {
   const data = await call('POST', 'api/me/terms', { acceptTerms: true, termsVersion: TERMS_VERSION });

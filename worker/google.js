@@ -11,7 +11,7 @@ export const GOOGLE = Object.freeze({
 export function authorizeUrl({ clientId, redirectUri, state, nonce, challenge }) {
   const u = new URL(GOOGLE.authorize);
   u.search = new URLSearchParams({
-    client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'openid',
+    client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'openid profile', // Google richiede profile o email oltre a openid
     state, nonce, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account',
   }).toString();
   return u.toString();
@@ -44,7 +44,9 @@ async function loadJwks(force = false) {
   return data.keys;
 }
 
-/** verifica firma e claim; restituisce il sub (stringa) o lancia */
+/** verifica firma e claim; restituisce SOLO il sub (stringa) o lancia.
+ *  I claim di profilo (name, picture, given_name, locale, email…) non escono mai da questa funzione:
+ *  non vengono salvati, registrati nei log né restituiti. */
 export async function verifyIdToken(idToken, { clientId, nonce, now = Date.now() }) {
   const { header, payload, signed, signature } = decodeJwt(idToken);
   if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('alg');

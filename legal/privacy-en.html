@@ -70,8 +70,8 @@ nav.toc li{break-inside:avoid}
   <ol>
     <li><strong>You can play without an account.</strong> Then your games and settings stay only on your phone: we can't see them.</li>
     <li><strong>An account is optional</strong> and only saves your progress online so you can pick it up on another device. You can create one if you are <strong>at least 16</strong>.</li>
-    <li><strong>You sign in with Google, but Google does not give us your email.</strong> We only ask for an anonymous code that identifies your Google account, and we store it scrambled into an unreadable fingerprint.</li>
-    <li><strong>We only store:</strong> the username you pick, your game results and your game settings. No real name, photo, location or contacts.</li>
+    <li><strong>You sign in with Google, but we keep only an anonymous code.</strong> Google also sends us your profile name and photo, but we throw them away straight away without saving them. We don't receive your email at all. The code that identifies your account is stored scrambled into an unreadable fingerprint.</li>
+    <li><strong>We only store:</strong> the username you pick, your game results, your settings and, <strong>only if you want</strong>, your country (for anonymous statistics by country, which you can remove at any time). No real name, photo, location or contacts.</li>
     <li><strong>No ads, no tracking, no selling of data.</strong> We use a single technical cookie to keep you signed in (plus two cookies that last a few minutes while you sign in): that is why there is no banner.</li>
     <li><strong>Account data sits in a database inside the European Union</strong>, protected by encryption.</li>
     <li><strong>You're in control:</strong> from your profile you can download all your data or delete your account at any time; deletion is immediate and permanent.</li>
@@ -115,6 +115,7 @@ nav.toc li{break-inside:avoid}
 <tr><td data-label="Data">Local nickname for on-device rankings</td><td data-label="When">If you type one</td><td data-label="Where">Only on your device, never sent</td></tr>
 <tr><td data-label="Data">Fingerprint of your Google identifier (see <a href="#google">§4</a>)</td><td data-label="When">With an account</td><td data-label="Where">Server (EU)</td></tr>
 <tr><td data-label="Data">Username you choose</td><td data-label="When">With an account</td><td data-label="Where">Server (EU)</td></tr>
+<tr><td data-label="Data">Country (2-letter code, e.g. IT), see <a href="#country">§4</a></td><td data-label="When">Only if you choose it in your profile (default: “Prefer not to say”)</td><td data-label="Where">Server (EU)</td></tr>
 <tr><td data-label="Data">Random internal account ID, creation and last-activity dates, accepted terms version, confirmation that you are at least 16</td><td data-label="When">With an account</td><td data-label="Where">Server (EU)</td></tr>
 <tr><td data-label="Data">Sign-in sessions: fingerprint of the session code, start and expiry dates</td><td data-label="When">With an account</td><td data-label="Where">Server (EU)</td></tr>
 <tr><td data-label="Data">Technical network data: IP address, browser and device type, time and address of requests</td><td data-label="When">On every visit, as with any website</td><td data-label="Where">Cloudflare infrastructure (see <a href="#providers">§6</a>)</td></tr>
@@ -123,7 +124,8 @@ nav.toc li{break-inside:avoid}
 
 <h3>What we do NOT collect</h3>
 <ul>
-  <li>Email, first and last name, profile photo, phone number or address book: Google does not send them and we don't ask.</li>
+  <li>Email, phone number or address book: we don't ask for them and Google does not send them. Your Google profile name, photo and language reach the server during sign-in but are discarded immediately, without being stored (see <a href="#google">§4</a>).</li>
+  <li>Nationality or origin: we don't ask for them. Country is optional and is never inferred from your IP address.</li>
   <li>Location, contacts, payment data (BrainBoard is free).</li>
   <li>No advertising, no third-party analytics or statistics service, no social media pixels, no profiling, and no selling or handing over of data.</li>
   <li>No special categories of data (health, opinions, etc.). Game results are not used to assess your abilities or to make any other decision about you.</li>
@@ -137,13 +139,22 @@ nav.toc li{break-inside:avoid}
 <p>The account keeps a copy of your progress on a server so you can find it on other devices. The only sign-in option is a Google account. Here is what happens:</p>
 <ol>
   <li>You tap “Sign in with Google” and go to Google's page, where you enter your credentials. <strong>We never see your password.</strong></li>
-  <li>We ask Google only for the minimum <code>openid</code> permission: we do <strong>not</strong> ask for your email, name or photo, and Google does not give them to us.</li>
+  <li>We ask Google for the <code>openid</code> and <code>profile</code> permissions, the minimum Google allows for this kind of sign-in. With them Google also sends our server your Google profile name, photo and language: the server <strong>discards them immediately</strong>, without storing them or writing them to any log. We don't ask for your email and Google does not send it.</li>
   <li>Google returns a stable identifier for your Google account (the <code>sub</code> field). Our server immediately turns it into a cryptographic fingerprint (HMAC-SHA256 with a secret key that exists only on the server) and keeps <strong>only the fingerprint</strong>. The original identifier is not stored.</li>
   <li>The first time, before the account is created, we ask you to confirm that you are at least 16, to accept the <a href="terms-en.html">terms of use</a> and confirm you have read this notice, and to choose a username. If you stop before that, nothing is created.</li>
   <li>From then on, games are saved on your device first and sent to the server as soon as you are online. Settings follow the most recent change. The first time you sign in on a device that already has games, they are added to your account.</li>
 </ol>
 <p>For the part of sign-in that happens on its own pages, Google acts as an independent controller under its own <a href="https://policies.google.com/privacy?hl=en" rel="noopener">privacy policy</a>: Google will know that you used your account to sign in to BrainBoard.</p>
-<p>Your username is visible to you; there are no public leaderboards today. If usernames ever become visible to others, we will update this notice before doing so.</p>
+<p>Your username is visible to you; there are no public leaderboards with names today. If usernames ever become visible to others, we will update this notice before doing so.</p>
+<h3 id="country">Country (optional)</h3>
+<p>In your profile you can set your country (2-letter code under the ISO 3166 standard, for example IT) or leave “Prefer not to say”, which is the default. We never infer your country from your IP address or in any other way.</p>
+<ul>
+  <li><strong>What it is for:</strong> only to calculate aggregate statistics by country for the daily challenges (number of players, median time, average accuracy).</li>
+  <li><strong>What the public sees:</strong> only overall figures, with no usernames, and only for countries with at least 5 different players in the challenge, so no one can be singled out.</li>
+  <li><strong>Legal basis:</strong> your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time from your profile by choosing “Prefer not to say”, with no consequences for the game or your account; from then on you are no longer counted. Withdrawal does not affect what was done before (Art. 7(3)).</li>
+  <li>Your country is included in the data export and is deleted with your account.</li>
+  <li><strong>Why country and not nationality:</strong> the country you play from is enough for the statistics and is less sensitive. Nationality can reveal, or allow someone to infer, racial or ethnic origin, which the GDPR specially protects (Art. 9): to minimise data (Art. 5(1)(c)) we don't ask for it.</li>
+</ul>
 
 <h2 id="bases">5. Purposes and legal bases</h2>
 <div class="tw"><table>
@@ -151,12 +162,13 @@ nav.toc li{break-inside:avoid}
 <tbody>
 <tr><td data-label="Why">Providing the app and games, saving progress on your device</td><td data-label="Data">Local data; technical network data</td><td data-label="Legal basis">Performance of the service you request (Art. 6(1)(b) GDPR)</td></tr>
 <tr><td data-label="Why">Creating and managing your account, keeping you signed in, syncing results and settings, exporting or deleting data</td><td data-label="Data">Google fingerprint, username, results, settings, sessions, dates</td><td data-label="Legal basis">Performance of the contract/service you request (Art. 6(1)(b))</td></tr>
+<tr><td data-label="Why">Aggregate statistics by country for the daily challenges (see <a href="#country">§4</a>)</td><td data-label="Data">Country, daily challenge results</td><td data-label="Legal basis">Consent (Art. 6(1)(a)), which you can withdraw at any time from your profile</td></tr>
 <tr><td data-label="Why">Protecting the service: preventing unauthorised access, attacks and misuse, checking for offensive usernames, diagnosing errors</td><td data-label="Data">Technical network data, sessions, username</td><td data-label="Legal basis">Legitimate interest in the security of the service and its users (Art. 6(1)(f))</td></tr>
 <tr><td data-label="Why">Showing that you accepted the terms and notice and declared your age</td><td data-label="Data">Accepted version, age confirmation, date</td><td data-label="Legal basis">Performance of the service (Art. 6(1)(b)) and legitimate interest in demonstrating compliance (Art. 6(1)(f), Art. 5(2))</td></tr>
 <tr><td data-label="Why">Responding to requests from authorities or defending legal claims</td><td data-label="Data">Only the data needed</td><td data-label="Legal basis">Legal obligation (Art. 6(1)(c)) or legitimate interest (Art. 6(1)(f))</td></tr>
 </tbody>
 </table></div>
-<p>We do not use data for marketing, advertising or profiling. None of this processing requires your consent; where we rely on legitimate interest you can object (see <a href="#rights">§11</a>).</p>
+<p>We do not use data for marketing, advertising or profiling. Consent is needed only for your country, which is optional; where we rely on legitimate interest you can object (see <a href="#rights">§11</a>).</p>
 
 <h2 id="providers">6. Providers and transfers outside the EU</h2>
 <p>We do not sell or hand over data to anyone. We use two providers:</p>
@@ -180,6 +192,8 @@ nav.toc li{break-inside:avoid}
 <tbody>
 <tr><td data-label="Data">Data on your device (with or without an account)</td><td data-label="Period">Until you delete it from your profile or browser</td></tr>
 <tr><td data-label="Data">Account, username, settings and results on the server</td><td data-label="Period">Until you delete your account. Deletion of all rows is immediate and permanent</td></tr>
+<tr><td data-label="Data">Country</td><td data-label="Period">Until you choose “Prefer not to say” or delete your account. Published statistics are only overall figures and contain no personal data</td></tr>
+<tr><td data-label="Data">Google profile name, photo and language</td><td data-label="Period">Not kept: discarded during sign-in</td></tr>
 <tr><td data-label="Data">Inactive accounts</td><td data-label="Period">If you don't use your account on any device for 24 months, it is deleted automatically with all its data. We can't warn you first because we don't know your email; the data on your device stays</td></tr>
 <tr><td data-label="Data">Sign-in sessions</td><td data-label="Period">90 days from the last renewal, or until you sign out</td></tr>
 <tr><td data-label="Data">Temporary Google sign-in data</td><td data-label="Period">At most 10 minutes (pending registration: 15 minutes)</td></tr>
@@ -224,7 +238,8 @@ nav.toc li{break-inside:avoid}
 <p>You have the right to:</p>
 <ul>
   <li><strong>access</strong> and <strong>portability</strong> (Arts. 15 and 20): in your profile, “Export my data” instantly downloads a JSON file with everything the server holds about you;</li>
-  <li><strong>rectification</strong> (Art. 16): you can change your username in your profile;</li>
+  <li><strong>rectification</strong> (Art. 16): you can change your username and country in your profile;</li>
+  <li><strong>withdraw consent</strong> (Art. 7(3)): for your country, choose “Prefer not to say” in your profile;</li>
   <li><strong>erasure</strong> (Art. 17): in your profile, “Delete account” immediately and permanently deletes your account, sessions and results from the server. The data on your device stays until you delete it from your profile;</li>
   <li><strong>restriction</strong> (Art. 18) and <strong>objection</strong> (Art. 21) to processing based on legitimate interest;</li>
   <li>not be subject to decisions based solely on automated processing (Art. 22): BrainBoard makes none.</li>
@@ -239,7 +254,7 @@ nav.toc li{break-inside:avoid}
 <h3>California (CCPA/CPRA) and other US states</h3>
 <p>Given the nature of the project, the controller does not currently fall within the businesses subject to the California Consumer Privacy Act as amended by the California Privacy Rights Act; we give you this information anyway:</p>
 <ul>
-  <li>Categories collected in the last 12 months: identifiers (Google ID fingerprint, username, internal ID, IP address in technical logs), internet activity information (technical request data) and app usage data (results and settings). Sources: you and your device; Google for the identifier. Purposes: those in <a href="#bases">§5</a>. Retention: <a href="#retention">§7</a>.</li>
+  <li>Categories collected in the last 12 months: identifiers (Google ID fingerprint, username, internal ID, IP address in technical logs), internet activity information (technical request data), app usage data (results and settings) and, if you provide it, your country. Google profile name and photo are received but discarded immediately. Sources: you and your device; Google for the identifier. Purposes: those in <a href="#bases">§5</a>. Retention: <a href="#retention">§7</a>.</li>
   <li><strong>We do not sell or share</strong> personal information (including “sharing” for cross-context behavioural advertising) and have not done so in the last 12 months, including that of minors under 16. We do not use sensitive personal information.</li>
   <li>You can ask to know, correct and delete your data (mostly directly in the app) and you will not be discriminated against for doing so.</li>
 </ul>
@@ -248,7 +263,7 @@ nav.toc li{break-inside:avoid}
 
 <h2 id="other">14. Other information</h2>
 <ul>
-  <li><strong>Providing data is optional.</strong> The only consequence of not providing it is that you can't use an account; the game stays complete.</li>
+  <li><strong>Providing data is optional.</strong> The only consequence of not providing it is that you can't use an account (or, for your country, that you are not counted in the statistics by country); the game stays complete.</li>
   <li><strong>No automated decision-making</strong> and no profiling.</li>
   <li>Account data does not come from other sources, apart from the identifier Google gives us when you sign in (Art. 14 GDPR).</li>
   <li>The app's code is public: anyone can check what it does.</li>

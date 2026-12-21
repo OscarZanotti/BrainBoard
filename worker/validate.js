@@ -1,5 +1,6 @@
 // Validazione stretta di tutto ciò che arriva dal client.
 import { HttpError } from './http.js';
+import { COUNTRY_CODES } from './countries.js';
 
 export const GAME_IDS = Object.freeze(['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico',
   'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto']);
@@ -31,15 +32,24 @@ export function checkUsername(value) {
   return name;
 }
 
+/* ---------------- Paese (facoltativo) ---------------- */
+/** null = "preferisco non dirlo"; altrimenti un codice ISO 3166-1 alpha-2 assegnato (maiuscolo) */
+export function checkCountry(value) {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !/^[A-Za-z]{2}$/.test(value) || !COUNTRY_CODES.includes(value.toUpperCase())) throw new HttpError(400, 'country_invalid');
+  return value.toUpperCase();
+}
+
 /* ---------------- date ---------------- */
 const pad = n => String(n).padStart(2, '0');
-const dayKey = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-function validDay(text) {
+export const dayKey = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+export function validDay(text) {
   if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const d = new Date(text + 'T12:00:00Z');
   return Number.isFinite(+d) && dayKey(d) === text;
 }
-const MIN_DAY = '2020-01-01', MIN_INSTANT = Date.parse('2020-01-01T00:00:00Z');
+export const MIN_DAY = '2020-01-01';
+const MIN_INSTANT = Date.parse('2020-01-01T00:00:00Z');
 
 /* ---------------- risultati ---------------- */
 const isInt = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;

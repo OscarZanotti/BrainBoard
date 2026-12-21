@@ -24,7 +24,8 @@ import { initAudio, updateAudio, feedback } from './audio.js';
 import { MATERIALS, applyMaterial } from './ui/materials.js';
 import { setMaterial, canDraw } from './ui/kit.js';
 import { decorate } from './ui/shell-draw.js';
-import { initSync, account, refresh, login, register, changeUsername, logout, deleteAccount, acceptTerms, exportUrl, USERNAME_RE } from './sync.js';
+import { initSync, account, refresh, login, register, changeUsername, logout, deleteAccount, acceptTerms, setCountry, countryStats, exportUrl, USERNAME_RE } from './sync.js';
+import { countryName, countryOptions } from './ui/countries.js';
 
 const categories = [
   { id: 'logica', title: 'Logica', short: 'Logica', lobe: 'lobo frontale', subtitle: 'Ragiona e deduci', games: [torri, orbita, circuito, bilancia] },
@@ -195,7 +196,7 @@ function renderPractice(g) {
     ? `<p class="done-line"><svg data-ink="check" data-area="${c.id}" data-seed="${g.id}" aria-hidden="true" focusable="false"></svg><span>fatta in ${fmt(d.time)}<small>${d.errors ? plural(d.errors, 'errore', 'errori') : 'nessun errore'} · ${pct(d.accuracy)}</small></span></p>${word('rivedi', `data-result="${esc(d.id)}" data-game="${g.id}" aria-label="Rivedi il risultato della sfida di oggi"`, 'small')}`
     : `${word('Gioca la sfida', `data-play="${g.id}" data-mode="daily" data-date="${today}" data-seed="gioca"`, 'big')}<span class="psub aside">livello normale, uguale per tutti oggi</span>`;
   const lv = Object.keys(levels).map(k => word(levelWord[k], `data-box data-play="${g.id}" data-mode="practice" data-difficulty="${k}" aria-label="Allenati a livello ${levelWord[k]}"`)).join('');
-  const cells = [[st.all.completed, st.all.completed === 1 ? 'partita' : 'partite'], [fmt(st.daily.bestTime), 'migliore'], [fmt(st.daily.averageTime), 'media'], [pct(st.all.averageAccuracy), 'correttezza']]
+  const cells = [[st.all.completed, st.all.completed === 1 ? 'partita' : 'partite'], [fmt(st.daily.bestTime), 'migliore'], [fmt(st.daily.averageTime), 'media'], [pct(st.all.averageAccuracy), 'esatte']]
     .map(([v, k]) => `<div class="stat"><b>${esc(v)}</b><span>${k}</span></div>`).join('');
   const played = st.last.filter(Boolean).length;
   const trainRows = st.byLevel.map(l => `<li><span class="lv">${levelWord[l.k]}</span><span>${l.completed ? plural(l.completed, 'partita', 'partite') : 'mai giocato'}</span><span class="t">${l.completed ? 'record ' + fmt(l.bestTime) : ''}</span></li>`).join('');
@@ -207,6 +208,7 @@ function renderPractice(g) {
   <div class="today-play">${todayPart}</div>
   <h2 class="h2">Allenati</h2>
   <div class="levels" role="group" aria-label="Livello di allenamento">${lv}</div>
+  <div class="world" id="world-box" hidden></div>
   ${rule('b' + g.id)}
   <h2 class="h2">Statistiche <small>tutte le partite</small></h2>
   <div class="stats" data-ink="table" data-cols="4">${cells}</div>
@@ -397,6 +399,8 @@ function accountSection(errorRoute) {
   <h2 class="h2" id="account">Account <small>salvato online</small></h2>${terms}
   <form class="nametag" id="account-form" data-ink="box" data-seed="account" novalidate><label for="account-name">nome utente</label><span class="name-row"><input id="account-name" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u.username)}" aria-describedby="account-msg"><button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button></span></form>
   <p class="note" id="account-msg" role="status" aria-live="polite"></p>
+  <label class="field wide country-field"><span>Il tuo Paese (facoltativo)</span><select id="account-country" aria-describedby="country-note"><option value="">Preferisco non dirlo</option>${countryOptions().map(([c, n]) => `<option value="${c}"${u.country === c ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+  <p class="caption" id="country-note">Serve solo per le statistiche per Paese, mostrate in forma aggregata e solo con almeno 5 giocatori. Puoi toglierlo quando vuoi.</p>
   <p class="body" id="sync-line">${esc(syncLine(a))}</p>
   <div class="row-words left">${word('esporta i miei dati', 'data-account="export"', 'small')}${word('esci', 'data-account="logout"', 'small')}${word('elimina account', `data-account="delete-open" aria-expanded="${deleteOpen}" aria-controls="delete-form"`, 'small')}</div>
   ${deleteOpen ? `<form class="danger-box" id="delete-form" data-ink="box" data-seed="elimina" novalidate>
@@ -419,6 +423,23 @@ function deviceSection() {
     <p class="body">${online ? 'Prima esci dall\'account: <b>l\'account e i dati salvati online restano</b> e li ritrovi accedendo di nuovo.' : 'Se hai un account, i dati salvati online restano.'}</p>
     <div class="row-words left"><button type="button" class="word small danger" data-ink="ring" data-color="var(--red)" data-device="clear-confirm"><span class="word-t">cancella tutto</span></button>${word('annulla', 'data-device="clear-close"', 'small')}</div>
   </div>` : ''}`;
+}
+/** «Oggi nel mondo»: tempi mediani per Paese della sfida di oggi (solo dati aggregati, ≥ 5 giocatori) */
+let worldToken = 0;
+async function fillWorld(gameId) {
+  const token = ++worldToken, date = dateKey();
+  if (!games.some(g => g.id === gameId) || account().available !== true) return;
+  const data = await countryStats(gameId, date);
+  const box = app.querySelector('#world-box');
+  if (token !== worldToken || !box || pageView !== 'practice' || !data) return;
+  const rows = [...(data.countries || []).map(c => ({ ...c, label: countryName(c.country) || c.country })), ...(data.others ? [{ ...data.others, label: 'altri Paesi' }] : [])];
+  if (!rows.length) return;
+  const mine = account().user?.country;
+  box.innerHTML = `<span class="tape" aria-hidden="true"></span><h2 class="h2">Oggi nel mondo <small>tempo mediano della sfida</small></h2>
+    <ol class="world-list">${rows.slice(0, 8).map(r => `<li${r.country && r.country === mine ? ' class="mine"' : ''}><span class="wc">${esc(r.label)}${r.country && r.country === mine ? ' <i>(il tuo Paese)</i>' : ''}</span><span class="wt">${fmt(r.medianTime)}</span><span class="wp">${plural(r.players, 'giocatore', 'giocatori')} · ${pct(r.averageAccuracy)}</span></li>`).join('')}</ol>
+    <p class="caption">solo Paesi con almeno ${count(data.minPlayers)} giocatori; nessun nome</p>`;
+  box.hidden = false; box.setAttribute('data-ink', 'box'); box.setAttribute('data-seed', 'mondo');
+  if (canDraw()) decorate(box, M, { animate: motionAllowed() });
 }
 async function clearDevice() {
   if (account().user) { try { await logout(); } catch { /* offline: il cookie scadrà da solo; si cancella comunque il locale */ } }
@@ -539,6 +560,7 @@ function render(opts = {}) {
   book?.classList?.toggle('playing', page === 'play');
   markTab(viewTab(page, parts));
   bindPage(page);
+  if (page === 'practice') fillWorld(parts[1]);
   if ((page === 'profile' || page === 'account-new') && changed && !opts.still) { deleteOpen = false; clearOpen = false; refresh(); }
   const intro = page === 'home' && firstRender && motionAllowed() && canDraw();
   if (canDraw()) {
@@ -571,6 +593,13 @@ function bindPage(page) {
     app.querySelector('#profile-form')?.addEventListener('submit', e => { e.preventDefault(); setProfile(app.querySelector('#profile-name').value); notify('Nome salvato'); rerender(); });
     app.querySelector('#account-form')?.addEventListener('submit', e => { e.preventDefault(); submitUsername(); });
     app.querySelector('#delete-form')?.addEventListener('submit', e => { e.preventDefault(); submitDelete(); });
+    app.querySelector('#account-country')?.addEventListener('change', e => {
+      const value = e.target.value || null;
+      busy(async () => {
+        try { await setCountry(value); notify(value ? 'Paese salvato: ' + countryName(value) : 'Paese tolto'); }
+        catch (err) { notify(accountError(err)); rerender(); }
+      });
+    });
     for (const type of ['mode', 'period', 'difficulty']) app.querySelector('#analytics-' + type)?.addEventListener('change', e => { analyticsOpts[type] = e.target.value; rerender(); app.querySelector('#analytics-' + type)?.focus?.({ preventScroll: true }); });
   }
   if (page === 'account-new') app.querySelector('#signup-form')?.addEventListener('submit', e => { e.preventDefault(); submitSignup(); });

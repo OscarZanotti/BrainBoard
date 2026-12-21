@@ -36,6 +36,9 @@ Le pagine evidenziano i segnaposto in giallo: un controllo veloce prima del merg
 11. **Licenza del codice**: i termini rinviano alla licenza «indicata nel repository», ma oggi nel repository non c'è un file `LICENSE`. Decidere la licenza o togliere il rinvio.
 12. **Lingua prevalente**: dichiarata l'italiana. Confermare.
 
+13. **Scope Google `openid profile`** (Google non consente il solo `openid` per questo flusso): nome, foto e lingua arrivano al server e sono scartati subito. Verificare che la descrizione basti e che la schermata di consenso Google non dichiari usi diversi.
+14. **Paese facoltativo con consenso (art. 6.1.a)**: statistiche pubbliche solo aggregate e con soglia minima di 5 giocatori distinti. Verificare che la soglia sia sufficiente a evitare la reidentificazione (Paesi piccoli, sfide con pochi giocatori, confronti tra giorni diversi) e che la formula del consenso nel profilo sia libera, specifica e informata (art. 7, art. 4.11). Scelta motivata: Paese e non nazionalità (art. 5.1.c, art. 9).
+
 ## 3. Impegni presi nelle pagine che il codice/processo deve rispettare
 
 Verificare prima del rilascio (alcuni non sono ancora implementati o sono solo procedure):
@@ -48,6 +51,8 @@ Verificare prima del rilascio (alcuni non sono ancora implementati o sono solo p
 - **Observability/Workers Logs**: le pagine dicono che i dati tecnici restano nei sistemi Cloudflare per poco tempo e non sono usati per altro. Se si attivano Workers Logs/Logpush o analytics, aggiornare l'informativa (retention, finalità).
 - **Nessun dato personale nei log applicativi** (`console.*`): mantenere così.
 - Link a privacy e termini nella PWA (profilo, schermata di registrazione) e nella **schermata di consenso OAuth di Google** (URL pubblici `/legal/privacy-en.html` o `-it`, `/legal/terms-en.html` o `termini-it`).
+- **Login Google**: nome, foto e lingua (`name`, `picture`, `locale` dell'`id_token`) non devono essere salvati, loggati né restituiti al client; si usa solo `sub` → HMAC.
+- **Paese**: selettore nel Profilo con default «Preferisco non dirlo», testo di consenso accanto (finalità + link a `privacy-*.html#paese` / `#country`), mai dedotto da IP o `cf.country`; incluso in `/api/me/export`; cancellato con l'account; statistiche pubbliche senza nomi e solo con ≥ 5 giocatori distinti per Paese/sfida; revoca = smetti di essere conteggiato.
 - Procedura per le richieste via email: identificare l'utente tramite nome utente + conferma dall'app; risposta entro 1 mese.
 
 ## 4. Fonti consultate (21/12/2026)

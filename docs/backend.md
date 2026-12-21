@@ -5,7 +5,7 @@
 | | Stato |
 | --- | --- |
 | Worker `worker/` (API, OAuth Google, sessioni, sync, export, eliminazione, cron) | Implementato. Test Node con D1 finto e Google finto (`tests/worker-v5.mjs`); giro reale con `wrangler dev` + D1 locale (v4.176) su health, start OAuth, callback errato, `/api/me`, termini, CSRF, sync, nome utente, export, cron, delete |
-| Migrazione `migrations/0001_init.sql` | Implementata; applicata solo a D1 **locale** (`wrangler d1 migrations apply --local`) |
+| Migrazioni `migrations/0001_init.sql`, `0002_country.sql` | Implementate; applicate a D1 **locale** con `wrangler` e nei test Node (node:sqlite) |
 | PWA `sync.js` + sezione Account nel Profilo + `#account-new` | Implementate; test contro il vero Worker (`tests/sync-v5.mjs`); screenshot Chromium 390×844 e 360×640 con API simulata |
 | Login reale con Google, D1 remoto in UE, cron su Cloudflare | **Non verificati** (servono le risorse del proprietario) |
 | Informative `legal/` | Scritte (IT/EN, versione 2026-12-21), da completare con i dati del titolare e far rivedere a un legale (vedi `legal/README.md`) |
@@ -16,7 +16,8 @@ Questo documento è la specifica: codice, informative legali e test devono resta
 
 1. **L'account è facoltativo.** Senza accesso tutto funziona come oggi, solo sul dispositivo (localStorage). Senza API (GitHub Pages, `python -m http.server`, offline) la sezione Account non compare.
 2. **Offline-first.** Ogni partita si salva prima sul dispositivo; se c'è un account, viene inviata al server appena possibile (coda locale). Il server è una copia sincronizzata, non un requisito per giocare.
-3. **Minimizzazione.** Il server non conosce email, nome reale, foto o contatti. Da Google si chiede solo lo scope `openid` e si usa solo l'identificativo stabile `sub`, salvato **solo come impronta HMAC** (non reversibile senza la chiave segreta del server).
+3. **Minimizzazione.** Il server non conosce email, nome reale, foto o contatti. Da Google si chiede lo scope `openid profile` (Google richiede `profile` o `email` oltre a `openid`; `profile` è il minimo) e si usa solo l'identificativo stabile `sub`, salvato **solo come impronta HMAC** (non reversibile senza la chiave segreta del server). Nome, foto, lingua e ogni altro claim dell'`id_token` sono scartati subito dopo la verifica: mai salvati, mai registrati nei log, mai restituiti (test dedicato).
+7. **Paese facoltativo.** L'utente può indicare il proprio Paese di residenza (ISO 3166-1 alpha-2) per le statistiche aggregate per Paese; di default "preferisco non dirlo". Mai dedotto da IP o header di Cloudflare.
 4. **Nessun tracciamento.** Niente pubblicità, niente analytics di terze parti, niente profilazione. Solo **tre cookie tecnici** di prima parte, tutti `HttpOnly; Secure; SameSite=Lax; Path=/` (esenti da consenso, art. 5(3) direttiva ePrivacy / art. 122 Codice privacy): nessun banner.
    - `__Host-bb_session` — sessione, 90 giorni (rinnovo scorrevole);
    - `__Host-bb_oauth` — lega lo `state` del login a questo browser, 10 minuti;
@@ -64,6 +65,10 @@ CREATE INDEX results_daily ON results (game_id, date, mode);
 CREATE UNIQUE INDEX results_daily_unique ON results (user_id, game_id, date) WHERE mode = 'daily';
 CREATE TABLE oauth_states (state PRIMARY KEY, code_verifier, nonce, return_to, created_at);
 -- più indici su sessions(user_id), sessions(expires_at), oauth_states(created_at), users(last_seen_at)
+
+-- 0002_country.sql
+ALTER TABLE users ADD COLUMN country TEXT NULL;        -- ISO 3166-1 alpha-2 (lista dei 249 codici nel Worker); NULL = non indicato
+ALTER TABLE users ADD COLUMN country_set_at TEXT NULL; -- istante della scelta (prova del consenso); NULL se revocato
 ```
 
 Regole: `PRAGMA foreign_keys` attivo (D1 lo applica; il Worker cancella comunque esplicitamente risultati e sessioni prima dell'utente); una sfida giornaliera per utente/gioco/data (indice unico parziale), coerente con la regola locale; nomi utente riservati (admin, brainboard, support, ospite, …, anche con cifre/punti) e offensivi evidenti (lista IT/EN, anche con sostituzioni tipo `0→o`) rifiutati — non è una moderazione completa.
@@ -75,7 +80,7 @@ Regole: `PRAGMA foreign_keys` attivo (D1 lo applica; il Worker cancella comunque
 ## 4. Accesso con Google (OpenID Connect, Authorization Code + PKCE)
 
 1. `GET /api/auth/google/start?return=/#profile` → `state` (256 bit), `nonce` (256 bit), `code_verifier` (384 bit) salvati in `oauth_states`; cookie `__Host-bb_oauth = state` (10 min); redirect a Google con `scope=openid`, `prompt=select_account`, `code_challenge` S256. `return` accetta solo `/` o `/#…` (niente open redirect).
-2. `GET /api/auth/google/callback?code&state` → consuma `state` (DELETE … RETURNING, uso singolo, ≤ 10 min) e richiede che coincida con il cookie `__Host-bb_oauth` (contro il login CSRF); scambia il codice (client secret + verifier); **verifica l'`id_token`**: `alg` = RS256 e `kid` noto, firma con le chiavi JWKS di Google (cache con `max-age`, ricarica a una rotazione), `iss` ∈ {`https://accounts.google.com`, `accounts.google.com`}, `aud` = client id (se array: deve contenerlo e `azp` = client id), `exp` (tolleranza 60 s), `iat` non nel futuro, `nonce`, `sub` presente. Qualsiasi errore → redirect a `/#profile/errore-accesso` senza dettagli.
+2. (lo scope è `openid profile`) `GET /api/auth/google/callback?code&state` → consuma `state` (DELETE … RETURNING, uso singolo, ≤ 10 min) e richiede che coincida con il cookie `__Host-bb_oauth` (contro il login CSRF); scambia il codice (client secret + verifier); **verifica l'`id_token`**: `alg` = RS256 e `kid` noto, firma con le chiavi JWKS di Google (cache con `max-age`, ricarica a una rotazione), `iss` ∈ {`https://accounts.google.com`, `accounts.google.com`}, `aud` = client id (se array: deve contenerlo e `azp` = client id), `exp` (tolleranza 60 s), `iat` non nel futuro, `nonce`, `sub` presente. Qualsiasi errore → redirect a `/#profile/errore-accesso` senza dettagli.
 3. Calcola `google_hash`. Se l'utente esiste: aggiorna `last_seen_at`, crea la sessione, torna a `return`. Se non esiste: **nessuna riga**; cookie `__Host-bb_pending` = payload `{h: google_hash, e: scadenza}` firmato HMAC (chiave `ID_PEPPER`, dominio separato `pending-v1|…`, base64url canonico), 15 minuti, e redirect a `/#account-new`. Lì l'utente conferma "ho almeno 16 anni", accetta termini e informativa (link) e sceglie il nome utente; `POST /api/account` crea la riga `users` con `terms_version` = `2026-12-21`.
 4. Cookie di sessione: `__Host-bb_session` (HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 90 giorni). Token casuale 256 bit; nel DB solo SHA-256. Rinnovo scorrevole al massimo una volta al giorno.
 5. `POST /api/auth/logout` elimina la sessione e cancella i cookie.
@@ -90,7 +95,9 @@ Protezioni: le scritture sono solo `POST/PUT/DELETE` con `Content-Type: applicat
 | `GET /api/auth/google/start` | inizio login |
 | `GET /api/auth/google/callback` | ritorno da Google |
 | `POST /api/account` | `{ ageConfirmed:true, acceptTerms:true, termsVersion, username }` → crea l'account (201) e la sessione |
-| `GET /api/me` | `{ id, username, settings, createdAt, termsVersion, currentTermsVersion, termsOutdated }`; 401 `{ error, pending }` |
+| `GET /api/me` | `{ id, username, country, settings, createdAt, termsVersion, currentTermsVersion, termsOutdated }`; 401 `{ error, pending }` |
+| `PUT /api/me/country` | `{ country: "IT" \| null }` → Paese facoltativo (codice ISO 3166-1 alpha-2 assegnato; `null` = preferisco non dirlo, revoca il consenso) |
+| `GET /api/stats/countries?game=<id>&date=<YYYY-MM-DD>` | pubblico, solo sfide `daily`, solo aggregati: `{ game, date, minPlayers: 5, countries:[{country, players, medianTime, averageAccuracy}], others }`. Solo i Paesi con **≥ 5 giocatori distinti** quel giorno/gioco; gli altri confluiscono in `others` ("altri Paesi") solo se anche quel gruppo ha ≥ 5, altrimenti omessi. Giocatori senza Paese esclusi. Nessun nome utente né identificativo. `Cache-Control: public, max-age=300` (+ Cache API di Cloudflare) |
 | `PUT /api/me/username` | `{ username }` → cambia nome utente (unico, senza distinzione di maiuscole) |
 | `POST /api/me/terms` | `{ acceptTerms:true, termsVersion }` → riaccetta termini/informativa aggiornati |
 | `POST /api/sync` | `{ results?, settings?, since? }` → `{ accepted, rejected[{id,reason}], adjusted[{id,mode}], results[], cursor, more, settings }` |
@@ -109,6 +116,7 @@ Validazione dei risultati lato server: `id` `[A-Za-z0-9_-]{1,80}`; `gameId` tra 
 - Profilo → "Dati su questo dispositivo" → **"Cancella i dati da questo dispositivo"** (visibile anche senza account, con conferma): se c'è una sessione esegue prima il logout, poi `clearDeviceData()` di `data.js` rimuove solo le chiavi `brainboard:*` (risultati, impostazioni, profilo, coda di sincronizzazione). L'account sul server e i suoi dati restano.
 - `logout` lascia i dati sul dispositivo e il collegamento (la coda andrà allo stesso account). "Elimina account" chiede di digitare il nome utente, cancella sul server e azzera il collegamento; i dati locali restano.
 - Se `/api/me` segnala `termsOutdated`, il profilo mostra "Termini aggiornati" con i link e il pulsante "accetto i nuovi termini" (`POST /api/me/terms`). La sincronizzazione nel frattempo continua (scelta prudente da confermare col legale: in alternativa si può sospendere il sync finché non si riaccetta).
+- Paese: nel Profilo (sezione Account, solo con accesso) il selettore "Il tuo Paese (facoltativo)" con i nomi in italiano (`Intl.DisplayNames`, codice come riserva; lista in `ui/countries.js`, identica a `worker/countries.js`) e "Preferisco non dirlo". Nella pagina del gioco, se l'API risponde con dati, il riquadro "Oggi nel mondo" mostra i Paesi (tempo mediano, giocatori, correttezza media) col proprio Paese evidenziato; senza dati non compare nulla. Le statistiche usano il Paese attuale dell'utente, anche per sfide passate.
 - Il service worker non mette mai in cache `/api/*` (network only, anche per le navigazioni del login).
 
 ## 7. Privacy e conformità (UE e resto del mondo)
@@ -116,9 +124,10 @@ Validazione dei risultati lato server: `id` `[A-Za-z0-9_-]{1,80}`; `gameId` tra 
 | Tema | Scelta |
 | --- | --- |
 | Titolare | Il proprietario del progetto (nome e contatto da completare in `legal/`) |
-| Dati trattati | impronta dell'ID Google, nome utente, risultati, impostazioni, versione dei termini, conferma 16+, date di creazione/modifica/ultimo uso, impronte delle sessioni; log tecnici Cloudflare (IP, user agent) per sicurezza |
+| Dati trattati | impronta dell'ID Google, nome utente, Paese (facoltativo), risultati, impostazioni, versione dei termini, conferma 16+, date di creazione/modifica/ultimo uso, impronte delle sessioni; log tecnici Cloudflare (IP, user agent) per sicurezza |
 | Dati NON trattati | email, nome reale, foto, posizione, contatti, pubblicità, profilazione |
-| Base giuridica | esecuzione del servizio richiesto (art. 6.1.b GDPR) per account e sincronizzazione; legittimo interesse (art. 6.1.f) per sicurezza e prevenzione abusi |
+| Base giuridica | esecuzione del servizio richiesto (art. 6.1.b GDPR) per account e sincronizzazione; legittimo interesse (art. 6.1.f) per sicurezza e prevenzione abusi; **consenso (art. 6.1.a) per il Paese**, facoltativo e revocabile in qualsiasi momento dal profilo ("Preferisco non dirlo" cancella Paese e data del consenso) |
+| Paese | scelto dall'utente, mai dedotto da IP, `CF-IPCountry` o altri header; usato solo per statistiche aggregate con soglia minima di 5 giocatori distinti per Paese/gioco/giorno; incluso nell'export |
 | Età | account solo da 16 anni (dichiarazione); sotto: gioco completo senza account. 16 è la soglia massima dell'art. 8 GDPR (in Italia la soglia è 14, art. 2-quinquies Codice privacy) e supera i 13 anni della COPPA statunitense |
 | Responsabili / fornitori | Cloudflare (hosting, database UE), Google (solo autenticazione) |
 | Trasferimenti extra UE | database in UE; Cloudflare e Google possono trattare dati tecnici fuori dall'UE con le garanzie dei loro accordi (EU-US Data Privacy Framework / clausole contrattuali standard) |
@@ -147,7 +156,8 @@ Senza questi passi il codice resta inattivo: `GET /api/health` risponde `auth:fa
 
 ## 10. Rischi e limiti noti
 
-- **Scope solo `openid`:** la documentazione Google indica di aggiungere `profile` o `email`; nella pratica `openid` da solo restituisce un `id_token` con `sub`, ma va verificato con il client reale. Se Google lo rifiutasse, aggiungere uno scope significa ricevere dati in più (che il Worker comunque ignora): decisione del proprietario e aggiornamento dell'informativa.
+- **Scope `openid profile`:** Google invia nell'`id_token` anche nome, foto e lingua; il Worker li scarta (mai salvati/loggati/restituiti, test dedicato) ma transitano comunque nel Worker: l'informativa deve dirlo. Schermata di consenso Google: dichiarare solo `openid` e `profile`.
+- Statistiche per Paese: con soglia k = 5 un Paese piccolo resta comunque riconoscibile se i suoi giocatori si conoscono tra loro; i dati esposti sono solo mediane/medie, mai valori individuali. Risultati dichiarati dal client (non adatti a gare).
 - Nessun rate limiting applicativo (vedi §9.5); `oauth_states` può crescere sotto abuso fino alla pulizia.
 - I risultati sono dichiarati dal client: adatti alle statistiche personali, **non** a classifiche competitive (servirà validazione server, roadmap B).
 - Moderazione dei nomi utente minima (lista di parole); i nomi oggi sono visibili solo al proprietario dell'account.

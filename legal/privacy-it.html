@@ -70,8 +70,8 @@ nav.toc li{break-inside:avoid}
   <ol>
     <li><strong>Puoi giocare senza account.</strong> In quel caso partite e impostazioni restano solo sul tuo telefono: noi non le vediamo.</li>
     <li><strong>L'account è facoltativo</strong> e serve solo a salvare i progressi online e ritrovarli su un altro dispositivo. Puoi aprirlo se hai <strong>almeno 16 anni</strong>.</li>
-    <li><strong>Accedi con Google, ma Google non ci dà la tua email.</strong> Chiediamo solo un codice anonimo che identifica il tuo account Google e lo salviamo trasformato in un'impronta illeggibile.</li>
-    <li><strong>Salviamo solo:</strong> il nome utente che scegli, i risultati delle partite e le impostazioni del gioco. Niente nome vero, foto, posizione, contatti.</li>
+    <li><strong>Accedi con Google, ma teniamo solo un codice anonimo.</strong> Google ci manda anche il nome e la foto del tuo profilo, ma li buttiamo via subito senza salvarli. L'email non la riceviamo proprio. Il codice che identifica il tuo account lo salviamo trasformato in un'impronta illeggibile.</li>
+    <li><strong>Salviamo solo:</strong> il nome utente che scegli, i risultati delle partite, le impostazioni e, <strong>solo se vuoi</strong>, il tuo Paese (per statistiche anonime per Paese, che puoi togliere quando vuoi). Niente nome vero, foto, posizione, contatti.</li>
     <li><strong>Niente pubblicità, niente tracciamento, niente vendita di dati.</strong> Usiamo un solo cookie tecnico per tenerti collegato (più due cookie di pochi minuti durante l'accesso): per questo non vedi banner.</li>
     <li><strong>I dati dell'account sono in un database nell'Unione europea</strong>, protetti da cifratura.</li>
     <li><strong>Decidi tu:</strong> dal profilo puoi scaricare tutti i tuoi dati o cancellare l'account in qualunque momento; la cancellazione è immediata e definitiva.</li>
@@ -115,6 +115,7 @@ nav.toc li{break-inside:avoid}
 <tr><td data-label="Dato">Soprannome locale per le classifiche del dispositivo</td><td data-label="Quando">Se lo scrivi</td><td data-label="Dove">Solo sul tuo dispositivo, mai inviato</td></tr>
 <tr><td data-label="Dato">Impronta dell'identificativo Google (vedi <a href="#google">§4</a>)</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
 <tr><td data-label="Dato">Nome utente scelto da te</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
+<tr><td data-label="Dato">Paese (codice di 2 lettere, es. IT), vedi <a href="#paese">§4</a></td><td data-label="Quando">Solo se lo scegli nel profilo (predefinito: «Preferisco non dirlo»)</td><td data-label="Dove">Server (UE)</td></tr>
 <tr><td data-label="Dato">Identificativo interno casuale dell'account, date di creazione e ultima attività, versione dei termini accettata, conferma di avere almeno 16 anni</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
 <tr><td data-label="Dato">Sessioni di accesso: impronta del codice di sessione, data di inizio e di scadenza</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
 <tr><td data-label="Dato">Dati tecnici di rete: indirizzo IP, tipo di browser e dispositivo, orario e indirizzo delle richieste</td><td data-label="Quando">A ogni visita, come per qualunque sito</td><td data-label="Dove">Infrastruttura Cloudflare (vedi <a href="#fornitori">§6</a>)</td></tr>
@@ -123,7 +124,8 @@ nav.toc li{break-inside:avoid}
 
 <h3>Cosa NON raccogliamo</h3>
 <ul>
-  <li>Email, nome e cognome, foto del profilo, numero di telefono o rubrica: Google non ce li invia e noi non li chiediamo.</li>
+  <li>Email, numero di telefono o rubrica: non li chiediamo e Google non ce li invia. Nome, foto e lingua del profilo Google arrivano al server durante l'accesso ma vengono scartati subito, senza essere salvati (vedi <a href="#google">§4</a>).</li>
+  <li>Nazionalità o origine: non le chiediamo. Il Paese è facoltativo e non viene mai dedotto dall'indirizzo IP.</li>
   <li>Posizione geografica, contatti, dati di pagamento (BrainBoard è gratuito).</li>
   <li>Nessuna pubblicità, nessun servizio di statistiche o analisi di terze parti, nessun pixel di social network, nessuna profilazione e nessuna vendita o cessione di dati.</li>
   <li>Nessun dato di categorie particolari (salute, opinioni, ecc.). I risultati dei giochi non sono usati per valutare le tue capacità o per altre decisioni su di te.</li>
@@ -137,13 +139,22 @@ nav.toc li{break-inside:avoid}
 <p>L'account serve a salvare una copia dei tuoi progressi su un server e a ritrovarli su altri dispositivi. Si accede solo con un account Google. Ecco cosa succede:</p>
 <ol>
   <li>Premi «Accedi con Google» e vai sulla pagina di Google, dove inserisci le tue credenziali. <strong>Noi non vediamo mai la tua password.</strong></li>
-  <li>Chiediamo a Google solo l'autorizzazione minima <code>openid</code>: <strong>non</strong> chiediamo email, nome o foto, e Google non ce li comunica.</li>
+  <li>Chiediamo a Google le autorizzazioni <code>openid</code> e <code>profile</code>, il minimo che Google consente per questo tipo di accesso. Con esse Google invia al nostro server anche nome, foto e lingua del tuo profilo Google: il server <strong>li scarta immediatamente</strong>, senza salvarli né scriverli in alcun registro. Non chiediamo l'email e Google non ce la invia.</li>
   <li>Google ci restituisce un identificativo numerico stabile del tuo account Google (il campo <code>sub</code>). Il nostro server lo trasforma subito con un'impronta crittografica (HMAC-SHA256 con una chiave segreta che esiste solo sul server) e conserva <strong>solo l'impronta</strong>. L'identificativo originale non viene salvato.</li>
   <li>Alla prima volta, prima di creare l'account, ti chiediamo di confermare di avere almeno 16 anni, di accettare i <a href="termini-it.html">termini d'uso</a> e di aver letto questa informativa, e di scegliere un nome utente. Se ti fermi prima, non viene creato nulla.</li>
   <li>Da quel momento le partite si salvano prima sul dispositivo e poi vengono inviate al server appena c'è connessione. Le impostazioni seguono la modifica più recente. Al primo accesso su un dispositivo che contiene già partite, queste vengono aggiunte al tuo account.</li>
 </ol>
 <p>Per la parte di accesso che avviene sulle sue pagine, Google agisce come titolare autonomo secondo la propria <a href="https://policies.google.com/privacy?hl=it" rel="noopener">informativa privacy</a>: Google saprà che hai usato il tuo account per accedere a BrainBoard.</p>
-<p>Il nome utente è visibile a te; oggi non esistono classifiche pubbliche. Se in futuro il nome utente diventerà visibile ad altri, aggiorneremo questa informativa prima di farlo.</p>
+<p>Il nome utente è visibile a te; oggi non esistono classifiche pubbliche con i nomi. Se in futuro il nome utente diventerà visibile ad altri, aggiorneremo questa informativa prima di farlo.</p>
+<h3 id="paese">Paese (facoltativo)</h3>
+<p>Nel profilo puoi indicare il tuo Paese (codice di 2 lettere secondo lo standard ISO 3166, per esempio IT) oppure lasciare «Preferisco non dirlo», che è la scelta predefinita. Non deduciamo mai il Paese dal tuo indirizzo IP o in altri modi.</p>
+<ul>
+  <li><strong>A cosa serve:</strong> solo a calcolare statistiche aggregate per Paese delle sfide del giorno (numero di giocatori, tempo mediano, correttezza media).</li>
+  <li><strong>Cosa vede il pubblico:</strong> solo numeri complessivi, senza nomi utente, e solo per i Paesi con almeno 5 giocatori diversi nella sfida, così nessuno può essere riconosciuto.</li>
+  <li><strong>Base giuridica:</strong> il tuo consenso (art. 6.1.a GDPR). Puoi revocarlo quando vuoi dal profilo, scegliendo «Preferisco non dirlo», senza alcuna conseguenza sul gioco o sull'account; da quel momento non vieni più conteggiato. La revoca non rende illecito quanto fatto prima (art. 7.3).</li>
+  <li>Il Paese è incluso nell'esportazione dei dati e viene cancellato con l'account.</li>
+  <li><strong>Perché il Paese e non la nazionalità:</strong> il Paese in cui giochi basta per le statistiche ed è un dato meno delicato. La nazionalità può rivelare, o far dedurre, l'origine razziale o etnica, che il GDPR tutela in modo speciale (art. 9): per minimizzare i dati (art. 5.1.c) non la chiediamo.</li>
+</ul>
 
 <h2 id="basi">5. Finalità e basi giuridiche</h2>
 <div class="tw"><table>
@@ -151,12 +162,13 @@ nav.toc li{break-inside:avoid}
 <tbody>
 <tr><td data-label="Perché">Fornirti l'app e i giochi, salvare i progressi sul dispositivo</td><td data-label="Dati">Dati locali; dati tecnici di rete</td><td data-label="Base giuridica">Esecuzione del servizio che chiedi (art. 6.1.b GDPR)</td></tr>
 <tr><td data-label="Perché">Creare e gestire l'account, tenerti collegato, sincronizzare risultati e impostazioni, esportare o eliminare i dati</td><td data-label="Dati">Impronta Google, nome utente, risultati, impostazioni, sessioni, date</td><td data-label="Base giuridica">Esecuzione del contratto/servizio richiesto (art. 6.1.b)</td></tr>
+<tr><td data-label="Perché">Statistiche aggregate per Paese delle sfide del giorno (vedi <a href="#paese">§4</a>)</td><td data-label="Dati">Paese, risultati delle sfide del giorno</td><td data-label="Base giuridica">Consenso (art. 6.1.a), revocabile in ogni momento dal profilo</td></tr>
 <tr><td data-label="Perché">Proteggere il servizio: impedire accessi abusivi, attacchi e uso improprio, controllare i nomi utente offensivi, diagnosticare errori</td><td data-label="Dati">Dati tecnici di rete, sessioni, nome utente</td><td data-label="Base giuridica">Legittimo interesse alla sicurezza del servizio e degli utenti (art. 6.1.f)</td></tr>
 <tr><td data-label="Perché">Dimostrare che hai accettato termini e informativa e dichiarato l'età</td><td data-label="Dati">Versione accettata, conferma età, data</td><td data-label="Base giuridica">Esecuzione del servizio (art. 6.1.b) e legittimo interesse a dimostrare il rispetto delle regole (art. 6.1.f, art. 5.2)</td></tr>
 <tr><td data-label="Perché">Rispondere a richieste delle autorità o difendere un diritto in giudizio</td><td data-label="Dati">Solo i dati necessari</td><td data-label="Base giuridica">Obbligo di legge (art. 6.1.c) o legittimo interesse (art. 6.1.f)</td></tr>
 </tbody>
 </table></div>
-<p>Non usiamo i dati per finalità di marketing, pubblicità o profilazione. Non è richiesto il tuo consenso per nessuno di questi trattamenti; quando usiamo il legittimo interesse puoi opporti (vedi <a href="#diritti">§11</a>).</p>
+<p>Non usiamo i dati per finalità di marketing, pubblicità o profilazione. Il consenso serve solo per il Paese, che è facoltativo; quando usiamo il legittimo interesse puoi opporti (vedi <a href="#diritti">§11</a>).</p>
 
 <h2 id="fornitori">6. Fornitori e trasferimenti fuori dall'UE</h2>
 <p>Non vendiamo né cediamo dati a nessuno. Usiamo due fornitori:</p>
@@ -180,6 +192,8 @@ nav.toc li{break-inside:avoid}
 <tbody>
 <tr><td data-label="Dati">Dati sul dispositivo (senza o con account)</td><td data-label="Durata">Finché non li cancelli tu dal profilo o dal browser</td></tr>
 <tr><td data-label="Dati">Account, nome utente, impostazioni e risultati sul server</td><td data-label="Durata">Finché non elimini l'account. Cancellazione immediata e definitiva di tutte le righe</td></tr>
+<tr><td data-label="Dati">Paese</td><td data-label="Durata">Finché non scegli «Preferisco non dirlo» o elimini l'account. Le statistiche pubblicate sono solo numeri complessivi e non contengono dati personali</td></tr>
+<tr><td data-label="Dati">Nome, foto e lingua del profilo Google</td><td data-label="Durata">Non conservati: scartati durante l'accesso</td></tr>
 <tr><td data-label="Dati">Account inattivi</td><td data-label="Durata">Se per 24 mesi non usi l'account su nessun dispositivo, viene eliminato automaticamente con tutti i suoi dati. Non possiamo avvisarti prima perché non conosciamo la tua email; i dati sul tuo dispositivo restano</td></tr>
 <tr><td data-label="Dati">Sessioni di accesso</td><td data-label="Durata">90 giorni dall'ultimo rinnovo, oppure fino a quando esci</td></tr>
 <tr><td data-label="Dati">Dati temporanei dell'accesso con Google</td><td data-label="Durata">Al massimo 10 minuti (registrazione in sospeso: 15 minuti)</td></tr>
@@ -224,7 +238,8 @@ nav.toc li{break-inside:avoid}
 <p>Hai diritto di:</p>
 <ul>
   <li><strong>accesso</strong> e <strong>portabilità</strong> (artt. 15 e 20): dal profilo, «Esporta i miei dati», scarichi subito un file JSON con tutto ciò che il server conserva su di te;</li>
-  <li><strong>rettifica</strong> (art. 16): puoi cambiare il nome utente dal profilo;</li>
+  <li><strong>rettifica</strong> (art. 16): puoi cambiare il nome utente e il Paese dal profilo;</li>
+  <li><strong>revoca del consenso</strong> (art. 7.3): per il Paese, scegli «Preferisco non dirlo» nel profilo;</li>
   <li><strong>cancellazione</strong> (art. 17): dal profilo, «Elimina account», cancelli in modo immediato e definitivo account, sessioni e risultati dal server. I dati sul dispositivo restano finché non li cancelli dal profilo;</li>
   <li><strong>limitazione</strong> (art. 18) e <strong>opposizione</strong> (art. 21) ai trattamenti basati sul legittimo interesse;</li>
   <li>non essere sottoposto a decisioni basate unicamente su trattamenti automatizzati (art. 22): BrainBoard non ne prende.</li>
@@ -239,7 +254,7 @@ nav.toc li{break-inside:avoid}
 <h3>California (CCPA/CPRA) e altri Stati USA</h3>
 <p>Per la natura del progetto il titolare non rientra, allo stato, tra le imprese soggette al California Consumer Privacy Act come modificato dal California Privacy Rights Act; ti diamo comunque queste informazioni:</p>
 <ul>
-  <li>Categorie raccolte negli ultimi 12 mesi: identificativi (impronta dell'ID Google, nome utente, identificativo interno, indirizzo IP nei registri tecnici), informazioni sull'attività in internet (dati tecnici delle richieste) e dati sull'uso dell'app (risultati e impostazioni). Fonti: tu e il tuo dispositivo; Google per l'identificativo. Finalità: quelle del <a href="#basi">§5</a>. Conservazione: <a href="#conservazione">§7</a>.</li>
+  <li>Categorie raccolte negli ultimi 12 mesi: identificativi (impronta dell'ID Google, nome utente, identificativo interno, indirizzo IP nei registri tecnici), informazioni sull'attività in internet (dati tecnici delle richieste), dati sull'uso dell'app (risultati e impostazioni) e, se lo indichi, il Paese. Nome e foto del profilo Google sono ricevuti ma scartati subito. Fonti: tu e il tuo dispositivo; Google per l'identificativo. Finalità: quelle del <a href="#basi">§5</a>. Conservazione: <a href="#conservazione">§7</a>.</li>
   <li><strong>Non vendiamo e non condividiamo</strong> («sell» o «share», anche per pubblicità comportamentale cross-context) dati personali e non lo abbiamo fatto negli ultimi 12 mesi, nemmeno di minori di 16 anni. Non usiamo dati sensibili.</li>
   <li>Puoi chiedere di conoscere, correggere ed eliminare i tuoi dati (in gran parte direttamente dall'app) e non subirai alcuna discriminazione per averlo fatto.</li>
 </ul>
@@ -248,7 +263,7 @@ nav.toc li{break-inside:avoid}
 
 <h2 id="altro">14. Altre informazioni</h2>
 <ul>
-  <li><strong>Fornire i dati è facoltativo.</strong> L'unica conseguenza del non fornirli è che non puoi usare l'account; il gioco resta completo.</li>
+  <li><strong>Fornire i dati è facoltativo.</strong> L'unica conseguenza del non fornirli è che non puoi usare l'account (o, per il Paese, che non vieni conteggiato nelle statistiche per Paese); il gioco resta completo.</li>
   <li><strong>Nessuna decisione automatizzata</strong> e nessuna profilazione.</li>
   <li>I dati dell'account non provengono da altre fonti, salvo l'identificativo che ci comunica Google quando accedi (art. 14 GDPR).</li>
   <li>Il codice dell'app è pubblicato: chiunque può verificare cosa fa.</li>

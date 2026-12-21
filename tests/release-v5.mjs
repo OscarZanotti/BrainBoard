@@ -71,6 +71,11 @@ for (const [url, mode, method] of [['https://example.test/BrainBoard/api/health'
   assert(!intercepted, 'API is network-only: ' + url);
 }
 assert(installPaths.includes('./sync.js'), 'sync.js precached');
+assert(installPaths.includes('./ui/countries.js'), 'country list precached');
+// la lista dei Paesi della PWA e quella del Worker coincidono (ISO 3166-1 alpha-2, 249 codici)
+const pwaCountries = (await import(pathToFileURL(resolve(root, 'ui/countries.js')))).COUNTRY_CODES, workerCountries = (await import(pathToFileURL(resolve(root, 'worker/countries.js')))).COUNTRY_CODES;
+assert.deepEqual([...pwaCountries], [...workerCountries]); assert.equal(pwaCountries.length, 249); assert.equal(new Set(pwaCountries).size, 249);
+assert(pwaCountries.includes('IT') && pwaCountries.includes('US') && !pwaCountries.includes('XK') && !pwaCountries.includes('UK'));
 
 // Allowlist Cloudflare (.assetsignore, sintassi gitignore): pubblica tutto il necessario, niente dev/prototipi/test.
 const rules = (await file('.assetsignore')).split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('#'));

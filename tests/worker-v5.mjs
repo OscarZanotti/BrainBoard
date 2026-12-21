@@ -77,7 +77,7 @@ class Browser {
     const loc = new URL(start.headers.get('Location'));
     assert.equal(loc.origin + loc.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
     const q = loc.searchParams;
-    assert.equal(q.get('scope'), 'openid', 'only the openid scope');
+    assert.equal(q.get('scope'), 'openid profile', 'openid + profile (required by Google), nothing more');
     assert.equal(q.get('code_challenge_method'), 'S256'); assert.equal(q.get('response_type'), 'code');
     assert.equal(q.get('client_id'), CLIENT_ID); assert.equal(q.get('prompt'), 'select_account');
     assert.equal(q.get('redirect_uri'), SITE + '/api/auth/google/callback');
@@ -363,6 +363,91 @@ const bob = new Browser();
   assert.equal(DB.rows("SELECT COUNT(*) AS n FROM results r WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = r.user_id)")[0].n, 0);
 }
 
+/* ---------------- claim di profilo Google: mai salvati, mai loggati, mai restituiti ---------------- */
+{
+  const PROFILE = { name: 'Mario Profilo Rossi', given_name: 'MarioGiven', family_name: 'RossiFamily', picture: 'https://lh3.example/foto-segreta.jpg', locale: 'it-XX-segreto', email: 'mario.segreto@example.com', email_verified: true, hd: 'segreto.example' };
+  const secrets = Object.values(PROFILE).filter(v => typeof v === 'string');
+  const logs = [], saved = { log: console.log, error: console.error, warn: console.warn, info: console.info };
+  for (const k of Object.keys(saved)) console[k] = (...a) => { logs.push(a.map(String).join(' ')); };
+  const bodies = [];
+  const pc = new Browser();
+  try {
+    assert.equal(await pc.login({ claims: nonce => ({ ...claims('sub-with-profile')(nonce), ...PROFILE }) }), '/#account-new');
+    const created = await signup(pc, 'profilo_test'); bodies.push(JSON.stringify(created.body));
+    bodies.push(JSON.stringify((await pc.json('GET', '/api/me')).body));
+    bodies.push(await (await pc.req('GET', '/api/me/export')).text());
+    bodies.push(JSON.stringify((await pc.json('POST', '/api/sync', { body: { since: 0 } })).body));
+    const again = new Browser(); assert.equal(await again.login({ claims: nonce => ({ ...claims('sub-with-profile')(nonce), ...PROFILE }) }), '/#profile');
+    bodies.push(...pc.raw, ...again.raw);
+  } finally { Object.assign(console, saved); }
+  const dump = JSON.stringify(['users', 'sessions', 'results', 'oauth_states'].flatMap(t => DB.rows('SELECT * FROM ' + t)));
+  for (const secret of secrets) {
+    assert(!dump.includes(secret), 'profile claim stored: ' + secret);
+    assert(!bodies.some(b => b.includes(secret)), 'profile claim returned: ' + secret);
+    assert(!logs.some(l => l.includes(secret)), 'profile claim logged: ' + secret);
+  }
+  assert(!dump.includes('sub-with-profile'));
+}
+
+/* ---------------- Paese facoltativo e statistiche aggregate per Paese ---------------- */
+{
+  let me = await alice.json('GET', '/api/me');
+  assert.equal(me.body.country, null, 'default: prefer not to say');
+  for (const bad of ['XX', 'ITA', 'I', '', 'zz', 39, true, {}, ['IT'], 'I1'])
+    assert.equal((await alice.json('PUT', '/api/me/country', { body: { country: bad } })).body.error, 'country_invalid', 'country ' + JSON.stringify(bad));
+  assert.equal((await alice.json('PUT', '/api/me/country', { body: {} })).status, 400);
+  assert.equal((await alice.json('PUT', '/api/me/country', { body: { country: 'IT' }, origin: 'https://evil.example' })).status, 403);
+  assert.equal((await new Browser().json('PUT', '/api/me/country', { body: { country: 'IT' } })).status, 401);
+  assert.deepEqual((await alice.json('PUT', '/api/me/country', { body: { country: 'it' } })).body, { country: 'IT' });
+  assert.equal((await alice.json('GET', '/api/me')).body.country, 'IT');
+  let row = DB.rows("SELECT country, country_set_at FROM users WHERE username = 'alice_01'")[0];
+  assert.equal(row.country, 'IT'); assert(row.country_set_at, 'consent time recorded');
+  let ex = await (await alice.req('GET', '/api/me/export')).json();
+  assert.equal(ex.account.country, 'IT'); assert.equal(ex.account.countrySetAt, row.country_set_at);
+  assert.deepEqual((await alice.json('PUT', '/api/me/country', { body: { country: null } })).body, { country: null }, 'consent withdrawn');
+  row = DB.rows("SELECT country, country_set_at FROM users WHERE username = 'alice_01'")[0];
+  assert.equal(row.country, null); assert.equal(row.country_set_at, null);
+  ex = await (await alice.req('GET', '/api/me/export')).json(); assert.equal(ex.account.country, null);
+  // il Paese non viene mai dedotto dalla richiesta (IP, CF-IPCountry)
+  await alice.json('POST', '/api/sync', { body: { since: 0 }, headers: { 'CF-IPCountry': 'DE', 'CF-Connecting-IP': '1.2.3.4' } });
+  assert.equal(DB.rows("SELECT country FROM users WHERE username = 'alice_01'")[0].country, null);
+
+  // giocatori della sfida di oggi: 6 IT, 3 FR, 2 DE, 4 senza Paese
+  const day = new Date().toISOString().slice(0, 10), people = [];
+  const plan = [...Array(6).fill('IT'), ...Array(3).fill('FR'), ...Array(2).fill('DE'), ...Array(4).fill(null)];
+  for (const [i, country] of plan.entries()) {
+    const b = new Browser();
+    assert.equal(await b.login({ claims: claims('stat-sub-' + i) }), '/#account-new');
+    assert.equal((await signup(b, 'player_' + i)).status, 201);
+    if (country) await b.json('PUT', '/api/me/country', { body: { country } });
+    const time = country === 'IT' ? 10 + i : country === 'FR' ? 50 : country === 'DE' ? 70 : 5;
+    await b.json('POST', '/api/sync', { body: { results: [result('s' + i, { gameId: 'torri', date: day, mode: 'daily', difficulty: 'normal', time, accuracy: country === 'IT' ? 90 : 80 }), result('p' + i, { gameId: 'torri', date: day, mode: 'practice', difficulty: 'hard', time: 1, accuracy: 100 })] } });
+    people.push(b);
+  }
+  const anon = new Browser();
+  let st = await anon.json('GET', `/api/stats/countries?game=torri&date=${day}`);
+  assert.equal(st.status, 200); assert.equal(st.res.headers.get('Cache-Control'), 'public, max-age=300');
+  assert.equal(st.body.minPlayers, 5);
+  assert.deepEqual(st.body.countries, [{ country: 'IT', players: 6, medianTime: 12.5, averageAccuracy: 90 }], 'only countries with ≥5 players; practice ignored; no-country players excluded');
+  assert.deepEqual(st.body.others, { players: 5, medianTime: 50, averageAccuracy: 80 }, 'FR + DE pooled as "other countries" (5 ≥ 5)');
+  const text = JSON.stringify(st.body);
+  for (let i = 0; i < plan.length; i++) assert(!text.includes('player_' + i), 'no usernames');
+  assert(!/user|name|id"/.test(text.replace(/"game"/, '')), 'no identifiers');
+  // un giocatore DE toglie il Paese: "altri Paesi" scende a 4 → omesso
+  await people[9].json('PUT', '/api/me/country', { body: { country: null } });
+  st = await anon.json('GET', `/api/stats/countries?game=torri&date=${day}`);
+  assert.equal(st.body.others, null, 'group below the threshold is omitted');
+  assert.equal(st.body.countries.length, 1);
+  // nessun dato: liste vuote
+  st = await anon.json('GET', `/api/stats/countries?game=lessico&date=${day}`);
+  assert.deepEqual([st.body.countries, st.body.others], [[], null]);
+  // validazione
+  for (const q of ['game=tetris&date=' + day, 'game=torri&date=2026-02-30', 'game=torri&date=2019-12-31', 'game=torri', 'date=' + day, 'game=torri&date=' + new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), 'game=torri&date=21-12-2026'])
+    assert.equal((await anon.json('GET', '/api/stats/countries?' + q)).status, 400, q);
+  assert.equal((await anon.json('GET', `/api/stats/countries?game=torri&date=${day}`, { e: {} })).status, 503);
+  for (const b of people) await b.json('DELETE', '/api/me', { body: { confirm: (await b.json('GET', '/api/me')).body.username } });
+}
+
 /* ---------------- termini aggiornati: segnalati da /api/me e riaccettati ---------------- */
 {
   let me = await alice.json('GET', '/api/me');
@@ -421,4 +506,4 @@ const bob = new Browser();
 assert(google.jwksCalls <= 3, 'JWKS cached (' + google.jwksCalls + ' fetches)');
 resetJwksCache();
 globalThis.fetch = realFetch;
-console.log(`PASS v0.5 worker — health/503 without config, full Google login (PKCE, state bound to cookie, RS256/JWKS, iss/aud/exp/iat/nonce/alg/kid), two-step signup (16+, terms ${'2026-12-21'}), usernames (invalid/reserved/duplicate), CSRF/content-type/size, idempotent sync with strict validation, single daily, settings LWW, paging, export, cookies, hashed ids/tokens, sliding sessions, cleanup, logout, cascade delete, daily cron (last_seen_at 24 months), outdated terms re-acceptance.`);
+console.log(`PASS v0.5 worker — health/503 without config, full Google login (PKCE, state bound to cookie, RS256/JWKS, iss/aud/exp/iat/nonce/alg/kid), two-step signup (16+, terms ${'2026-12-21'}), usernames (invalid/reserved/duplicate), CSRF/content-type/size, idempotent sync with strict validation, single daily, settings LWW, paging, export, cookies, hashed ids/tokens, sliding sessions, cleanup, logout, cascade delete, daily cron (last_seen_at 24 months), outdated terms re-acceptance, profile claims dropped, optional country + k≥5 country stats.`);

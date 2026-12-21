@@ -141,6 +141,14 @@ await A.acceptTerms();
 assert.equal(A.account().user.termsOutdated, false);
 assert.equal(DB.rows("SELECT terms_version FROM users WHERE username = 'alice'")[0].terms_version, '2026-12-21');
 
+/* ---------------- Paese facoltativo e statistiche per Paese dalla PWA ---------------- */
+assert.equal(A.account().user.country, null);
+await A.setCountry('FR'); assert.equal(A.account().user.country, 'FR');
+await A.refresh(true); assert.equal(A.account().user.country, 'FR');
+const stats = await A.countryStats('eco', day());
+assert.equal(stats.minPlayers, 5); assert.deepEqual(stats.countries, [], 'a single player is never shown');
+await A.setCountry(null); assert.equal(A.account().user.country, null);
+
 /* ---------------- logout: i dati restano sul dispositivo ---------------- */
 const before = data.getResults().length;
 await A.logout();
@@ -211,5 +219,5 @@ const D = await import('../sync.js?device=d');
 D.initSync({ gameIds: GAME_IDS });
 assert.equal((await D.refresh(true)).available, false, 'no document base (tests/file): no network at all');
 
-console.log('PASS v0.5 sync — first link uploads local results, offline queue survives and flushes on "online", idempotent resend, rejected stay local, second daily → practice, settings last-write-wins both ways, outdated terms re-accepted, logout keeps data, new device pulls + unions, other account on same device gets nothing, delete resets link, device clearing keeps the account, no API → no account UI.');
+console.log('PASS v0.5 sync — first link uploads local results, offline queue survives and flushes on "online", idempotent resend, rejected stay local, second daily → practice, settings last-write-wins both ways, outdated terms re-accepted, optional country + aggregate stats, logout keeps data, new device pulls + unions, other account on same device gets nothing, delete resets link, device clearing keeps the account, no API → no account UI.');
 process.exit(0);
