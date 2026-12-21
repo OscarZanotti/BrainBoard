@@ -110,7 +110,7 @@ nav.toc li{break-inside:avoid}
 <div class="tw"><table>
 <thead><tr><th>Dato</th><th>Quando</th><th>Dove</th></tr></thead>
 <tbody>
-<tr><td data-label="Dato">Risultati delle partite: gioco, data della sfida, modalità, livello, tempo, mosse, errori, precisione, istante di completamento</td><td data-label="Quando">Sempre</td><td data-label="Dove">Sul tuo dispositivo; con account anche sul server (più l'istante di ricezione)</td></tr>
+<tr><td data-label="Dato">Risultati delle partite: gioco, data della sfida, modalità, livello, tempo, mosse, errori, precisione, indizi e verifiche usati, versione delle regole e del punteggio, punteggio (calcolato dal server con la stessa formula dell'app), istante di completamento</td><td data-label="Quando">Sempre</td><td data-label="Dove">Sul tuo dispositivo; con account anche sul server (più l'istante di ricezione)</td></tr>
 <tr><td data-label="Dato">Impostazioni: carta, suoni, musica, vibrazione, volume, animazioni, giochi preferiti</td><td data-label="Quando">Sempre</td><td data-label="Dove">Sul tuo dispositivo; con account anche sul server</td></tr>
 <tr><td data-label="Dato">Soprannome locale per le classifiche del dispositivo</td><td data-label="Quando">Se lo scrivi</td><td data-label="Dove">Solo sul tuo dispositivo, mai inviato</td></tr>
 <tr><td data-label="Dato">Impronta dell'identificativo Google (vedi <a href="#google">§4</a>)</td><td data-label="Quando">Con account</td><td data-label="Dove">Server (UE)</td></tr>
@@ -128,7 +128,7 @@ nav.toc li{break-inside:avoid}
   <li>Nazionalità o origine: non le chiediamo. Il Paese è facoltativo e non viene mai dedotto dall'indirizzo IP.</li>
   <li>Posizione geografica, contatti, dati di pagamento (BrainBoard è gratuito).</li>
   <li>Nessuna pubblicità, nessun servizio di statistiche o analisi di terze parti, nessun pixel di social network, nessuna profilazione e nessuna vendita o cessione di dati.</li>
-  <li>Nessun dato di categorie particolari (salute, opinioni, ecc.). I risultati dei giochi non sono usati per valutare le tue capacità o per altre decisioni su di te.</li>
+  <li>Nessun dato di categorie particolari (salute, opinioni, ecc.). I risultati e il punteggio dei giochi non sono usati per valutare le tue capacità o per altre decisioni su di te; il punteggio serve solo alle tue statistiche e ai tuoi record.</li>
 </ul>
 
 <h2 id="senza-account">3. Senza account: tutto resta sul dispositivo</h2>
@@ -142,7 +142,7 @@ nav.toc li{break-inside:avoid}
   <li>Chiediamo a Google le autorizzazioni <code>openid</code> e <code>profile</code>, il minimo che Google consente per questo tipo di accesso. Con esse Google invia al nostro server anche nome, foto e lingua del tuo profilo Google: il server <strong>li scarta immediatamente</strong>, senza salvarli né scriverli in alcun registro. Non chiediamo l'email e Google non ce la invia.</li>
   <li>Google ci restituisce un identificativo numerico stabile del tuo account Google (il campo <code>sub</code>). Il nostro server lo trasforma subito con un'impronta crittografica (HMAC-SHA256 con una chiave segreta che esiste solo sul server) e conserva <strong>solo l'impronta</strong>. L'identificativo originale non viene salvato.</li>
   <li>Alla prima volta, prima di creare l'account, ti chiediamo di confermare di avere almeno 16 anni, di accettare i <a href="termini-it.html">termini d'uso</a> e di aver letto questa informativa, e di scegliere un nome utente. Se ti fermi prima, non viene creato nulla.</li>
-  <li>Da quel momento le partite si salvano prima sul dispositivo e poi vengono inviate al server appena c'è connessione. Le impostazioni seguono la modifica più recente. Al primo accesso su un dispositivo che contiene già partite, queste vengono aggiunte al tuo account.</li>
+  <li>Da quel momento le partite si salvano prima sul dispositivo e poi vengono inviate al server appena c'è connessione. Le impostazioni seguono la modifica più recente. Al primo accesso su un dispositivo che contiene già partite giocate senza account, l'app ti chiede se aggiungerle al tuo account: se rispondi di no restano solo sul dispositivo.</li>
 </ol>
 <p>Per la parte di accesso che avviene sulle sue pagine, Google agisce come titolare autonomo secondo la propria <a href="https://policies.google.com/privacy?hl=it" rel="noopener">informativa privacy</a>: Google saprà che hai usato il tuo account per accedere a BrainBoard.</p>
 <p>Il nome utente è visibile a te; oggi non esistono classifiche pubbliche con i nomi. Se in futuro il nome utente diventerà visibile ad altri, aggiorneremo questa informativa prima di farlo.</p>

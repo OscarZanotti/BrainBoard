@@ -7,6 +7,8 @@ Pagine statiche servite dal Worker (allowlist in `.assetsignore`: solo `legal/*.
 | `privacy-it.html` / `privacy-en.html` | Informativa art. 13 GDPR (con e senza account), con riassunto semplice in 8 punti |
 | `termini-it.html` / `terms-en.html` | Termini d'uso brevi |
 
+**Aggiornamento v0.6 (Chalk + account, 21/12/2026, branch `feature/chalk-account`):** le quattro pagine descrivono anche indizi, verifiche, versione delle regole e del punteggio, il punteggio calcolato dal server, il rifiuto dei risultati non plausibili (restano sul dispositivo) e la domanda «aggiungere le partite giocate senza account?» al primo accesso. La versione resta `2026-12-21`: nessun utente ha ancora accettato i termini (account mai attivato). Dopo l'attivazione, ogni modifica richiede una nuova versione.
+
 Versione **2026-12-21**: è scritta nella pagina e in `<html data-terms-version="2026-12-21">`, e deve coincidere con `TERMS_VERSION` in `worker/validate.js`. Per una nuova versione: aggiornare data in tutte e quattro le pagine, l'attributo, `TERMS_VERSION` e il riferimento nella PWA. In caso di differenze prevale la versione italiana (dichiarato nelle pagine).
 
 Stato: **base tecnica scritta senza consulenza legale** (vedi `docs/backend.md`). Descrive il sistema come da specifica e dal codice del branch `feature/account` al 21/12/2026. Va rivista da un professionista prima dell'apertura al pubblico.

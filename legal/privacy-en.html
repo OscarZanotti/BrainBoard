@@ -110,7 +110,7 @@ nav.toc li{break-inside:avoid}
 <div class="tw"><table>
 <thead><tr><th>Data</th><th>When</th><th>Where</th></tr></thead>
 <tbody>
-<tr><td data-label="Data">Game results: game, challenge date, mode, level, time, moves, errors, accuracy, completion time</td><td data-label="When">Always</td><td data-label="Where">On your device; with an account also on the server (plus the time it was received)</td></tr>
+<tr><td data-label="Data">Game results: game, challenge date, mode, level, time, moves, errors, accuracy, hints and checks used, rules and scoring version, score (calculated by the server with the same formula as the app), completion time</td><td data-label="When">Always</td><td data-label="Where">On your device; with an account also on the server (plus the time it was received)</td></tr>
 <tr><td data-label="Data">Settings: paper, sounds, music, vibration, volume, animations, favourite games</td><td data-label="When">Always</td><td data-label="Where">On your device; with an account also on the server</td></tr>
 <tr><td data-label="Data">Local nickname for on-device rankings</td><td data-label="When">If you type one</td><td data-label="Where">Only on your device, never sent</td></tr>
 <tr><td data-label="Data">Fingerprint of your Google identifier (see <a href="#google">§4</a>)</td><td data-label="When">With an account</td><td data-label="Where">Server (EU)</td></tr>
@@ -128,7 +128,7 @@ nav.toc li{break-inside:avoid}
   <li>Nationality or origin: we don't ask for them. Country is optional and is never inferred from your IP address.</li>
   <li>Location, contacts, payment data (BrainBoard is free).</li>
   <li>No advertising, no third-party analytics or statistics service, no social media pixels, no profiling, and no selling or handing over of data.</li>
-  <li>No special categories of data (health, opinions, etc.). Game results are not used to assess your abilities or to make any other decision about you.</li>
+  <li>No special categories of data (health, opinions, etc.). Game results and scores are not used to assess your abilities or to make any other decision about you; the score is only used for your own statistics and records.</li>
 </ul>
 
 <h2 id="no-account">3. Without an account: everything stays on your device</h2>
@@ -142,7 +142,7 @@ nav.toc li{break-inside:avoid}
   <li>We ask Google for the <code>openid</code> and <code>profile</code> permissions, the minimum Google allows for this kind of sign-in. With them Google also sends our server your Google profile name, photo and language: the server <strong>discards them immediately</strong>, without storing them or writing them to any log. We don't ask for your email and Google does not send it.</li>
   <li>Google returns a stable identifier for your Google account (the <code>sub</code> field). Our server immediately turns it into a cryptographic fingerprint (HMAC-SHA256 with a secret key that exists only on the server) and keeps <strong>only the fingerprint</strong>. The original identifier is not stored.</li>
   <li>The first time, before the account is created, we ask you to confirm that you are at least 16, to accept the <a href="terms-en.html">terms of use</a> and confirm you have read this notice, and to choose a username. If you stop before that, nothing is created.</li>
-  <li>From then on, games are saved on your device first and sent to the server as soon as you are online. Settings follow the most recent change. The first time you sign in on a device that already has games, they are added to your account.</li>
+  <li>From then on, games are saved on your device first and sent to the server as soon as you are online. Settings follow the most recent change. The first time you sign in on a device that already has games played without an account, the app asks whether to add them to your account: if you say no, they stay on the device only.</li>
 </ol>
 <p>For the part of sign-in that happens on its own pages, Google acts as an independent controller under its own <a href="https://policies.google.com/privacy?hl=en" rel="noopener">privacy policy</a>: Google will know that you used your account to sign in to BrainBoard.</p>
 <p>Your username is visible to you; there are no public leaderboards with names today. If usernames ever become visible to others, we will update this notice before doing so.</p>
