@@ -112,15 +112,21 @@ assert.doesNotMatch(html + source, /(?:href|src|from)\s*=?\s*["']\/(?!\/)/, 'no 
 const jsonc = (await file('wrangler.jsonc')).replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || '');
 const wrangler = JSON.parse(jsonc);
 assert.equal(wrangler.name, 'brainboard'); assert.equal(wrangler.workers_dev, true); assert.equal(wrangler.assets.directory, '.');
-assert.equal(wrangler.main, 'worker/index.js'); await access(resolve(root, wrangler.main));
-assert.equal(wrangler.assets.binding, 'ASSETS'); assert.deepEqual(wrangler.assets.run_worker_first, ['/api/*']);
 assert.equal(wrangler.assets.not_found_handling, 'single-page-application');
-assert.equal(wrangler.d1_databases.length, 1);
-assert.equal(wrangler.triggers.crons.length, 1, 'one daily cleanup cron'); assert.match(wrangler.triggers.crons[0], /^\d+ \d+ \* \* \*$/);
-const d1 = wrangler.d1_databases[0];
-assert.equal(d1.binding, 'DB'); assert.equal(d1.database_name, 'brainboard-db'); assert.equal(d1.migrations_dir, 'migrations');
 for (const m of ['0001_init.sql', '0002_country.sql', '0003_chalk_scoring.sql']) await access(resolve(root, 'migrations/' + m));
-assert.match(await file('wrangler.jsonc'), /SEGNAPOSTO/, 'placeholder database_id clearly marked until activation');
+if (!wrangler.main) {
+  // main con account spento (22/12/2026): solo file statici, nessun Worker, database o cron finché non si attiva l'account
+  assert.equal(wrangler.d1_databases, undefined); assert.equal(wrangler.triggers, undefined); assert.equal(wrangler.assets.run_worker_first, undefined);
+  assert.match(await file('wrangler.jsonc'), /SOLO file statici/, 'static-only mode is declared');
+} else {
+  assert.equal(wrangler.main, 'worker/index.js'); await access(resolve(root, wrangler.main));
+  assert.equal(wrangler.assets.binding, 'ASSETS'); assert.deepEqual(wrangler.assets.run_worker_first, ['/api/*']);
+  assert.equal(wrangler.d1_databases.length, 1);
+  assert.equal(wrangler.triggers.crons.length, 1, 'one daily cleanup cron'); assert.match(wrangler.triggers.crons[0], /^\d+ \d+ \* \* \*$/);
+  const d1 = wrangler.d1_databases[0];
+  assert.equal(d1.binding, 'DB'); assert.equal(d1.database_name, 'brainboard-db'); assert.equal(d1.migrations_dir, 'migrations');
+  assert.match(await file('wrangler.jsonc'), /SEGNAPOSTO/, 'placeholder database_id clearly marked until activation');
+}
 assert(!/GOOGLE_CLIENT_SECRET"\s*:|ID_PEPPER"\s*:/.test(jsonc), 'no secrets in wrangler.jsonc');
 // il Worker non usa dipendenze npm: solo import relativi
 for (const f of (await readdir(resolve(root, 'worker'))).filter(f => f.endsWith('.js')))
