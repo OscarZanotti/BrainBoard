@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "BrainBoard – Enigmi quotidiani",
+  "name": "BrainBoard – Chalk Edition",
   "short_name": "BrainBoard",
-  "description": "Diciassette giochi di logica, numeri, memoria, parole e osservazione.",
+  "description": "Una lavagna di enigmi quotidiani disegnati con il gesso: diciassette giochi di logica, numeri, memoria, parole e osservazione.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f6f2ec",
-  "theme_color": "#f6f2ec",
+  "background_color": "#19322e",
+  "theme_color": "#19322e",
   "icons": [
     {
       "src": "icon-192.png",

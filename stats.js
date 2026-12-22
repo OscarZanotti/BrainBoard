@@ -1,4 +1,5 @@
 import {getAnalytics, getPlayedDate} from './data.js';
+import {LEVELS as difficultyLabel} from './scoring.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = n => Number.isFinite(n) ? Math.round(n) + '%' : '—';
@@ -8,7 +9,6 @@ const time = n => {
   const rounded = Math.floor(n);
   return [Math.floor(rounded / 60), rounded % 60].map(part => String(part).padStart(2, '0')).join(':');
 };
-const difficultyLabel = {easy:'Facile', normal:'Normale', hard:'Difficile'};
 const modeLabel = {daily:'Giornaliera', practice:'Allenamento'};
 const plural = (n, singular, multiple) => n === 1 ? singular : multiple;
 const parseDay = date => new Date(date + 'T12:00:00');
@@ -34,8 +34,9 @@ function categoryCard(category) {
 }
 function gameRow(g) {
   return `<article class="analytics-game">
-    <div class="analytics-game-name"><strong>${escape(g.title)}</strong><small>${g.completed ? g.completed + ' ' + plural(g.completed,'partita','partite') : 'Non ancora giocato'}</small></div>
+    <div class="analytics-game-name"><button class="analytics-game-link" type="button" data-nav="practice/${escape(g.id)}">${escape(g.title)} ›</button><small>${g.completed ? g.completed + ' ' + plural(g.completed,'partita','partite') : 'Non ancora giocato'}</small></div>
     <div class="analytics-game-values">
+      ${metric(g.completed?number(g.bestScore):'—', 'Record punti')}
       ${metric(time(g.averageTime), 'Tempo medio')}
       ${metric(time(g.bestTime), 'Record')}
       ${metric(pct(g.averageAccuracy), 'Correttezza')}
@@ -58,7 +59,7 @@ function historyEntry(r, title) {
   const challengeDate = r.mode === 'daily' && r.date !== actualDate ? ' · Sfida del ' + shortDate(r.date) : '';
   return `<li class="analytics-history-entry">
     <div><strong>${escape(title)}</strong><small>${escape(shortDate(actualDate) + ' · ' + modeLabel[r.mode] + ' · ' + difficultyLabel[r.difficulty] + challengeDate)}</small></div>
-    <div class="analytics-history-numbers"><strong>${time(r.time)}</strong><span>${pct(r.accuracy)}</span></div>
+    <div class="analytics-history-numbers"><strong>${r.score} pt</strong><span>${time(r.time)} · ${pct(r.accuracy)}</span></div>
   </li>`;
 }
 
@@ -71,12 +72,14 @@ export function renderAnalytics(categories, options = {}) {
     ${filtersMarkup(options)}
     <div class="analytics-summary">
       ${metric(number(summary.completed),'Partite completate')}
+      ${metric(number(summary.averageScore),'Punti medi')}
+      ${metric(summary.completed?number(summary.bestScore):'—','Record punti')}
       ${metric(pct(summary.averageAccuracy),'Correttezza media')}
       ${metric(time(summary.averageTime),'Tempo medio')}
       ${metric(number(summary.averageErrors),'Errori medi')}
     </div>
     <section class="analytics-section">
-      <div class="analytics-section-head"><div><h2>Il tuo ritmo</h2><p class="analytics-caption">Ultimi 7 giorni · ${summary.streak} ${plural(summary.streak,'giorno','giorni')} di fila con sfide giornaliere</p></div></div>
+      <div class="analytics-section-head"><div><h2>Il tuo ritmo</h2><p class="analytics-caption">Ultimi 7 giorni · serie generale: ${summary.streak} ${plural(summary.streak,'giorno','giorni')} di fila con sfide giornaliere</p></div></div>
       ${activityChart(activity)}
       ${!summary.completed ? '<p class="analytics-empty">Completa una partita per iniziare a vedere le tue statistiche.</p>' : ''}
     </section>
@@ -86,7 +89,7 @@ export function renderAnalytics(categories, options = {}) {
     </section>
     <section class="analytics-section">
       <div class="analytics-section-head"><h2>Per gioco</h2><p class="analytics-caption">Confronta i tempi dello stesso gioco. Apri una categoria per il dettaglio.</p></div>
-      <div class="analytics-games">${groups.map(group => `<details class="analytics-game-group category-${escape(group.id)}"${group.completed ? ' open' : ''}><summary><span>${escape(group.title)}</span><small>${group.completed} ${plural(group.completed,'partita','partite')}</small></summary><div>${group.games.map(gameRow).join('')}</div></details>`).join('')}</div>
+      <div class="analytics-games">${groups.map(group => `<details class="analytics-game-group category-${escape(group.id)}"${groups.length === 1 || group.completed ? ' open' : ''}><summary><span>${escape(group.title)}</span><small>${group.completed} ${plural(group.completed,'partita','partite')}</small></summary><div>${group.games.map(gameRow).join('')}</div></details>`).join('')}</div>
     </section>
     <section class="analytics-section">
       <h2>Partite recenti</h2>

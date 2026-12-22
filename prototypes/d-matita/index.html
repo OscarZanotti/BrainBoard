@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbfbf7">
+<title>BrainBoard prototipo quaderno</title>
+<meta name="claude:search" content="Prototipo di BrainBoard, app di giochi di allenamento mentale, tutta disegnata a mano come un quaderno a matita. In copertina un cervello schizzato diviso in cinque aree; linguette colorate come separatori di agenda aprono le sezioni, i giochi e il calendario. Si giocano Sudoku, Sentiero, Nonogram ed Eco su carta a quadretti, avorio o a puntini.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 20c-3-6 1-14 10-14s13 6 10 12-6 7-11 6-6 2-9-4z' fill='none' stroke='%233b3d43' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/kalam-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/klee-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- acquerello: bordo irregolare + bordo più scuro dove il pigmento si deposita (solo elementi statici) -->
+    <filter id="wc" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="0.7" result="b"/>
+      <feMorphology in="b" operator="erode" radius="1.6" result="e"/>
+      <feComposite in="b" in2="e" operator="out" result="edge"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="edge"/></feMerge>
+    </filter>
+  </defs>
+</svg>
+<div id="book" class="book">
+  <main id="pages" class="pages"></main>
+  <section id="cover" class="cover" aria-label="Copertina del quaderno"></section>
+  <nav id="tabs" class="tabs" aria-label="Cartelline del quaderno"></nav>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div class="grain" aria-hidden="true"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

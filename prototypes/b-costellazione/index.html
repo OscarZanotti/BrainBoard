@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ecefe6">
+<meta name="color-scheme" content="light">
+<title>BrainBoard prototipo costellazione</title>
+<meta name="claude:search" content="Prototipo della home di BrainBoard, app di giochi di allenamento mentale. Un cervello 3D di nodi e sinapsi disegnato come una tavola di atlante scientifico su carta, con cinque costellazioni dai nomi latini. Si trascina per ruotarlo e si tocca una costellazione per vedere i giochi come stelle. Interfaccia mobile in italiano.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%23c23b14%27/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/bodoni-moda-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bodoni-moda-latin-opsz-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="intro">
+<div id="paper" aria-hidden="true"></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<svg id="leaders" aria-hidden="true"></svg>
+<div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<header id="mast">
+  <div class="mast-row mono">
+    <button id="back" class="iconbtn" type="button" aria-label="Torna all’atlante" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <span id="plate">Tav. I</span>
+    <span class="dot-sep" aria-hidden="true"></span>
+    <span id="mast-sub">Atlante della mente</span>
+    <span id="date" class="push"></span>
+  </div>
+  <h1 id="title"><span class="t-a">Le cinque</span><em class="t-b">costellazioni</em></h1>
+  <p id="kicker" class="mono">Tocca una costellazione · trascina</p>
+</header>
+
+<!-- strato accessibile: veri bottoni posizionati sopra la scena -->
+<div id="labels"></div>
+
+<section id="legend" aria-label="Oggi">
+  <div class="lg-col lg-today">
+    <p class="lg-cap mono">Stelle accese oggi</p>
+    <p class="lg-num"><span id="n-done">5</span><span class="lg-of">/<span id="n-tot">17</span></span></p>
+    <div id="ticks" class="ticks" aria-hidden="true"></div>
+  </div>
+  <div class="lg-col lg-streak">
+    <p class="lg-cap mono">Serie</p>
+    <p class="lg-num"><span id="n-streak">4</span><span class="lg-unit">giorni</span></p>
+    <div id="week" class="week" aria-hidden="true"></div>
+  </div>
+  <p class="example mono">* dati di esempio</p>
+</section>
+
+<section id="areanav" aria-label="Altre costellazioni">
+  <button id="prev-area" class="areabtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg><span></span></button>
+  <p id="area-hint" class="mono">Tocca una stella</p>
+  <button id="next-area" class="areabtn r" type="button"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button>
+</section>
+
+<nav id="tabs" aria-label="Sezioni">
+  <button type="button" data-page="home" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="15" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="13" r="1.6"/><path d="M7.2 13.8L10.9 7.4M13.4 7.1l3.6 4.8M7.6 15.1l8.8-1.8"/></svg>
+    <span>Atlante</span></button>
+  <button type="button" data-page="calendario">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="1"/><path d="M4 10h16M9 3.5v4M15 3.5v4"/><circle cx="15.5" cy="15" r="1.4" class="fill"/></svg>
+    <span>Calendario</span></button>
+  <button type="button" data-page="preferiti">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.1c0 5.1-7 9.4-7 9.4z"/></svg>
+    <span>Preferiti</span></button>
+  <button type="button" data-page="profilo">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5 20c1.2-3.6 3.9-5.4 7-5.4s5.8 1.8 7 5.4"/></svg>
+    <span>Profilo</span></button>
+  <button type="button" data-page="impostazioni">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    <span>Opzioni</span></button>
+</nav>
+
+<div id="scrim" aria-hidden="true"></div>
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="g-title" hidden>
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sh-top mono">
+    <span id="g-num"></span>
+    <span class="push"></span>
+    <button id="g-fav" class="iconbtn" type="button" aria-pressed="false" aria-label="Aggiungi ai preferiti">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.1c0 5.1-7 9.4-7 9.4z"/></svg>
+    </button>
+    <button id="g-close" class="iconbtn" type="button" aria-label="Chiudi scheda">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <h2 id="g-title"></h2>
+  <p id="g-sub"></p>
+  <p id="g-desc"></p>
+
+  <div class="sh-block">
+    <p class="sh-label mono"><span>Sfida di oggi</span><i></i><span id="g-date"></span></p>
+    <div class="sh-row">
+      <div id="g-status"></div>
+      <button id="g-play" class="btn primary" type="button">Gioca</button>
+    </div>
+  </div>
+
+  <div class="sh-block">
+    <p class="sh-label mono"><span>Allenamento</span><i></i><span>3 livelli</span></p>
+    <div class="sh-row train">
+      <div class="seg" role="radiogroup" aria-label="Livello di allenamento">
+        <button type="button" role="radio" aria-checked="false" data-lv="Facile">Facile</button>
+        <button type="button" role="radio" aria-checked="true" data-lv="Normale">Normale</button>
+        <button type="button" role="radio" aria-checked="false" data-lv="Difficile">Difficile</button>
+      </div>
+      <button id="g-train" class="btn ghost" type="button">Allenati</button>
+    </div>
+  </div>
+</section>
+
+<section id="page" hidden>
+  <header class="pg-head">
+    <button id="pg-back" class="iconbtn" type="button" aria-label="Torna all’atlante">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <span id="pg-kicker" class="mono"></span>
+  </header>
+  <h2 id="pg-title"></h2>
+  <div id="pg-body"></div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="intro" aria-hidden="true">
+  <p class="in-k mono">Tavola I</p>
+  <p class="in-w"><span>Brain</span><em>Board</em></p>
+  <p class="in-k mono">Atlante della mente</p>
+</div>
+
+<script src="three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import { paper, wordButton, later, css, h, el, ink, raw, Pen, hashStr, material, canDraw } from '../ui/kit.js';
 // Lessico — identify the one word that does not belong to a clearly named category.
 export const GROUPS=[
  ['Animali domestici',['cane','gatto','criceto','coniglio','pappagallo'],['leone','balena','coccodrillo']],
@@ -70,70 +71,128 @@ function rng(seed){let s=Number(seed)>>>0;return ()=>{s=(s+0x6d2b79f5)>>>0;let x
 function shuffle(values,r){const arr=[...values];for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
 export function generatePuzzle(seed=0,difficulty='normal') {
  const r=rng(seed);
- const easy=difficulty==='easy',hard=difficulty==='hard';
+ const easy=['beginner','easy'].includes(difficulty),hard=['hard','expert'].includes(difficulty);
  const pool=hard?ADVANCED_GROUPS:GROUPS;
- return {rounds:shuffle(pool,r).slice(0,easy?3:hard?7:5).map(([category,members,intruders])=>{
+ return {rounds:shuffle(pool,r).slice(0,difficulty==='beginner'?2:easy?3:difficulty==='expert'?9:hard?7:5).map(([category,members,intruders])=>{
   const answer=intruders[Math.floor(r()*intruders.length)];
   return {category,answer,options:shuffle([...shuffle(members,r).slice(0,easy?2:hard?5:3),answer],r)};
  })};
 }
 export function isSolved(round,answer){return typeof answer==='string'&&answer===round.answer;}
-const css=`
-.lex-v2{width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;align-items:center;gap:15px;min-width:0}
-.lex-v2 .lex-progress{display:flex;width:100%;gap:5px;height:7px}.lex-v2 .lex-progress span{flex:1;background:#e7dee1;border-radius:20px}.lex-v2 .lex-progress span.current{background:#e8a4ab}.lex-v2 .lex-progress span.finished{background:#a65865}
-.lex-v2 .lex-prompt{width:100%;background:#fbeced;border:1px solid #f1cdd3;border-radius:18px;text-align:center;padding:17px 12px;color:#65363f;line-height:1.45}
-.lex-v2 .lex-prompt small{display:block;color:#a65865;font-size:.73rem;font-weight:800;letter-spacing:.07em;margin-bottom:3px;text-transform:uppercase}
-.lex-v2 .lex-prompt strong{font:750 clamp(1.05rem,4.7vw,1.35rem)/1.3 system-ui,sans-serif}
-.lex-v2 .lex-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:420px}
-.lex-v2 .lex-option{display:grid;place-items:center;min-height:70px;min-width:0;border:1px solid #ead3d8;background:#fffbfa;color:#54343b;border-radius:15px;padding:12px 7px;font:700 clamp(.87rem,4vw,1.1rem)/1.35 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 2px 0 #f1e2e4;touch-action:manipulation;transition:background .12s,transform .12s}
-.lex-v2 .lex-option:not(:disabled):active{transform:translateY(2px);box-shadow:none;background:#f9e4e6}
-.lex-v2 .lex-option.incorrect{opacity:1;border:1px dashed #b97c84;color:#8f4b52;background:#f8e6e9;text-decoration:line-through;box-shadow:none}
-.lex-v2 .lex-option.correct{opacity:1;color:#245a3c;background:#dceee0;border:2px solid #88b995;box-shadow:none;text-decoration:none}
-.lex-v2 .lex-option:focus-visible{outline:2px solid #a65865;outline-offset:1px}
-.lex-v2 .lex-status{width:100%;min-height:2.4em;font-size:.86rem;font-weight:650;line-height:1.5;text-align:center;color:#6b5b63}
-.lex-v2 .lex-status.bad{color:#a63d43}.lex-v2 .lex-status.good{color:#23613f}
-.lex-v2 .lex-next{width:100%;min-height:46px;background:#a65865;border-color:#a65865}.lex-v2 .lex-next[hidden]{display:none}
-@media(prefers-reduced-motion:reduce){.lex-v2 .lex-option{transition:none}}
+// Interfaccia a matita del quaderno. La logica sopra (categorie, generatore, validatore) è invariata.
+// La categoria è un titolo evidenziato; le parole sono cartellini scritti a mano:
+// quella che appartiene alla categoria viene barrata, l’intruso viene cerchiato con la spunta.
+const STYLE = `
+.lexp .pp-board{aspect-ratio:auto;container-type:inline-size;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.lexp .lex-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px;font:calc(16px*var(--note-k))/1 var(--f-note);color:var(--ink-soft)}
+.lexp .lex-progress{display:flex;gap:6px;align-items:center}
+.lexp .lex-progress span{width:4px;height:17px;border-radius:2px;background:var(--faint);transform:rotate(7deg)}
+.lexp .lex-progress span.finished{background:var(--ai)}.lexp .lex-progress span.current{background:var(--ink)}
+.lexp .lex-prompt{position:relative;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 auto;padding:4px 14px 8px;text-align:center;font:var(--title-w) calc(25px*var(--title-k))/1.15 var(--f-title);color:var(--ink);text-wrap:balance}
+.lexp .lex-prompt span{position:relative}
+.lexp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.lexp svg path{vector-effect:non-scaling-stroke}
+.lexp .lex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;width:100%}
+.lexp .lex-option{position:relative;min-width:0;min-height:62px;display:grid;place-items:center;padding:8px 10px;font:var(--title-w) calc(21px*var(--title-k))/1.15 var(--f-title);color:var(--ink);text-align:center;overflow-wrap:anywhere;transform:rotate(var(--rot,0deg));touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.lexp .lex-option span{position:relative}
+.lexp .lex-option .lex-tick{position:absolute;right:-6px;top:-12px;width:28px;height:28px}
+.lexp .lex-option:not(:disabled):active{transform:rotate(var(--rot,0deg)) scale(.96)}
+.lexp .lex-option:disabled{opacity:1;cursor:default}
+.lexp .lex-option.incorrect{color:var(--ink-soft)}
+.lexp .lex-option.correct{color:var(--ai)}
+.lexp .lex-option:focus-visible{outline:2px dashed var(--ink);outline-offset:2px}
+.lexp .lex-foot{display:flex;justify-content:center;min-height:58px;align-items:center}
+.lexp .lex-next[hidden]{display:none}
+@media (max-height:700px){.lexp .lex-option{min-height:52px;padding:6px 8px}.lexp .lex-grid{gap:6px 8px}}
 `;
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+
+function svgBox(parent) {
+  const s = el('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  if (parent.prepend) parent.prepend(s); else parent.append(s);
+  return s;
+}
+const pathOf = pts => 'M' + pts.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L') + 'Z';
+
+/** evidenzia un titolo dopo il layout, in pixel reali (niente deformazioni del tratteggio) */
+function highlight(node, seed) {
+  if (!canDraw()) return () => {};
+  let alive = true;
+  const un = later(() => (document.fonts?.ready || Promise.resolve()).then(() => {
+    if (!alive || !node.isConnected) return;
+    node.querySelector(':scope > svg')?.remove();
+    const w = Math.max(20, node.offsetWidth), hh = Math.max(16, node.offsetHeight), m = material(), pen = new Pen(m.pen, seed);
+    const s = el('svg', { viewBox: `0 0 ${w} ${hh}`, 'aria-hidden': 'true' });
+    node.prepend(s);
+    const y0 = hh * 0.5, y1 = hh * 0.92, poly = [[4, y0], [w - 4, y0 - 1], [w - 2, y1], [6, y1 + 1]];
+    if (m.fill === 'hatch') raw(s, pen.hatch(poly, { angle: -55, gap: 3.4, zigzag: true, inset: 1 }), { color: 'var(--a)', w: 1.1, opacity: 0.6 });
+    else if (m.fill === 'wash') el('path', { d: pathOf(poly.map(([x, y]) => [x + pen.rand(-2, 2), y + pen.rand(-2, 2)])), fill: 'var(--a)', opacity: 0.3 }, s);
+    else raw(s, `M2 ${(y0 + y1) / 2}L${w - 2} ${(y0 + y1) / 2 + pen.rand(-1, 1)}`, { color: 'var(--a)', w: y1 - y0 + 2, opacity: 0.5, cap: 'butt', blend: 'multiply' });
+  }));
+  return () => { alive = false; un(); };
+}
+
 export const game={
  id:'lessico',title:'Lessico',subtitle:'Scova l’intruso',description:'Scegli la parola che non appartiene alla categoria.',icon:'≠',accent:'#a65865',category:'parole',
  create(container,ctx){
+  css('lessico', STYLE);
   const {rounds}=generatePuzzle(ctx.seed,ctx.difficulty);
-  const root=el('section','lex-v2');let current=0,moves=0,errors=0,wrong=new Set(),solvedRound=false,done=false,message='',tone='';
-  const st=el('style');st.textContent=css;root.append(st);
-  root.append(el('p','game-note','Quasi tutte le parole appartengono alla categoria. Tocca l’unica che non c’entra!'));
-  const progress=el('div','lex-progress');root.append(progress);
-  const prompt=el('div','lex-prompt'),caption=el('small'),category=el('strong');prompt.append(caption,category);root.append(prompt);
-  const grid=el('div','lex-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Parole tra cui scegliere');root.append(grid);
-  const status=el('p','lex-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');root.append(status);
-  const next=el('button','primary-button lex-next','Prossima categoria →');next.type='button';root.append(next);
-  let nodes=[];
+  let current=0,moves=0,errors=0,wrong=new Set(),solvedRound=false,done=false,message='',tone='';
+  const p=paper(container,{cls:'lexp',category:'parole',note:'Quasi tutte le parole appartengono alla categoria. Tocca l’unica che non c’entra.'});
+  const head=h('div','lex-head'),caption=h('span','lex-caption'),progress=h('span','lex-progress');head.append(caption,progress);
+  const prompt=h('p','lex-prompt'),category=h('span','lex-cat');prompt.append(category);
+  const grid=h('div','lex-grid',null,{role:'group','aria-label':'Parole tra cui scegliere'});
+  p.board.append(head,prompt,grid);
+  const foot=h('div','lex-foot');
+  const next=wordButton('prossima categoria →','lex-next',{cls:'lex-next'});next.setAttribute('aria-label','Prossima categoria');
+  foot.append(next);p.tools.append(foot);
+  let nodes=[],seen=[],unHi=()=>{};
   function prepare(){
-    grid.replaceChildren();
-    nodes=rounds[current].options.map((word,i)=>{const b=el('button','lex-option',word);b.type='button';b.addEventListener('click',()=>pick(i));grid.append(b);return b;});
+    grid.replaceChildren();seen=[];
+    nodes=rounds[current].options.map((word,i)=>{
+      const b=h('button','lex-option',null,{type:'button'});b.append(h('span','lex-w',word));
+      b.style.setProperty('--rot',((hashStr('lex'+ctx.seed+current+i)%30)/10-1.5).toFixed(1)+'deg');
+      b.addEventListener('click',()=>pick(i));grid.append(b);seen.push(null);return b;
+    });
+    
+    unHi();unHi=highlight(prompt,'lexcat'+current);
     render();
   }
+  function paint(i,state){
+    if(seen[i]===state)return;seen[i]=state;
+    const b=nodes[i];b.querySelectorAll?.('svg').forEach(x=>x.remove());b.querySelector?.('.lex-tick')?.remove();
+    if(!canDraw())return;
+    const sv=svgBox(b),pen=new Pen(material().pen,'lexo'+current+'-'+i);
+    if(state==='ok'){
+      ink(sv,pen.circle(50,50,49,44,{passes:2,j:.6}),{color:'var(--ai)',scale:1.9});
+      const t=h('span','lex-tick',null,{'aria-hidden':'true'});b.append(t);
+      ink(el('svg',{viewBox:'0 0 30 30'},t),pen.check(4,4,22),{color:'var(--ai)',scale:1.6});
+    }else{
+      ink(sv,pen.rect(4,8,92,84,{passes:1,j:.5}),{opacity:state==='no'?.3:.6,scale:1});
+      if(state==='no'){const w=b.querySelector?.('.lex-w');if(w)ink(svgBox(w),pen.line(-4,58,104,50,{passes:2,j:.3}),{color:'var(--ink)',scale:1.7,opacity:.85});}
+    }
+  }
+  ctx.setHint?.(()=>{if(done||solvedRound)return false;const r=rounds[current];p.say(`La parola da escludere inizia con «${r.answer.slice(0,2)}».`);return true;});
   function render(){
     const round=rounds[current];
-    progress.replaceChildren(...rounds.map((_,i)=>el('span',i===current?'current':i<current?'finished':'')));
+    progress.replaceChildren(...rounds.map((_,i)=>h('span',i===current?'current':i<current?'finished':'')));
     progress.setAttribute('aria-label',`Round ${current+1} di ${rounds.length}`);
-    caption.textContent=`Categoria ${current+1} di ${rounds.length}`;category.textContent=round.category;
-    nodes.forEach((b,i)=>{const fail=wrong.has(i),correct=solvedRound&&isSolved(round,round.options[i]);b.classList.toggle('incorrect',fail);b.classList.toggle('correct',correct);b.disabled=fail||solvedRound||done;b.setAttribute('aria-label',round.options[i]+(fail?', appartiene alla categoria':correct?', intruso corretto':''));});
-    status.className='lex-status'+(tone?' '+tone:'');status.textContent=message||'Quale parola è fuori categoria?';
+    caption.textContent=`categoria ${current+1} di ${rounds.length}`;category.textContent=round.category;
+    nodes.forEach((b,i)=>{const fail=wrong.has(i),correct=solvedRound&&isSolved(round,round.options[i]);b.classList.toggle('incorrect',fail);b.classList.toggle('correct',correct);b.disabled=fail||solvedRound||done;b.setAttribute('aria-label',round.options[i]+(fail?', appartiene alla categoria':correct?', intruso corretto':''));paint(i,correct?'ok':fail?'no':'');});
+    p.say(message||'Quale parola è fuori categoria?',tone==='bad');
     next.hidden=!solvedRound||done;
+    if(!next.hidden)later(()=>next.ring());
   }
   function pick(i){
     if(done||solvedRound||wrong.has(i))return;moves++;
     if(isSolved(rounds[current],rounds[current].options[i])){
-      solvedRound=true;tone='good';message='✓ Hai trovato l’intruso!';
-      if(current===rounds.length-1){done=true;render();ctx.complete({moves,errors});return;}
+      solvedRound=true;tone='good';message='Hai trovato l’intruso!';
+      if(current===rounds.length-1){done=true;message='Tutti gli intrusi scovati!';render();ctx.complete({moves,errors});return;}
       ctx.feedback?.('correct');
-    }else{errors++;ctx.feedback?.('wrong');wrong.add(i);tone='bad';message='Questa parola appartiene alla categoria, riprova.';}
+    }else{errors++;ctx.feedback?.('wrong');wrong.add(i);tone='bad';message='Questa appartiene alla categoria: riprova.';}
     render();
   }
   next.addEventListener('click',()=>{if(!solvedRound||done)return;current++;wrong=new Set();solvedRound=false;message='';tone='';prepare();});
-  container.replaceChildren(root);prepare();
-  return ()=>{done=true;root.remove();};
+  prepare();
+  return ()=>{done=true;unHi();p.destroy();};
  }
 };

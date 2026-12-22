@@ -1,3 +1,5 @@
+import { paper, gridBoard, pointerCells, boxButton, later, wordButton, css, h, ink, raw, canDraw } from '../ui/kit.js';
+
 const N=4;
 const DIGITS=[1,2,3,4];
 
@@ -24,7 +26,7 @@ function groupOrder(random,N=4,step=2) {
   return shuffled(Array.from({length:N/step},(_,i)=>i),random).flatMap(group => shuffled(Array.from({length:step},(_,i)=>i),random).map(i=>group*step+i));
 }
 function allowed(board,r,c,value) {
-  const N=board.length, bh=2,bw=N/2;
+  const N=board.length, bh=N===9?3:2,bw=N/bh;
   for(let i=0;i<N;i++) {
     if(i!==c && board[r][i]===value) return false;
     if(i!==r && board[i][c]===value) return false;
@@ -65,15 +67,15 @@ export function countSolutions(givens,limit=2) {
 }
 
 export function generatePuzzle(seed=0,difficulty="normal") {
-  const N=difficulty==="hard"?6:4, DIGITS=Array.from({length:N},(_,i)=>i+1), bw=N/2;
+  const N=difficulty==="expert"?9:difficulty==="hard"?6:4, DIGITS=Array.from({length:N},(_,i)=>i+1), bh=N===9?3:2,bw=N/bh;
   const random=rng(seed);
   const numberOrder=shuffled(DIGITS,random);
-  const rows=groupOrder(random,N,2),cols=groupOrder(random,N,bw);
-  const solution=rows.map(r=>cols.map(c=>numberOrder[((r*bw+Math.floor(r/2)+c)%N)]));
+  const rows=groupOrder(random,N,bh),cols=groupOrder(random,N,bw);
+  const solution=rows.map(r=>cols.map(c=>numberOrder[((r*bw+Math.floor(r/bh)+c)%N)]));
   const givens=solution.map(row=>[...row]);
   const order=shuffled(Array.from({length:N*N},(_,i)=>i),random);
   let count=N*N;
-  const target=difficulty==="easy"?11:difficulty==="hard"?14:8;
+  const target=difficulty==="beginner"?13:difficulty==="easy"?11:difficulty==="hard"?16:difficulty==="expert"?34:8;
   for(const index of order) {
     if(count<=target) break;
     const r=Math.floor(index/N),c=index%N;
@@ -85,30 +87,16 @@ export function generatePuzzle(seed=0,difficulty="normal") {
   return {givens,solution};
 }
 
-const STYLES=`
-.sdp{width:100%;display:flex;flex-direction:column;align-items:center;gap:15px;min-width:0}
-.sdp .sd-instruction{text-align:center;margin:0;line-height:1.4;max-width:340px;font-size:.85rem;opacity:.76}
-.sdp .sd-grid.game-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:3px;width:min(100%,320px);aspect-ratio:1/1;border:2px solid #91b6b0;background:#91b6b0;border-radius:12px;padding:3px;box-sizing:border-box;margin:0;max-width:320px}
-.sdp button.sd-cell.game-cell{width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1/1;display:grid;place-items:center;border:0;border-radius:4px;padding:0;margin:0;background:#f9fbfa;color:#118477;font:700 clamp(1.3rem,7vw,2rem)/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;transition:background .12s}
-.sdp button.sd-cell:nth-child(4n+2){border-right:4px solid #91b6b0}
-.sdp button.sd-cell:nth-child(n+5):nth-child(-n+8){border-bottom:4px solid #91b6b0}
-.sdp button.sd-cell.sd-given{background:#e2eeeb;color:#254d47;font-weight:800}
-.sdp button.sd-cell.sd-related:not(.sd-selected){background:#eaf5f2}
-.sdp button.sd-cell.sd-selected{outline:3px solid #118477;outline-offset:-3px;background:#d1ede6;position:relative;z-index:1}
-.sdp button.sd-cell.sd-conflict{color:#b43b56;background:#f9e3e3}
-.sdp button.sd-cell:focus-visible,.sdp button.sd-key:focus-visible{outline:2px solid #118477;outline-offset:-2px}
-.sdp .sd-tools.game-tools{width:min(100%,320px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-.sdp button.sd-key.game-action{display:flex;align-items:center;justify-content:center;min-height:48px;min-width:0;border:1px solid #b5d7cf;border-radius:10px;background:#e4f3ef;color:#116c64;font:800 1.3rem/1 system-ui,sans-serif;padding:6px;cursor:pointer;touch-action:manipulation}
-.sdp button.sd-key.sd-erase{grid-column:1/-1;background:transparent;color:inherit;font:700 .88rem/1 system-ui,sans-serif;min-height:40px}
-.sdp button.sd-key:active{transform:scale(.96)}
-.sdp .sd-status{text-align:center;font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums;margin:0}
+
+// Interfaccia a matita del quaderno. La logica sopra (generatore, contatore, regola) è invariata.
+const STYLE = `
+.sdp .sd-cell.sel{z-index:1}
+.sdp .keys{--k:var(--sdk)}
+.sdp .sd-pencil-notes{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);position:absolute;inset:8%;font:13px/1 var(--f-note);color:var(--ink-soft);align-items:center;text-align:center}
+.sdp .sd-pencil-notes small{font-size:clamp(10px,2.4vmin,16px)}
+.sdp .sd-notes[aria-pressed=true]{color:var(--ai);background:#ffffff12}
+.sdp .sd-erase{font:calc(15px*var(--note-k))/1 var(--f-note);color:var(--ink-soft);padding:0 2px}
 `;
-function el(tag,className,text) {
-  const item=document.createElement(tag);
-  if(className) item.className=className;
-  if(text!==undefined) item.textContent=text;
-  return item;
-}
 
 export const game={
   id:"sudoku",
@@ -118,100 +106,84 @@ export const game={
   icon:"▥",
   accent:"#118477",
   create(container,ctx) {
+    css('sudoku', STYLE);
     const {givens,solution}=generatePuzzle(ctx.seed,ctx.difficulty);
-    const N=solution.length, DIGITS=Array.from({length:N},(_,i)=>i+1),bw=N/2;
+    const N=solution.length, bh=N===9?3:2,bw=N/bh;
     const board=givens.map(row=>[...row]);
-    let moves=0,errors=0,solved=false;
-    const firstEmpty=givens.flat().indexOf(0);
-    let selected=[Math.floor(firstEmpty/N),firstEmpty%N];
-    const root=el("div","sdp");
-    const css=el("style");css.textContent=STYLES;root.append(css);
-    root.append(el("p","sd-instruction game-note",`Inserisci i numeri da 1 a ${N}: ogni riga, colonna e riquadro 2 × ${bw} deve contenerli tutti una sola volta.`));
-    const grid=el("div","game-grid sd-grid");
-    grid.setAttribute("role","group");grid.setAttribute("aria-label",`Griglia Sudoku ${N} per ${N}`);
-    grid.style.gridTemplateColumns=grid.style.gridTemplateRows=`repeat(${N},minmax(0,1fr))`;
-    if(N>4)grid.style.width=grid.style.maxWidth="min(100%,360px)";
-    const nodes=Array.from({length:N},()=>[]);
-    for(let r=0;r<N;r++) for(let c=0;c<N;c++) {
-      const cell=el("button","game-cell sd-cell");
-      cell.type="button";
-      cell.style.borderRight=c===bw-1?"4px solid var(--bb-piece,#91b6b0)":"0";
-      cell.style.borderBottom=r%2===1&&r!==N-1?"4px solid var(--bb-piece,#91b6b0)":"0";
-      if(givens[r][c]) cell.classList.add("sd-given");
-      cell.addEventListener("click",()=>select(r,c));
-      nodes[r][c]=cell;
-      grid.append(cell);
+    let moves=0,errors=0,solved=false,noteMode=false;const notes=Array.from({length:N*N},()=>new Set());
+    let sel=givens.flat().indexOf(0);
+    const p=paper(container,{cls:'sdp',category:'numeri',note:`Ogni riga, colonna e riquadro ${bh} × ${bw} contiene i numeri da 1 a ${N}, una volta sola.`});
+    const sq=h('div','sd-board');p.board.append(sq);
+    const g=gridBoard(sq,N,'sudoku'+N,{cellClass:'sd-cell',label:`Griglia Sudoku ${N} per ${N}`,heavy:(i,d)=>d==='v'?i%bw===0:i%bh===0});
+    g.cells.forEach((b,i)=>{if(givens[Math.floor(i/N)][i%N])b.classList.add('given');});
+    const off=pointerCells(sq,g,{down:i=>{if(!solved){sel=i;render();}}});
+    const keys=h('div','keys');keys.style.setProperty('--sdk',N+1);
+    const keyBtns=[];
+    for(let v=1;v<=N;v++){
+      const k=h('button','key sd-key',String(v),{type:'button','aria-label':`Inserisci ${v}`});
+      k.addEventListener('click',()=>enter(v));keys.append(k);keyBtns.push(k);
     }
-    root.append(grid);
-    const tools=el("div","game-tools sd-tools");
-    tools.style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;
-    const keys=[];
-    for(const number of DIGITS) {
-      const key=el("button","game-action sd-key",String(number));
-      key.type="button";
-      key.setAttribute("aria-label",`Inserisci ${number}`);
-      key.addEventListener("click",()=>enter(number));
-      keys.push(key);tools.append(key);
-    }
-    const erase=el("button","game-action sd-key sd-erase","Cancella numero");erase.type="button";
-    erase.addEventListener("click",()=>enter(0));
-    keys.push(erase);tools.append(erase);
-    root.append(tools);
-    const status=el("p","sd-status");status.setAttribute("aria-live","polite");root.append(status);
+    const er=h('button','key sd-key sd-erase','gomma',{type:'button','aria-label':'Cancella numero'});
+    er.addEventListener('click',()=>enter(0));keys.append(er);keyBtns.push(er);
+    const noteBtn=wordButton('Note','sd-notes',{cls:'sd-notes',ring:false});
+    noteBtn.setAttribute('aria-pressed','false');
+    function toggleNotes(){if(solved)return;noteMode=!noteMode;noteBtn.setAttribute('aria-pressed',String(noteMode));noteBtn.ring(noteMode);}
+    noteBtn.addEventListener('click',toggleNotes);
+    p.tools.append(keys,noteBtn);
+    const unLater=later(()=>keyBtns.forEach((k,i)=>boxButton(k,'sdkey'+i)));
 
-    function render() {
-      const [sr,sc]=selected;
-      for(let r=0;r<N;r++)for(let c=0;c<N;c++) {
-        const node=nodes[r][c], value=board[r][c];
-        const focused=r===sr&&c===sc;
-        node.textContent=value||"";
-        node.classList.toggle("sd-selected",focused);
-        node.classList.toggle("sd-related",r===sr||c===sc||(Math.floor(r/2)===Math.floor(sr/2)&&Math.floor(c/bw)===Math.floor(sc/bw)));
-        node.classList.toggle("sd-conflict",!!value&&!givens[r][c]&&!allowed(board,r,c,value));
-        node.setAttribute("aria-pressed",String(focused));
-        node.setAttribute("aria-label",`Riga ${r+1}, colonna ${c+1}: ${value||"vuota"}${givens[r][c]?", indizio fisso":""}`);
-      }
-      status.textContent=`${board.flat().filter(n=>n===0).length} caselle da completare`;
+    function render(){
+      const sr=Math.floor(sel/N),sc=sel%N;
+      g.cells.forEach((b,i)=>{
+        const r=Math.floor(i/N),c=i%N,v=board[r][c];
+        b.textContent=v||'';
+        if(!v&&notes[i].size){const marks=h('span','sd-pencil-notes');for(let n=1;n<=N;n++)marks.append(h('small','',notes[i].has(n)?String(n):''));b.append(marks);}
+        const bad=!!v&&!givens[r][c]&&!allowed(board,r,c,v);
+        b.classList.toggle('bad',bad);b.classList.toggle('sel',i===sel);
+        b.setAttribute('aria-pressed',String(i===sel));
+        b.setAttribute('aria-label',`Riga ${r+1}, colonna ${c+1}: ${v||'vuota'}${!v&&notes[i].size?', note '+[...notes[i]].join(', '):''}${givens[r][c]?', indizio fisso':''}`);
+        g.mark(i,(mg,pen)=>{
+          const R=g.rect(i);
+          if(i===sel&&!solved) ink(mg,pen.circle(R.x+R.s/2,R.y+R.s/2,R.s*.4,R.s*.38,{passes:1}),{color:'var(--ai)',scale:1.4});
+          else if(!solved&&(r===sr||c===sc)) raw(mg,pen.hatch([[R.x,R.y],[R.x+R.s,R.y],[R.x+R.s,R.y+R.s],[R.x,R.y+R.s]],{gap:7,angle:50,inset:3}),{color:'var(--a)',w:1,opacity:.28});
+          if(bad) ink(mg,pen.curve([[R.x+R.s*.3,R.y+R.s*.82],[R.x+R.s*.45,R.y+R.s*.77],[R.x+R.s*.6,R.y+R.s*.84],[R.x+R.s*.72,R.y+R.s*.78]],{passes:1}),{color:'var(--red)'});
+        });
+      });
+      if(!solved) p.say(`${board.flat().filter(v=>!v).length} caselle da completare`);
     }
-    function select(r,c) {
+    function enter(v){
       if(solved) return;
-      selected=[r,c];render();
-    }
-    function enter(value) {
-      if(solved) return;
-      const [r,c]=selected;
-      if(givens[r][c]) {ctx.notify?.("Questa casella è un indizio fisso.");return;}
-      if(board[r][c]===value)return;
-      board[r][c]=value;moves++;
-      if(value&&value!==solution[r][c])errors++;
+      const r=Math.floor(sel/N),c=sel%N;
+      if(givens[r][c]){p.say('Questa casella è un indizio fisso.',true);ctx.notify?.('Questa casella è un indizio fisso.');return;}
+      if(noteMode&&v){if(board[r][c])return;const ns=notes[sel];if(ns.has(v))ns.delete(v);else ns.add(v);render();return;}
+      if(!v&&!board[r][c]&&notes[sel].size){notes[sel].clear();render();return;}
+      if(board[r][c]===v) return;
+      notes[sel].clear();
+      board[r][c]=v;moves++;
+      if(v&&v!==solution[r][c]) errors++;
       render();
-      if (board.every((row,r)=>row.every((value,c)=>value===solution[r][c]))) {
-        solved=true;
-        for(const node of [...nodes.flat(),...keys])node.disabled=true;
-        status.textContent="Sudoku completato!";
-        ctx.complete({moves,errors});
-      }else if(value){
-        if(!allowed(board,r,c,value))ctx.feedback?.("wrong");
-        else {
+      if(board.every((row,r)=>row.every((x,c)=>x===solution[r][c]))){
+        solved=true;keyBtns.forEach(k=>k.disabled=true);g.cells.forEach(b=>b.disabled=true);render();
+        p.say('Sudoku completato!');ctx.complete({moves,errors});
+      }else if(v){
+        if(!allowed(board,r,c,v)){ctx.feedback?.('wrong');p.say(`Il ${v} si ripete: controlla riga, colonna e riquadro.`,true);}
+        else{
           const lines=[board[r],board.map(row=>row[c])];
-          if(lines.some(line=>line.every(Boolean)&&new Set(line).size===N))ctx.feedback?.("correct");
+          if(lines.some(line=>line.every(Boolean)&&new Set(line).size===N)) ctx.feedback?.('correct');
         }
       }
     }
-    function onKey(event) {
-      if(event.altKey||event.metaKey||event.ctrlKey||solved) return;
-      if(DIGITS.map(String).includes(event.key)) {event.preventDefault();enter(Number(event.key));}
-      if(event.key==="Backspace"||event.key==="Delete") {event.preventDefault();enter(0);}
-      const delta={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[event.key];
-      if(delta) {
-        event.preventDefault();
-        const r=(selected[0]+delta[0]+N)%N,c=(selected[1]+delta[1]+N)%N;
-        select(r,c);nodes[r][c].focus();
-      }
+    function onKey(e){
+      if(solved||e.altKey||e.metaKey||e.ctrlKey) return;
+      if(e.key.toLowerCase()==='n'){e.preventDefault();toggleNotes();return;}
+      if(/^[1-9]$/.test(e.key)&&+e.key<=N){e.preventDefault();enter(+e.key);}
+      if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();enter(0);}
+      const d={ArrowUp:-N,ArrowDown:N,ArrowLeft:-1,ArrowRight:1}[e.key];
+      if(d){e.preventDefault();sel=(sel+d+N*N)%(N*N);render();g.cells[sel].focus?.();}
     }
-    root.addEventListener("keydown",onKey);
+    p.root.addEventListener('keydown',onKey);
+    ctx.setHint?.(()=>{let i=sel;if(givens[Math.floor(i/N)][i%N]||board[Math.floor(i/N)][i%N]===solution[Math.floor(i/N)][i%N])i=board.flat().findIndex((v,i)=>v!==solution.flat()[i]);if(i<0)return false;const r=Math.floor(i/N),c=i%N;sel=i;render();p.say(`Riga ${r+1}, colonna ${c+1}: prova il ${solution[r][c]}.`);return true;});
     render();
-    container.replaceChildren(root);
-    return ()=>{root.removeEventListener("keydown",onKey);root.remove();};
+    return ()=>{unLater();off();p.root.removeEventListener?.('keydown',onKey);p.destroy();};
   },
 };

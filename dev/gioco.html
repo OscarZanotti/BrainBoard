@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Banco di prova di un gioco</title>
+<link rel="stylesheet" href="../ui/paper.css">
+<style>
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--f-body)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+#bar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font:var(--title-w) calc(24px*var(--title-k)) var(--f-title)}
+#area{height:calc(100% - 64px);padding:0 14px 12px;box-sizing:border-box}
+#out{position:fixed;left:8px;bottom:8px;font:12px monospace;background:#fff8;padding:2px 6px}
+</style></head><body>
+<!-- Banco di prova per sviluppare un gioco fuori dalla shell. Non pubblicato (fuori da .assetsignore).
+     Uso: dev/gioco.html?game=sudoku&difficulty=normal&mode=practice&material=quadretti&seed=42 -->
+<div id="bar"><span id="t"></span><span id="clock">0:00</span></div>
+<div id="area"></div><div id="out"></div>
+<script type="module">
+import { applyMaterial } from '../ui/materials.js';
+import { setMaterial } from '../ui/kit.js';
+const q = new URLSearchParams(location.search);
+const id = q.get('game') || 'sudoku', mat = q.get('material') || 'quadretti';
+applyMaterial(mat); setMaterial(mat);
+const { game } = await import(`../games/${id}.js`);
+document.getElementById('t').textContent = game.title;
+const area = document.getElementById('area'), out = document.getElementById('out');
+area.dataset.area = game.category || '';
+window.__log = []; window.__result = null;
+const t0 = performance.now();
+const ctx = {
+  seed: Number(q.get('seed') ?? 42), mode: q.get('mode') || 'practice', difficulty: q.get('difficulty') || 'normal',
+  category: game.category,
+  feedback: (k, v) => window.__log.push(['feedback', k, v]),
+  notify: m => window.__log.push(['notify', m]),
+  complete: r => { window.__result = { ...r, time: (performance.now() - t0) / 1000 }; out.textContent = 'COMPLETATO ' + JSON.stringify(window.__result); },
+};
+window.__dispose = game.create(area, ctx);
+window.__game = game;
+</script></body></html>

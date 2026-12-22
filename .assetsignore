@@ -3,7 +3,7 @@
 !/styles.css
 !/app.js
 !/data.js
-!/theme.css
+!/sync.js
 !/audio.js
 !/stats.js
 !/manifest.webmanifest
@@ -14,3 +14,16 @@
 !/games/
 /games/*
 !/games/*.js
+!/ui/
+/ui/*
+!/ui/*.js
+!/ui/*.css
+!/fonts/
+/fonts/*
+!/fonts/*.woff2
+!/calendar.js
+!/scoring.js
+!/fonts/OFL-*.txt
+!/legal/
+/legal/*
+!/legal/*.html

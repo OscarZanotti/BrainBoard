@@ -1,3 +1,6 @@
+// BrainBoard su main (v0.6): SOLO file statici, account spento. Decisione del proprietario, 22/12/2026.
+// La configurazione completa con Worker, D1 e cron è in feature/chalk-account (wrangler.jsonc): rimetterla
+// qui solo dopo l'attivazione descritta in docs/backend.md §9. Senza API la PWA nasconde l'account.
 {
   "name": "brainboard",
   "compatibility_date": "2026-12-20",

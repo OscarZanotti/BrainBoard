@@ -1,46 +1,57 @@
 <!doctype html>
-<html lang="it">
+<html lang="it" data-material="chalk">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f6f5f0">
-  <meta name="description" content="BrainBoard: il tuo momento di gioco quotidiano.">
+  <meta name="theme-color" content="#19322e">
+  <meta name="description" content="BrainBoard: una lavagna di enigmi quotidiani disegnata con il gesso.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>BrainBoard — Allenamento quotidiano</title>
+  <title>BrainBoard – Chalk Edition</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preload" href="./fonts/chalk-nanum.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/chalk-print-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./ui/paper.css">
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./theme.css">
 </head>
 <body>
-  <a class="skip-link" href="#app">Vai ai contenuti</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <button class="brand" type="button" data-nav="home" aria-label="BrainBoard — Home">
-        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="brand-word">BrainBoard<span>.</span></span>
-      </button>
-      <nav class="main-nav" aria-label="Menu principale">
-        <button type="button" data-nav="home" aria-current="page"><span class="nav-icon icon-home" aria-hidden="true"></span><span>Giochi</span></button>
-        <button type="button" data-nav="calendar"><span class="nav-icon icon-calendar" aria-hidden="true"></span><span>Calendario</span></button>
-        <button type="button" data-nav="favorites"><span class="nav-icon icon-heart" aria-hidden="true"></span><span>Preferiti</span></button>
-        <button type="button" data-nav="profile"><span class="nav-icon icon-profile" aria-hidden="true"></span><span>Profilo</span></button>
-      </nav>
-      <button class="settings-shortcut" type="button" data-nav="settings" aria-label="Impostazioni"><span class="nav-icon icon-settings" aria-hidden="true"></span></button>
-    </div>
-  </header>
-  <main id="app" class="app-container" tabindex="-1">
-    <noscript>Per poter giocare con BrainBoard, attiva JavaScript nelle impostazioni del browser.</noscript>
-  </main>
-  <nav class="bottom-nav" aria-label="Menu mobile">
-    <button type="button" data-nav="home" aria-current="page"><span class="nav-icon icon-home" aria-hidden="true"></span><span>Giochi</span></button>
-    <button type="button" data-nav="calendar"><span class="nav-icon icon-calendar" aria-hidden="true"></span><span>Calendario</span></button>
-    <button type="button" data-nav="favorites"><span class="nav-icon icon-heart" aria-hidden="true"></span><span>Preferiti</span></button>
-    <button type="button" data-nav="profile"><span class="nav-icon icon-profile" aria-hidden="true"></span><span>Profilo</span></button>
-  </nav>
+  <a class="skip-link" href="#app">Vai alla pagina</a>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="chalk-texture" x="-7%" y="-7%" width="114%" height="114%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" seed="12" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.1" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+        <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3.2 0 0 0 -.83" result="dust"/>
+        <feComposite in="rough" in2="dust" operator="in" result="grained"/>
+        <feGaussianBlur in="grained" stdDeviation=".36" result="powder"/>
+        <feComponentTransfer in="powder" result="haze"><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+        <feMerge><feMergeNode in="haze"/><feMergeNode in="grained"/></feMerge>
+      </filter>
+      <!-- acquerello del materiale "avorio": bordo irregolare e pigmento più scuro sul bordo -->
+      <filter id="wc" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="7" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G" result="d"/>
+        <feGaussianBlur in="d" stdDeviation="0.7" result="b"/>
+        <feMorphology in="b" operator="erode" radius="1.6" result="e"/>
+        <feComposite in="b" in2="e" operator="out" result="edge"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="edge"/></feMerge>
+      </filter>
+    </defs>
+  </svg>
+  <div id="book" class="book">
+    <nav id="bookmarks" class="bookmarks" aria-label="Sezioni principali"></nav>
+    <nav id="tabs" class="tabs" aria-label="Filtra per categoria"></nav>
+    <main id="app" class="page paper" tabindex="-1" aria-live="off">
+      <noscript>Per giocare con BrainBoard attiva JavaScript nelle impostazioni del browser.</noscript>
+    </main>
+    <div id="chalk-tools" class="chalk-tools" role="group" aria-label="Gessi e cancellino"></div>
+    <div id="scratch-layer" class="scratch-layer" hidden><canvas id="scratch-canvas" aria-label="Lavagna per disegno libero"></canvas><div class="scratch-bar"><span id="scratch-label">Disegno libero</span><button type="button" id="scratch-clear" data-silent>Cancella tutto</button><button type="button" id="scratch-done" data-silent>Fine</button></div><i id="scratch-cursor" aria-hidden="true" hidden></i></div>
+    <div id="wipe-eraser" class="wipe-eraser" aria-hidden="true"></div>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="grain" aria-hidden="true"></div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

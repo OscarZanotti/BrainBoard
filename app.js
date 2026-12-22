@@ -1,3 +1,6 @@
+// BrainBoard v0.6 — shell «lavagna» (Chalk Edition) con account facoltativo: lavagna, segnalibri, cartelline, pagine dei giochi, partita.
+// Router su location.hash (route invariate dalla v0.3), markup in stringhe con escaping e delega degli
+// eventi; il disegno a matita è un passaggio successivo (ui/shell-draw.js) che non serve alla logica.
 import { game as torri } from './games/torri.js';
 import { game as orbita } from './games/orbita.js';
 import { game as sentiero } from './games/sentiero.js';
@@ -15,321 +18,839 @@ import { game as lampo } from './games/lampo.js';
 import { game as anagrammi } from './games/anagrammi.js';
 import { game as lessico } from './games/lessico.js';
 import { game as alfabeto } from './games/alfabeto.js';
-import {getProfile,setProfile,getResults,saveResult,getRanking,getStats,getSettings,setSettings,getFavorites,toggleFavorite} from './data.js';
-import {renderAnalytics} from './stats.js';
-import {initAudio,updateAudio,feedback} from './audio.js';
+import { clearDeviceData, getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults, RULES_VERSION } from './data.js';
+import { renderAnalytics } from './stats.js';
+import { initAudio, updateAudio, feedback } from './audio.js';
+import { MATERIALS, applyMaterial } from './ui/materials.js';
+import { setMaterial, canDraw } from './ui/kit.js';
+import { decorate } from './ui/shell-draw.js';
+import { notebookIcon } from './ui/notebook-icons.js';
+import { initChalkboard, resetDrawing, wipeBoard } from './ui/chalkboard.js';
+import {LEVELS as levels, hintLimit, MAX_CHECKS} from './scoring.js';
+import { dateKey, parseDay, playableDay, normalizeView, weekStart, addDays, monthDays, monthOffset, calendarStep, calendarRoute } from './calendar.js';
+import { initSync, account, refresh, acceptGuest, declineGuest, login, register, changeUsername, logout, deleteAccount, acceptTerms, setCountry, countryStats, exportUrl, USERNAME_RE } from './sync.js';
+import { countryName, countryOptions } from './ui/countries.js';
 
 const categories = [
-  {id:'logica', title:'Logica', subtitle:'Ragiona e deduci', games:[torri,orbita,circuito,bilancia]},
-  {id:'visuale', title:'Logica visiva', subtitle:'Osserva e collega', games:[sentiero,nonogram,mosaico]},
-  {id:'numeri', title:'Numeri', subtitle:'Conta e confronta', games:[sudoku,somma,serie,frazioni]},
-  {id:'memoria', title:'Memoria', subtitle:'Ricorda e concentrati', games:[eco,duo,lampo]},
-  {id:'parole', title:'Parole', subtitle:'Gioca con il linguaggio', games:[anagrammi,lessico,alfabeto]}
+  { id: 'logica', title: 'Logica', short: 'Logica', lobe: 'lobo frontale', subtitle: 'Ragiona e deduci', games: [torri, orbita, circuito, bilancia] },
+  { id: 'visuale', title: 'Logica visiva', short: 'Visiva', lobe: 'lobo occipitale', subtitle: 'Osserva e collega', games: [sentiero, nonogram, mosaico] },
+  { id: 'numeri', title: 'Numeri', short: 'Numeri', lobe: 'lobo parietale', subtitle: 'Conta e confronta', games: [sudoku, somma, serie, frazioni] },
+  { id: 'memoria', title: 'Memoria', short: 'Memoria', lobe: 'lobo temporale', subtitle: 'Ricorda e concentrati', games: [eco, duo, lampo] },
+  { id: 'parole', title: 'Parole', short: 'Parole', lobe: 'area di Broca', subtitle: 'Gioca con il linguaggio', games: [anagrammi, lessico, alfabeto] },
 ];
-const games = categories.flatMap(c=>c.games);
-const thumbnails={
- circuito:['┌','─','┐','│','┬','│','└','─','┘'], bilancia:['?','＝','●'],
- mosaico:['●','■','▲','▲','●','■','■','▲','●'], somma:['2','6','3','4'],
- serie:['2','4','?'], frazioni:['',''], eco:['●','○','○','○','●','○','○','○','●'],
- duo:['◆','●','●','◆'], lampo:['✳','✳','✳','✳','✦','✳','✳','✳','✳'],
- anagrammi:['R','A','M','E'], lessico:['A','B','?'], alfabeto:['C','A','B']
-};
-const themes=[
- {id:'sage',title:'Salvia',bg:'#f3f5ee',piece:'#47765f'},
- {id:'rose',title:'Petalo',bg:'#fff0ef',piece:'#a64c65'},
- {id:'lavender',title:'Lavanda',bg:'#f5f0fc',piece:'#74599c'},
- {id:'ocean',title:'Marea',bg:'#edf5f8',piece:'#316d94'},
- {id:'sand',title:'Sabbia',bg:'#f9f0e2',piece:'#8a603e'}
-];
-const levels={easy:'Facile',normal:'Normale',hard:'Difficile'};
-const app=document.querySelector('#app'), toast=document.querySelector('#toast');
-let dispose=()=>{}, toastId, rankingGame='torri', rankingMode='daily', rankingOrder='accuracy', rankingPeriod='today', rankingDifficulty='normal', rankingDate=null;
-let analyticsOpts={mode:'all',difficulty:'all',period:'all'};
-let previousRoute='', returnRoute='home', transitionTimer;
+const games = categories.flatMap(c => c.games);
+const categoryOf = g => categories.find(c => c.games.includes(g));
+const levelWord = Object.fromEntries(Object.entries(levels).map(([k,v])=>[k,v.toLowerCase()]));
+const VERSION = 'v0.6';
 
-const htmlEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function dateKey(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-function parseDay(key){
- if(typeof key!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(key))return null;
- const [y,m,d]=key.split('-').map(Number);
- if(y<1900||y>9999)return null;
- const date=new Date(y,m-1,d,12);
- return dateKey(date)===key?date:null;
+const $ = s => document.querySelector(s);
+const app = $('#app'), tabsEl = $('#tabs'), bookmarksEl = $('#bookmarks'), toastEl = $('#toast'), book = $('#book');
+let dispose = () => {}, toastId = 0, previousRoute = '', firstRender = true, M = MATERIALS.chalk;
+let rankingGame = 'torri', rankingMode = 'daily', rankingOrder = 'score', rankingPeriod = 'today', rankingDifficulty = 'normal', rankingDate = null;
+const analyticsOpts = { mode: 'all', difficulty: 'all', period: 'all' };
+const CATEGORY_PAGES = new Set(['calendar', 'statistics', 'ranking', 'favorites']);
+const hasCategoryStrip = page => CATEGORY_PAGES.has(page) && (page !== 'favorites' || getFavorites().length > 0);
+let activeCategory = null;
+const selectedCategory = () => categories.find(c => c.id === activeCategory);
+const visibleCategories = () => selectedCategory() ? [selectedCategory()] : categories;
+const categoryTitle = () => selectedCategory()?.title || 'Tutte le categorie';
+let deleteOpen = false, accountBusy = false, clearOpen = false;
+
+/* ---------------- utilità ---------------- */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const WD = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const longDate = key => { const d = parseDay(key) || new Date(); return `${WD[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const shortDate = key => { const d = parseDay(key) || new Date(); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
+function seedFrom(text) { let n = 2166136261; for (const c of text) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; }
+const fmt = t => { if (t == null || !Number.isFinite(Number(t))) return '—'; const n = Math.max(0, Math.round(Number(t))); return `${Math.floor(n / 60)}:${pad(n % 60)}`; };
+const pct = n => Number.isFinite(n) ? Math.round(n) + '%' : '—';
+const count = n => { const x = Number(n); return Number.isFinite(x) ? Math.max(0, Math.round(x)) : 0; };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const motionAllowed = () => getSettings().motion && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function notify(text) {
+  clearTimeout(toastId); toastEl.textContent = text; toastEl.classList?.add('show');
+  toastId = setTimeout(() => { toastEl.classList?.remove('show'); toastEl.textContent = ''; }, 2600);
 }
-function playableDay(key){return parseDay(key)&&key<=dateKey()?key:dateKey();}
-function monthLabel(date){return new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric'}).format(date);}
-function fullDate(key){return new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'}).format(parseDay(key)||new Date());}
-function seedFrom(text){let n=2166136261; for(const c of text){n=Math.imul(n^c.charCodeAt(0),16777619);}return n>>>0;}
-function seconds(t){if(t==null)return '—';const n=Math.max(0,Math.floor(Number(t)||0));return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;}
-function pct(n){return Number.isFinite(n)?Math.round(n)+'%':'—';}
-function count(n){const x=Number(n);return Number.isFinite(x)?Math.max(0,Math.round(x)):0;}
-function notify(text){clearTimeout(toastId);toast.textContent=text;toastId=setTimeout(()=>toast.textContent='',2600);}
-function navState(page){document.querySelectorAll('[data-nav]').forEach(b=>{if(b.dataset.nav===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});}
-function go(where){if(location.hash==='#'+where)render();else location.hash=where;}
-function replaceRoute(where){
- if(typeof globalThis.history?.replaceState==='function'){history.replaceState(null,'','#'+where);render();}
- else go(where);
+function go(where) { if (location.hash === '#' + where) render(); else location.hash = where; }
+function replaceRoute(where) {
+  if (typeof globalThis.history?.replaceState === 'function') { history.replaceState(null, '', '#' + where); render(); }
+  else go(where);
 }
-const dailyResult=(id,date=dateKey())=>getResults().find(r=>r.gameId===id&&r.date===date&&r.mode==='daily');
-function dailyMap(date=dateKey()){
- const records=new Map();
- for(const r of getResults()) if(r.date===date&&r.mode==='daily'&&!records.has(r.gameId)&&games.some(g=>g.id===r.gameId))records.set(r.gameId,r);
- return records;
+const dailyResult = (id, date = dateKey()) => getResults().find(r => r.gameId === id && r.date === date && r.mode === 'daily');
+function dailyMap(date = dateKey(), results = getResults()) {
+  const records = new Map();
+  for (const r of results) if (r.date === date && r.mode === 'daily' && !records.has(r.gameId) && games.some(g => g.id === r.gameId)) records.set(r.gameId, r);
+  return records;
 }
-function stat(value,label){return `<div><strong>${htmlEscape(value)}</strong><small>${htmlEscape(label)}</small></div>`;}
-function gameArt(g){
- const tiles=thumbnails[g.id];
- return `<span class="game-art ${htmlEscape(g.id)}" aria-hidden="true">${tiles?`<span class="mini-board">${tiles.map(tile=>`<i>${htmlEscape(tile)}</i>`).join('')}</span>`:''}</span>`;
+
+/* ---------------- pezzi di pagina ---------------- */
+const word = (label, attrs = '', cls = '') => `<button type="button" class="word ${cls}" data-ink="ring" ${attrs}><span class="word-t">${label}</span></button>`;
+const rule = (seed = '') => `<svg class="hrule" data-ink="rule" data-seed="${esc(seed)}" aria-hidden="true" focusable="false"></svg>`;
+function crumbs(list) {
+  const items = [{ t: 'lavagna', r: 'home' }, ...list];
+  return `<nav class="crumbs" aria-label="Percorso">${items.map((it, i) => (i ? '<span aria-hidden="true">›</span>' : '') + (it.r ? `<button type="button" data-nav="${esc(it.r)}">${esc(it.t)}</button>` : `<span aria-current="page">${esc(it.t)}</span>`)).join('')}</nav>`;
 }
-function gameCard(g,record,date=dateKey(),favorites=getFavorites()){
- const favorite=favorites.includes(g.id);
- return `<article class="catalog-card${record?' catalog-done':''}">
- <button type="button" class="catalog-launch" ${record?`data-result="${htmlEscape(record.id)}" data-game="${htmlEscape(g.id)}"`:`data-play="${htmlEscape(g.id)}" data-mode="daily" data-date="${date}"`} aria-label="${record?'Vedi risultato di':'Gioca la sfida giornaliera di'} ${htmlEscape(g.title)}">${gameArt(g)}<span class="catalog-copy"><strong class="game-name">${htmlEscape(g.title)}</strong><span class="game-desc">${htmlEscape(g.description)}</span><span class="catalog-status ${record?'success-tag':''}">${record?'✓ '+seconds(record.time)+' · '+pct(record.accuracy):date===dateKey()?'Gioca oggi':'Gioca'} <span aria-hidden="true">→</span></span></span></button>
- <div class="catalog-actions"><button type="button" class="catalog-practice" data-play="${g.id}" data-mode="practice" aria-label="Allenati con ${htmlEscape(g.title)}"><span aria-hidden="true">↻</span> Allenati</button><button type="button" class="favorite-toggle" data-favorite="${g.id}" aria-pressed="${favorite}" aria-label="${favorite?'Rimuovi dai':'Aggiungi ai'} preferiti: ${htmlEscape(g.title)}"><span aria-hidden="true">${favorite?'♥':'♡'}</span></button></div></article>`;
+const title = (text, area, sub) => `<h1 class="ptitle"${area ? ` data-ink="title" data-area="${area}"` : ''}>${esc(text)}</h1>${sub ? `<p class="psub">${sub}</p>` : ''}`;
+const icon = (g, area, cls = 'ic') => `<svg class="${cls}" data-ink="icon" data-game="${g.id}" data-area="${area}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"></svg>`;
+const emptyNote = (text, sub = '') => `<div class="empty"><svg class="empty-art" data-ink="heart" data-seed="vuoto" aria-hidden="true"></svg><p class="h2">${text}</p>${sub ? `<p class="body">${sub}</p>` : ''}</div>`;
+
+/* ---------------- linguette ---------------- */
+const BOOKMARKS = [
+  { id: 'cover', nav: 'home', name: 'Lavagna', color: '#e7d7b8' },
+  { id: 'calendar', nav: 'calendar', name: 'Calendario', color: '#eaddae' },
+  { id: 'preferiti', nav: 'favorites', name: 'Preferiti', color: '#e9c2ca' },
+  { id: 'friends', nav: 'friends', name: 'Amici', color: '#c7dfcc' },
+  { id: 'ranking', nav: 'ranking', name: 'Classifica', color: '#f0d7ae' },
+  { id: 'profilo', nav: 'profile', name: 'Profilo', color: '#d3cfe8' },
+  { id: 'statistics', nav: 'statistics', name: 'Statistiche', color: '#c9dce9' },
+];
+function renderTabs() {
+  bookmarksEl.innerHTML = BOOKMARKS.map(t => `<button type="button" class="bookmark" data-nav="${t.nav}" data-tab="${t.id}" aria-label="${esc(t.name)}" title="${esc(t.name)}" style="--bc:${t.color};--tilt:${[-1.2,.7,-.5,1.1,-.8,.5,-1][BOOKMARKS.indexOf(t)]}deg">${notebookIcon(t.id)}</button>`).join('');
+  const filters = [{id:'all', title:'Tutte le categorie'}, ...categories];
+  tabsEl.innerHTML = filters.map((c, i) => {
+    const col = c.id === 'all' ? '#e5e6d3' : `var(--a-${c.id})`;
+    return `<button type="button" class="tab" data-category-filter="${c.id}" title="${esc(c.title)}" aria-label="${esc(c.title)}" aria-pressed="false" style="--tc:${col};--r:${((i * 37 % 7) - 3) * .25}deg">${notebookIcon(c.id)}</button>`;
+  }).join('');
 }
-function cards(items,date=dateKey()){
- const records=dailyMap(date), favorites=getFavorites();
- return `<div class="catalog-grid">${items.map(g=>gameCard(g,records.get(g.id),date,favorites)).join('')}</div>`;
+function markTab(id) {
+  for (const b of bookmarksEl.querySelectorAll?.('button[data-tab]') || []) {
+    const on = b.dataset.tab === id;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  for (const b of tabsEl.querySelectorAll?.('button[data-category-filter]') || []) {
+    const on = b.dataset.categoryFilter === (activeCategory || 'all');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
 }
-function backLink(route,label){return `<button class="back-link secondary-button" data-nav="${route}">← ${htmlEscape(label)}</button>`;}
-function detailHeading(title,subtitle,back='home',label='Giochi'){
- return `<div class="detail-heading">${backLink(back,label)}<header class="page-head"><h1>${htmlEscape(title)}</h1>${subtitle?`<p>${htmlEscape(subtitle)}</p>`:''}</header></div>`;
+
+/* ---------------- copertina ---------------- */
+const LBL = { logica: [62, 24], numeri: [196, 18], visuale: [338, 30], parole: [58, 414], memoria: [200, 418] };
+function renderCover() {
+  const profile = getProfile(), today = dateKey(), results = getResults(), records = dailyMap(today, results);
+  const n = records.size, st = getStreak(results);
+  const areas = categories.map((c, k) => {
+    const done = c.games.filter(g => records.has(g.id)).length, [lx, ly] = LBL[c.id];
+    return `<button type="button" class="area-label" data-area="${c.id}" data-nav="category/${c.id}" style="left:${lx / 4}%;top:${ly / 4.4}%;--ld:${(.95 + k * .07).toFixed(2)}s" aria-label="${esc(c.title)}: ${done} di ${c.games.length} sfide fatte oggi. Apri la cartellina"><span class="area-name">${notebookIcon(c.id, 'area-symbol')}<b>${esc(c.title)}</b></span><i>${done}/${c.games.length} oggi</i></button>`;
+  }).join('');
+  return `<section class="cover-in" aria-label="Lavagna principale">
+    <header class="board-heading">
+      <div class="label"><h1>BrainBoard</h1><div class="greeting-row"><p class="welcome-message" title="${esc(profile.name)}">${profile.name === 'Ospite' ? 'Ciao' : 'Bentornato'}, ${esc(profile.name)}!</p><span class="welcome-streak${st === 0 ? ' empty-streak' : ''}" aria-label="Serie di ${plural(st, 'giorno', 'giorni')}">${notebookIcon('flame', 'streak-fire')}<span>${plural(st, 'giorno', 'giorni')}</span></span></div><svg class="logo-rule" data-ink="rule" data-seed="brainboard" aria-hidden="true"></svg></div>
+      <button type="button" class="cover-date" data-nav="${calendarRoute(today)}" aria-label="Apri il calendario: ${esc(longDate(today))}">${notebookIcon('calendar', 'date-icon')}<span>${esc(longDate(today))}</span></button>
+    </header>
+    <div class="board-layout">
+      <aside class="home-notes" aria-label="Progressi quotidiani">
+        <div class="daily-summary">
+          <h2 class="h2 daily-title">La sfida di oggi</h2>
+          <div class="cover-stats" role="group" aria-label="Oggi ${n} sfide su ${games.length}.">
+            <div class="cstat"><span class="v">${n}<small>/${games.length}</small></span><span class="k">sfide risolte</span></div>
+            <svg data-ink="boxes" data-n="${n}" data-total="${games.length}" width="160" height="32" viewBox="0 0 160 32" aria-hidden="true" focusable="false"></svg>
+          </div>
+        </div>
+        <button type="button" class="cover-hint word" data-ink="ring" data-nav="${calendarRoute(today, 'day')}"><span class="word-t">Scegli una sfida</span></button>
+      </aside>
+      <div class="stage" data-ink="brain"><svg class="brain" viewBox="0 0 400 440" aria-hidden="true" focusable="false"></svg>${areas}</div>
+    </div>
+  </section>`;
+
 }
-function renderHome(){
- const profile=getProfile(),stats=getStats(),today=dateKey(),records=dailyMap(today);
- const completed=records.size, next=games.find(g=>!records.has(g.id)), favorites=getFavorites();
- app.innerHTML=`
- <header class="home-heading"><span class="eyebrow date-label">${htmlEscape(fullDate(today))}</span><h1>${profile.name==='Ospite'?'Tempo per te.':('Ciao, '+htmlEscape(profile.name)+'.')}</h1></header>
- <section class="daily-card">
-   <div class="daily-copy"><span class="eyebrow">Le sfide di oggi</span><h2>${completed===games.length?'Tutte risolte!':'Un piccolo passo, ogni giorno.'}</h2><p>${completed}/${games.length} completate</p>
-   <div class="progress-track daily-progress" role="progressbar" aria-label="Sfide completate oggi" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="${games.length}"><i style="width:${completed/games.length*100}%"></i></div>
-   <div class="actions"><button class="primary-button" data-play="${next?.id||games[0].id}" data-mode="${next?'daily':'practice'}">${next?'Gioca '+htmlEscape(next.title):'Allenati ancora'} <span aria-hidden="true">→</span></button><button class="secondary-button" data-nav="calendar">Calendario</button></div></div>
-   <div class="daily-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
- </section>
- <div class="stats-strip">${stat(stats.streak,'Giorni di fila')}${stat(stats.completed,'Partite finite')}${stat(pct(stats.averageAccuracy),'Correttezza')}</div>
- <section aria-labelledby="category-title"><div class="section-head"><h2 id="category-title">Esplora</h2><small>${games.length} giochi</small></div>
- <div class="category-mosaic">${categories.map(c=>{
-    const done=c.games.filter(g=>records.has(g.id)).length;
-    return `<button type="button" class="category-tile category-${c.id}" data-nav="category/${c.id}"><span class="category-illustration">${gameArt(c.games[0])}${gameArt(c.games[c.games.length-1])}</span><span class="tile-copy"><strong>${htmlEscape(c.title)}</strong><small>${done}/${c.games.length} oggi</small></span><span class="tile-arrow" aria-hidden="true">↗</span></button>`;
- }).join('')}<button type="button" class="category-tile category-favorites" data-nav="favorites"><span class="category-illustration favorite-art" aria-hidden="true">♥</span><span class="tile-copy"><strong>Preferiti</strong><small>${favorites.length} ${favorites.length===1?'gioco':'giochi'}</small></span><span class="tile-arrow" aria-hidden="true">↗</span></button></div></section>`;
+
+/* ---------------- sezione: cartelline ---------------- */
+function renderCategory(c) {
+  const records = dailyMap(), favs = getFavorites(), done = c.games.filter(g => records.has(g.id)).length;
+  const folders = c.games.map((g, i) => {
+    const d = records.get(g.id), fav = favs.includes(g.id);
+    return `<button type="button" class="folder" data-nav="practice/${g.id}" data-ink="chalkcard" data-i="${i}" data-area="${c.id}" data-game="${g.id}" aria-label="${esc(g.title)}: ${esc(g.subtitle)}. ${d ? 'Sfida di oggi fatta in ' + fmt(d.time) : 'Sfida di oggi da fare'}${fav ? ', preferito' : ''}">
+      <span class="ftab">${esc(g.title)}</span>
+      <span class="fbody">${icon(g, c.id)}<span class="ftext"><span class="fsub">${esc(g.subtitle)}</span><span class="fstat${d ? ' ok' : ''}">${d ? `sfida fatta · ${fmt(d.time)}` : 'sfida di oggi da fare'}</span></span><svg class="fmark" data-ink="fmark" data-kind="${d ? 'done' : fav ? 'fav' : 'none'}" data-game="${g.id}" data-area="${c.id}" viewBox="0 0 46 46" aria-hidden="true" focusable="false"></svg></span>
+    </button>`;
+  }).join('');
+  return `${crumbs([{ t: c.title }])}${title(c.title, c.id, `${esc(c.lobe)} · ${done} di ${c.games.length} fatti oggi`)}<div class="folders">${folders}</div>
+  <p class="note">Una sfida nuova al giorno, uguale per tutti; allenamento libero a cinque livelli.</p>`;
 }
-function renderCategory(category){
- const records=dailyMap(),completed=category.games.filter(g=>records.has(g.id)).length;
- app.innerHTML=`${detailHeading(category.title,category.subtitle)}<div class="section-head"><h2>Giochi della sezione</h2><small>${completed}/${category.games.length} oggi</small></div>${cards(category.games)}<p class="mode-note">Una nuova sfida al giorno, allenamento libero a tre livelli.</p>`;
+
+/* ---------------- pagina del gioco ---------------- */
+function gameStats(g, results) {
+  const mine = results.filter(r => r.gameId === g.id), daily = mine.filter(r => r.mode === 'daily');
+  const all = summarizeResults(mine), d = summarizeResults(daily), today = new Date();
+  const last = Array.from({ length: 14 }, (_, i) => {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (13 - i), 12);
+    const r = daily.find(x => x.date === dateKey(day));
+    return r ? Math.round(r.time * 10) / 10 : null;
+  });
+  // i record per livello confrontano solo partite con le regole attuali (Chalk); le precedenti restano nello storico
+  const byLevel = Object.keys(levels).map(k => ({ k, ...summarizeResults(mine.filter(r => r.mode === 'practice' && r.difficulty === k && r.rulesVersion === RULES_VERSION)) }));
+  return { all, daily: d, last, byLevel };
 }
-function renderFavorites(){
- const list=getFavorites(), items=games.filter(g=>list.includes(g.id));
- app.innerHTML=`${detailHeading('Preferiti',items.length?`${items.length} ${items.length===1?'gioco scelto':'giochi scelti'} da te.`:'I tuoi giochi, a portata di mano.')}${items.length?cards(items):'<div class="empty-state"><div class="result-burst" aria-hidden="true">♡</div><h2>Segui il tuo gusto</h2><p>Tocca il cuore accanto a un gioco per aggiungerlo qui.</p><button class="primary-button" data-nav="home">Esplora i giochi</button></div>'}`;
+function renderPractice(g) {
+  const c=categoryOf(g),today=dateKey(),d=dailyResult(g.id,today),fav=getFavorites().includes(g.id);
+  const todayPart = d
+    ? `<p class="done-line"><svg data-ink="check" data-area="${c.id}" data-seed="${g.id}" aria-hidden="true" focusable="false"></svg><span>fatta in ${fmt(d.time)}<small>${d.errors ? plural(d.errors, 'errore', 'errori') : 'nessun errore'} · ${pct(d.accuracy)}</small></span></p>${word('rivedi', `data-result="${esc(d.id)}" data-game="${g.id}" aria-label="Rivedi il risultato della sfida di oggi"`, 'small')}`
+    : `${word('Gioca la sfida', `data-play="${g.id}" data-mode="daily" data-date="${today}" data-seed="gioca"`, 'big')}<span class="psub aside">livello normale, uguale per tutti oggi</span>`;
+  return `${crumbs([{ t: c.title, r: 'category/' + c.id }, { t: g.title }])}
+  <div class="gp-head"><div>${title(g.title, c.id, esc(g.subtitle))}</div><button type="button" class="heart" data-favorite="${g.id}" data-ink="heart" aria-pressed="${fav}" aria-label="${fav ? 'Togli dai' : 'Aggiungi ai'} preferiti: ${esc(g.title)}"><svg aria-hidden="true" focusable="false"></svg></button></div>
+  <p class="body gp-desc">${esc(g.description)}</p>
+  ${rule('a' + g.id)}
+  <h2 class="h2">Sfida di oggi</h2>
+  <div class="today-play">${todayPart}</div>
+  <div class="world" id="world-box" hidden></div>
+  ${rule('b' + g.id)}
+  <div class="game-board-links">
+    ${word('Allenamento', `data-nav="training/${g.id}"`, 'big')}
+    ${word('Statistiche', `data-nav="statistics/${g.id}"`, 'big')}
+    ${word('Classifica', `data-rank="${g.id}" data-rank-mode="daily" data-rank-difficulty="normal" data-rank-date="${today}"`, 'big')}
+  </div>`;
 }
-function renderCalendar(requested){
- const selected=playableDay(requested),date=parseDay(selected),today=dateKey(),records=dailyMap(selected);
- const y=date.getFullYear(),m=date.getMonth();
- const monthStart=new Date(y,m,1,12), firstWeekday=(monthStart.getDay()+6)%7, length=new Date(y,m+1,0,12).getDate();
- const datesCompleted=new Map();
- for(const r of getResults())if(r.mode==='daily'&&games.some(g=>g.id===r.gameId)){
-   if(!datesCompleted.has(r.date))datesCompleted.set(r.date,new Set());
-   datesCompleted.get(r.date).add(r.gameId);
- }
- let cells='';
- for(let i=0;i<firstWeekday;i++)cells+='<span class="calendar-blank" aria-hidden="true"></span>';
- for(let day=1;day<=length;day++){
-    const current=dateKey(new Date(y,m,day,12)),done=datesCompleted.get(current)?.size||0;
-    cells+=`<button type="button" class="calendar-day${current===selected?' calendar-selected':''}${current===today?' calendar-today':''}${done===games.length?' calendar-complete':''}" aria-label="${htmlEscape(fullDate(current))}, ${done} di ${games.length} sfide" aria-pressed="${current===selected}" ${current>today?'disabled':`data-nav="calendar/${current}"`}><span>${day}</span><span class="day-progress" aria-hidden="true">${current<=today&&done?`<i style="--day-progress:${done/games.length*100}%"></i>`:''}</span></button>`;
- }
- const previous=dateKey(new Date(y,m-1,1,12)),next=dateKey(new Date(y,m+1,1,12));
- const weekdays=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
- app.innerHTML=`<header class="page-head"><h1>Calendario</h1><p>Le sfide del giorno, anche quelle che ti sei perso.</p></header>
- <section class="panel calendar-panel"><div class="calendar-header"><button class="secondary-button" data-nav="calendar/${previous}" aria-label="Mese precedente" ${y===1900&&m===0?'disabled':''}>‹</button><h2>${htmlEscape(monthLabel(date))}</h2><button class="secondary-button" ${next>today?'disabled':`data-nav="calendar/${next}"`} aria-label="Mese successivo">›</button></div>
- <div class="calendar-grid" role="group" aria-label="Giorni del mese">${weekdays.map(x=>`<span class="calendar-weekday" aria-hidden="true">${x}</span>`).join('')}${cells}</div>
- ${selected!==today?`<button class="secondary-button" data-nav="calendar/${today}">Torna a oggi</button>`:''}</section>
- <section class="calendar-challenges"><div class="section-head"><div><h2>${selected===today?'Oggi':htmlEscape(fullDate(selected))}</h2><small>${records.size}/${games.length} completate</small></div></div>${cards(games,selected)}</section>`;
+function renderTraining(g) {
+  const c=categoryOf(g), st=gameStats(g,getResults());
+  return `${crumbs([{t:c.title,r:'category/'+c.id},{t:g.title,r:'practice/'+g.id},{t:'Allenamento'}])}
+  ${title('Allenamento',c.id,esc(g.title))}
+  <div class="training-levels">${Object.keys(levels).map(k=>{
+    const row=st.byLevel.find(l=>l.k===k);
+    return `<div class="training-level" data-area="${c.id}">${word(levels[k],`data-box data-play="${g.id}" data-mode="practice" data-difficulty="${k}"`,'big')}<span>${row.completed?plural(row.completed,'partita','partite')+' · record '+row.bestScore+' pt':'Mai giocato'}</span></div>`;
+  }).join('')}</div>
+  <div class="row-words">${word('Torna al gioco',`data-nav="practice/${g.id}"`)}${word('Statistiche',`data-nav="statistics/${g.id}"`)}</div>`;
 }
-function normalizeLevel(value){return Object.hasOwn(levels,value)?value:'normal';}
-function practiceControls(g,difficulty){
- return `<div class="difficulty-controls"><label>Livello · Cambia per iniziare una nuova partita</label><div class="tabs" role="group" aria-label="Difficoltà">${Object.entries(levels).map(([id,label])=>`<button type="button" data-play="${g.id}" data-mode="practice" data-difficulty="${id}" aria-pressed="${id===difficulty}" ${id===difficulty?'disabled':''}>${label}</button>`).join('')}</div></div>`;
+
+/* ---------------- partita ---------------- */
+function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
+  const mode = requestedMode === 'practice' ? 'practice' : 'daily', difficulty = mode === 'daily' ? 'normal' : (Object.hasOwn(levels, requestedDifficulty) ? requestedDifficulty : 'normal');
+  const date = mode === 'daily' ? playableDay(requestedDate) : dateKey();
+  const previous = mode === 'daily' ? dailyResult(g.id, date) : null;
+  if (previous) { replaceRoute('result/' + g.id + '/' + encodeURIComponent(previous.id)); return false; }
+  const c = categoryOf(g);
+  const seed = seedFrom(mode === 'daily' ? date + '|' + g.id : g.id + '|' + difficulty + '|' + Date.now() + '|' + Math.random());
+  const sub = mode === 'daily' ? (date === dateKey() ? 'sfida di oggi' : 'sfida del ' + shortDate(date)) + ' · normale' : 'allenamento · ' + levelWord[difficulty];
+  setPage('play', c.id, `<header class="play-head">
+    <button type="button" class="word back" data-ink="ring" data-back="${esc(mode === 'daily' && date !== dateKey() ? 'calendar/' + date + '/day' : 'practice/' + g.id)}" aria-label="Torna indietro: esci dalla partita"><span class="word-t">‹ indietro</span></button>
+    <div class="play-title"><b>${esc(g.title)}</b><i>${esc(sub)}</i></div>
+    <div class="timer" id="timer" role="timer" aria-label="Tempo trascorso"><svg data-ink="clock" viewBox="0 0 20 20" aria-hidden="true" focusable="false"></svg><span id="timer-v">0:00</span></div>
+  </header>
+  <div class="play-assist"><button id="game-hint" type="button" class="assist-button" disabled>Indizio · ${hintLimit(g.id)}/${hintLimit(g.id)}</button><span id="game-checks" hidden>Verifiche · 0/${MAX_CHECKS}</span></div>
+  <div id="game-mount" class="play-mount" data-area="${c.id}" data-audio-variant="${g.id}"></div>`);
+  const mount = app.querySelector('#game-mount');
+  const hintButton=app.querySelector('#game-hint'), checkLabel=app.querySelector('#game-checks');
+  let hints=0, checks=0, hintAction=null;
+  const maxHints=hintLimit(g.id);
+  function refreshAssist(){hintButton.textContent='Indizio · '+(maxHints-hints)+'/'+maxHints;hintButton.disabled=completed||!hintAction||hints>=maxHints;checkLabel.textContent='Verifiche · '+checks+'/'+MAX_CHECKS;}
+  function useHint(action=hintAction){
+    if(completed||!active||hints>=maxHints||typeof action!=='function')return false;
+    hints++;if(action()===false){hints--;refreshAssist();return false;}refreshAssist();return true;
+  }
+  function verify(){
+    if(completed||!active||checks>=MAX_CHECKS){notify('Hai esaurito le 5 verifiche.');return false;}
+    checks++;checkLabel.hidden=false;refreshAssist();return true;
+  }
+  hintButton.addEventListener('click',()=>useHint());
+  const start = performance.now(); let completed = false, cleanup, active = true, resultTimer, feedbackTimer;
+  const interval = setInterval(() => { const t = app.querySelector('#timer-v'); if (t) t.textContent = fmt(Math.floor((performance.now() - start) / 1000)); }, 250);
+  function end(result) {
+    if (completed || !active) return; completed = true; clearInterval(interval); refreshAssist();
+    const errors = count(result?.errors), moves = Math.max(errors, count(result?.moves));
+    const finalMode = mode === 'daily' && dailyResult(g.id, date) ? 'practice' : mode;
+    const record = saveResult({ gameId: g.id, date, mode: finalMode, difficulty, time: Math.max(.1, (performance.now() - start) / 1000), moves, errors, hints, checks, scoringVersion:1, accuracy: moves ? Math.max(0, Math.round((moves - errors) * 100 / moves)) : errors ? 0 : 100 });
+    gameFeedback('complete');
+    mount?.classList?.add('game-completed');
+    resultTimer = setTimeout(() => { if (active) replaceRoute('result/' + g.id + '/' + encodeURIComponent(record.id)); }, motionAllowed() ? Math.min(1800, Math.max(520, Number(result?.holdMs)||0)) : 40);
+  }
+  function gameFeedback(kind) {
+    feedback(kind, g.id);
+    const settings = getSettings();
+    if (mount && ['correct', 'wrong'].includes(kind) && motionAllowed() && canDraw()) {
+      clearTimeout(feedbackTimer); mount.removeAttribute('data-feedback'); void mount.offsetWidth; mount.setAttribute('data-feedback', kind);
+      feedbackTimer = setTimeout(() => mount.removeAttribute('data-feedback'), 360);
+    }
+    if (settings.haptics && typeof globalThis.navigator?.vibrate === 'function' && ['correct', 'wrong', 'complete'].includes(kind)) { try { navigator.vibrate(kind === 'complete' ? [18, 45, 24] : kind === 'wrong' ? [12, 35, 12] : 10); } catch {} }
+  }
+  try { cleanup = g.create(mount, { seed, mode, difficulty, category: c.id, complete: end, notify, feedback: gameFeedback, setHint: fn=>{hintAction=fn;refreshAssist();}, useHint, verify, remainingChecks:()=>MAX_CHECKS-checks, remainingHints:()=>maxHints-hints }); }
+  catch (e) { clearInterval(interval); if (mount) mount.textContent = 'Impossibile avviare il gioco. Riprova.'; console.error(e); }
+  dispose = () => { active = false; clearInterval(interval); clearTimeout(resultTimer); clearTimeout(feedbackTimer); if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } } };
+  return true;
 }
-function renderPractice(g){
- const category=categories.find(c=>c.games.includes(g)),back=returnRoute==='favorites'?'favorites':returnRoute.startsWith('calendar')?returnRoute:category?'category/'+category.id:'home',label=returnRoute==='favorites'?'Preferiti':back.startsWith('calendar')?'Calendario':category?.title||'Giochi';
- const notes={easy:'Per prendere confidenza.',normal:'Il livello delle sfide quotidiane.',hard:'Più elementi, meno margine di errore.'};
- app.innerHTML=`<section class="game-shell practice-setup">${backLink(back,label)}<div class="practice-art">${gameArt(g)}</div><header class="page-head"><span class="eyebrow">Allenamento</span><h1>${htmlEscape(g.title)}</h1><p>Scegli il tuo livello.</p></header><div class="practice-levels">${Object.entries(levels).map(([id,label])=>`<button class="level-option level-${id}" data-play="${g.id}" data-mode="practice" data-difficulty="${id}"><span class="level-dots" aria-hidden="true">${[1,2,3].map(i=>`<i class="${i<=['easy','normal','hard'].indexOf(id)+1?'filled':''}"></i>`).join('')}</span><span><strong>${label}</strong><small>${notes[id]}</small></span><span aria-hidden="true">→</span></button>`).join('')}</div></section>`;
+
+/* ---------------- risultato (vittoria) ---------------- */
+function renderResult(g, r) {
+  const c = categoryOf(g), difficulty = Object.hasOwn(levels, r.difficulty) ? r.difficulty : 'normal';
+  const related = getResults().filter(x => x.gameId === r.gameId && x.mode === r.mode && x.difficulty === difficulty && x.rulesVersion === r.rulesVersion && x.id !== r.id);
+  const best = related.length ? Math.max(...related.map(x => x.score)) : null, record = best !== null && r.score > best;
+  const what = r.mode === 'daily' ? (r.date === dateKey() ? 'sfida di oggi segnata sul calendario' : `sfida di ${esc(longDate(r.date))}`) : `allenamento ${levelWord[difficulty]}`;
+  const nums = [[r.score + ' pt', 'punteggio'], [fmt(r.time), 'tempo'], [count(r.moves), 'mosse'], [count(r.errors), count(r.errors) === 1 ? 'errore' : 'errori'], [pct(r.accuracy), 'correttezza'], [r.hints, 'indizi'], [r.checks, 'verifiche']]
+    .map(([v, k]) => `<div><b>${esc(v)}</b>${k}</div>`).join('');
+  return `${crumbs([{ t: c.title, r: 'category/' + c.id }, { t: g.title, r: 'practice/' + g.id }])}
+  <section class="win-page" aria-label="Partita completata: ${esc(g.title)}">
+    <div class="win-card" tabindex="-1"><span class="tape" aria-hidden="true"></span>
+      <svg class="art" data-ink="win" data-seed="${esc(r.id.slice(-3))}" viewBox="0 0 220 150" aria-hidden="true" focusable="false"></svg>
+      <p class="fatto">${record ? 'Record!' : 'Fatto!'}</p>
+      <p class="win-game">${esc(g.title)}</p>
+      <p class="psub">${what}</p>
+      <div class="nums">${nums}</div>
+      <p class="caption">Precisione ${r.precision} · velocità ${r.speed} · bonus +${r.bonus} · penalità −${r.penalty}</p>
+      ${best !== null ? `<p class="caption">${record ? 'Nuovo record! Precedente: ' + best + ' pt' : 'Il tuo record: ' + best + ' pt'}</p>` : ''}
+      <div class="row-words">${word(r.mode === 'daily' ? 'allenati' : 'ancora', `data-play="${g.id}" data-mode="practice" data-difficulty="${difficulty}"`)}${word('alla pagina', `data-nav="practice/${g.id}"`)}</div>
+      <button type="button" class="linkish" data-rank="${g.id}" data-rank-mode="${r.mode === 'daily' ? 'daily' : 'practice'}" data-rank-difficulty="${difficulty}" data-rank-date="${esc(r.date)}">vedi la classifica personale</button>
+    </div>
+  </section>`;
 }
-function showGame(g,requestedMode,requestedDifficulty,requestedDate){
- const mode=requestedMode==='practice'?'practice':'daily',difficulty=mode==='daily'?'normal':normalizeLevel(requestedDifficulty);
- const date=mode==='daily'?playableDay(requestedDate):dateKey();
- const previous=mode==='daily'?dailyResult(g.id,date):null;
- if(previous){replaceRoute('result/'+g.id+'/'+encodeURIComponent(previous.id));return;}
- const category=categories.find(c=>c.games.includes(g));
- const seed=seedFrom(mode==='daily'?date+'|'+g.id:g.id+'|'+difficulty+'|'+Date.now()+'|'+Math.random());
- const back=returnRoute==='favorites'?'favorites':returnRoute.startsWith('calendar')?(mode==='daily'?'calendar/'+date:returnRoute):(category?'category/'+category.id:'home');
- const backTitle=back.startsWith('calendar')?'Calendario':back==='favorites'?'Preferiti':category?.title||'Giochi';
- app.innerHTML=`<section class="game-shell">${backLink(back,backTitle)}
- <div class="game-top"><div><div class="eyebrow">${mode==='daily'?(date===dateKey()?'Sfida di oggi':htmlEscape(fullDate(date)))+' · Normale':'Allenamento libero'}</div><h1>${htmlEscape(g.title)}</h1></div><span class="timer" id="timer" aria-label="Tempo trascorso">◷ 00:00</span></div>
- ${mode==='practice'?practiceControls(g,difficulty):''}
- <div class="panel game-content-panel"><div id="game-mount" data-audio-variant="${g.id}"></div></div>
- <div class="actions install-note"><button class="secondary-button" data-play="${g.id}" data-mode="practice" data-difficulty="${difficulty}">${mode==='daily'?'Passa ad allenamento':'Nuovo allenamento'}</button></div>
- <p class="mode-note">${mode==='daily'?'La sfida del giorno ha la stessa difficoltà per tutti. Il primo risultato è quello che conta.':'Sperimenta liberamente. I risultati restano separati per livello.'}</p></section>`;
- const motionAllowed=()=>getSettings().motion&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
- const start=performance.now(); let completed=false,cleanup,active=true,resultTimer,feedbackTimer;
- const interval=setInterval(()=>{const timer=document.querySelector('#timer');if(timer)timer.textContent='◷ '+seconds((performance.now()-start)/1000)},250);
- function end(result){
-   if(completed||!active)return;completed=true;clearInterval(interval);
-   const errors=count(result?.errors),moves=Math.max(errors,count(result?.moves));
-   const finalMode=mode==='daily'&&dailyResult(g.id,date)?'practice':mode;
-   const record=saveResult({gameId:g.id,date,mode:finalMode,difficulty,time:Math.max(.1,(performance.now()-start)/1000),moves,errors,accuracy:moves?Math.max(0,Math.round((moves-errors)*100/moves)):errors?0:100});
-   gameFeedback('complete');
-   document.querySelector('#game-mount')?.classList?.add('game-completed');
-   resultTimer=setTimeout(()=>{if(active)replaceRoute('result/'+g.id+'/'+encodeURIComponent(record.id));},motionAllowed()?420:40);
- }
- function gameFeedback(kind){
-   feedback(kind,g.id);
-   const mount=document.querySelector('#game-mount'),settings=getSettings();
-   if(mount&&['correct','wrong'].includes(kind)&&motionAllowed()){
-     clearTimeout(feedbackTimer);mount.removeAttribute('data-feedback');void mount.offsetWidth;mount.setAttribute('data-feedback',kind);
-     feedbackTimer=setTimeout(()=>mount.removeAttribute('data-feedback'),360);
-   }
-   if(settings.haptics&&typeof globalThis.navigator?.vibrate==='function'&&['correct','wrong','complete'].includes(kind)){try{navigator.vibrate(kind==='complete'?[18,45,24]:kind==='wrong'?[12,35,12]:10);}catch{}}
- }
- try{cleanup=g.create(document.querySelector('#game-mount'),{seed,mode,difficulty,complete:end,notify,feedback:gameFeedback});}
- catch(e){clearInterval(interval);document.querySelector('#game-mount').textContent='Impossibile avviare il gioco. Riprova.';console.error(e);}
- dispose=()=>{active=false;clearInterval(interval);clearTimeout(resultTimer);clearTimeout(feedbackTimer);if(typeof cleanup==='function')cleanup();};
+
+/* ---------------- calendario ---------------- */
+function renderCalendar(requested, requestedView) {
+  const selected = playableDay(requested), view = normalizeView(requestedView), date = parseDay(selected), today = dateKey();
+  const shownCategories = visibleCategories(), shownGames = shownCategories.flatMap(c => c.games);
+  const ids = new Set(shownGames.map(g => g.id)), allResults = getResults();
+  const results = allResults.filter(r => ids.has(r.gameId)), records = dailyMap(selected, results), y=date.getFullYear(), m=date.getMonth();
+  const playedDays = new Set(results.map(getPlayedDate));
+  const doneByDate = new Map();
+  for (const r of results) if (r.mode === 'daily') {
+    if (!doneByDate.has(r.date)) doneByDate.set(r.date, new Set()); doneByDate.get(r.date).add(r.gameId);
+  }
+  const names={day:'Giorno',week:'Settimana',month:'Mese',year:'Anno'};
+  const cap=s=>s[0].toUpperCase()+s.slice(1);
+  const from=weekStart(date), to=addDays(from,6);
+  const heading=view==='day' ? cap(longDate(selected))+' '+y
+    : view==='week' ? shortDate(dateKey(from))+' – '+shortDate(dateKey(to))+' '+to.getFullYear()
+    : view==='year' ? String(y) : cap(MONTHS[m])+' '+y;
+  const tabs=Object.entries(names).map(([v,label])=>`<button type="button" data-nav="${calendarRoute(selected,v)}" aria-pressed="${v===view}" class="cal-view-tab">${label}</button>`).join('');
+  const step=(delta)=>{
+    const target=calendarStep(selected,view,delta,today);
+    return `<button type="button" class="cal-step" aria-label="${names[view]} ${delta<0?'precedente':view==='week'?'successiva':'successivo'}" ${target?'data-nav="'+calendarRoute(target,view)+'"':'disabled'}>${delta<0?'‹':'›'}</button>`;
+  };
+  const cell=(d,week=false)=>{
+    const ds=dateKey(d), n=doneByDate.get(ds)?.size||0, played=playedDays.has(ds), future=ds>today;
+    return `<button type="button" class="day${week?' week-day':''}" data-date="${ds}"${played?' data-played="1"':''}${ds===today?' data-today="1"':''}${ds===selected?' data-selected="1"':''} aria-label="${esc(longDate(ds))}${played?', giocato':''}: ${n} di ${shownGames.length} sfide" ${future?'disabled':`data-nav="${calendarRoute(ds,'day')}"`}><span class="dn">${d.getDate()}</span>${played?'<span class="day-cross" aria-hidden="true">×</span>':''}<span class="n">${week?(future?'—':n+'/'+shownGames.length):n||''}</span></button>`;
+  };
+  const weekdays='<div class="cal-wds" aria-hidden="true">'+['L','M','M','G','V','S','D'].map(x=>`<span class="cal-wd">${x}</span>`).join('')+'</div>';
+  let visual='';
+  if(view==='month'){
+    const off=monthOffset(date), n=monthDays(date), cells=Array.from({length:off},()=>'<span class="day-blank" aria-hidden="true"></span>').concat(Array.from({length:n},(_,i)=>cell(new Date(y,m,i+1,12))));
+    while(cells.length%7)cells.push('<span class="day-blank" aria-hidden="true"></span>');
+    visual=`<section class="month-board" aria-label="Giorni di ${MONTHS[m]} ${y}">${weekdays}<div class="cal-grid month-grid" data-ink="chalkgrid" data-rows="${cells.length/7}" data-seed="${y}-${m}">${cells.join('')}</div></section>`;
+  } else if(view==='week'){
+    visual=`<section class="week-board" aria-label="Giorni della settimana">${weekdays}<div class="cal-grid week-grid" data-ink="chalkgrid" data-rows="1" data-seed="${dateKey(from)}">${Array.from({length:7},(_,i)=>cell(addDays(from,i),true)).join('')}</div></section>`;
+  } else if(view==='year'){
+    visual='<div class="year-board" aria-label="Mesi dell’anno">'+MONTHS.map((name,i)=>{
+      const start=new Date(y,i,1,12), key=dateKey(start), future=key>today, n=monthDays(start), off=monthOffset(start);
+      const dates=Array.from({length:n},(_,day)=>dateKey(new Date(y,i,day+1,12)));
+      const nPlayed=dates.filter(d=>playedDays.has(d)).length;
+      const mini=Array.from({length:off},()=>'<i class="mini-blank"></i>').concat(dates.map(ds=>`<i class="mini-day${playedDays.has(ds)?' played':''}${ds===today?' today':''}${ds>today?' future':''}">${playedDays.has(ds)?'×':ds.slice(-2).replace(/^0/,'')}</i>`));
+      while(mini.length<42)mini.push('<i class="mini-blank"></i>');
+      return `<button type="button" class="year-month${i===m?' selected':''}" aria-label="${cap(name)} ${y}, ${plural(nPlayed,'giorno giocato','giorni giocati')}" ${future?'disabled':`data-nav="${calendarRoute(playableDay(dateKey(new Date(y,i,i===m?date.getDate():1,12)),today),'month')}"`}><span class="month-name">${cap(name)}</span><span class="mini-week" aria-hidden="true">${['L','M','M','G','V','S','D'].map(x=>'<span>'+x+'</span>').join('')}</span><span class="mini-grid" aria-hidden="true">${mini.join('')}</span><span class="month-played">${plural(nPlayed,'giorno giocato','giorni giocati')}</span></button>`;
+    }).join('')+'</div>';
+  }
+  const st=getStreak(allResults);
+  const detail=shownCategories.map(c=>{
+    const items=c.games.map(g=>{
+      const r=records.get(g.id);
+      return r
+        ? `<li><button type="button" data-result="${esc(r.id)}" data-game="${g.id}" data-area="${c.id}"><span class="mk ok" aria-hidden="true">✓</span><span>${esc(g.title)}</span><span class="t">${fmt(r.time)} · ${pct(r.accuracy)}</span></button></li>`
+        : `<li><button type="button" data-play="${g.id}" data-mode="daily" data-date="${selected}" data-area="${c.id}"><span class="mk" aria-hidden="true">·</span><span>${esc(g.title)}</span><span class="t go">gioca</span></button></li>`;
+    }).join('');
+    return `<section class="cal-category" data-area="${c.id}"><h3>${notebookIcon(c.id)}${esc(c.title)}</h3><ul>${items}</ul></section>`;
+  }).join('');
+  return `${crumbs([{t:'Calendario'}])}
+  <header class="calendar-header"><div>${title('Calendario', selectedCategory()?.id, esc(categoryTitle()))}</div><span class="streak-label">${st>0?notebookIcon('flame','streak-fire'):''}${plural(st,'giorno','giorni')} di serie generale</span></header>
+  ${selectedCategory() ? `<div class="category-shortcut">${word('apri i giochi di ' + esc(categoryTitle()), 'data-nav="category/' + activeCategory + '"', 'small')}</div>` : ''}
+  <div class="cal-toolbar"><nav class="cal-view-tabs" aria-label="Vista calendario">${tabs}</nav><button type="button" class="cal-today" data-nav="${calendarRoute(today,view)}">Oggi</button></div>
+  <div class="cal-head">${step(-1)}<h2 class="cal-period">${esc(heading)}</h2>${step(1)}</div>
+  ${view!=='day'?'<p class="calendar-legend"><span>×</span> giorno giocato</p>':''}
+  ${visual}
+  ${view==='year'?'':`<section class="cal-detail"><header class="cal-detail-heading"><h2 class="h2">${view==='day'?'Sfide del giorno':selected===today?'Sfide di oggi':cap(longDate(selected))}</h2><b>${records.size}/${shownGames.length}</b></header><div class="day-meter" style="--game-count:${shownGames.length}" aria-label="${records.size} sfide risolte su ${shownGames.length}">${shownGames.map(g=>`<i data-area="${categoryOf(g).id}" class="${records.has(g.id)?'solved':''}"></i>`).join('')}</div><div class="cal-categories">${detail}</div></section>`}`;
 }
-function showResult(g,r){
- const difficulty=normalizeLevel(r.difficulty),related=getResults().filter(x=>x.gameId===r.gameId&&x.mode===r.mode&&normalizeLevel(x.difficulty)===difficulty&&x.id!==r.id);
- const best=related.length?Math.min(...related.map(x=>x.time)):null;
- const personalBest=best===null||r.time<best;
- const title=personalBest&&best!==null?'Nuovo record!':'Ottimo lavoro!';
- app.innerHTML=`<section class="result-card"><div class="result-burst" aria-hidden="true">✓</div><span class="eyebrow">${r.mode==='daily'?'Sfida completata':'Allenamento completato'} · ${levels[difficulty]}</span><h1>${title}</h1><p>Hai risolto ${htmlEscape(g.title)}.</p>
- <div class="stats-strip">${stat(seconds(r.time),'Tempo')}${stat(pct(r.accuracy),'Correttezza')}${stat(count(r.errors),'Errori')}</div>
- <small>${count(r.moves)} mosse${best!==null&&!personalBest?' · Miglior tempo '+seconds(best):''}</small>
- <div class="actions"><button class="primary-button" data-play="${g.id}" data-mode="practice" data-difficulty="${difficulty}">Gioca ancora</button><button class="secondary-button" data-nav="${r.mode==='daily'&&r.date!==dateKey()?'calendar/'+r.date:'home'}">${r.mode==='daily'&&r.date!==dateKey()?'Calendario':'Tutti i giochi'}</button></div>
- <button class="secondary-button" data-rank="${g.id}" data-rank-mode="${r.mode==='daily'?'daily':'practice'}" data-rank-difficulty="${difficulty}" data-rank-date="${htmlEscape(r.date)}">Vedi classifica personale</button></section>`;
+
+/* ---------------- preferiti ---------------- */
+function renderFavorites() {
+  const list = getFavorites(), items = visibleCategories().flatMap(c=>c.games).filter(g => list.includes(g.id)), records = dailyMap();
+  const rows = items.map(g => {
+    const c = categoryOf(g), d = records.get(g.id);
+    return `<li><button type="button" class="fav-open" data-nav="practice/${g.id}">${icon(g, c.id)}<span class="fav-t"><b>${esc(g.title)}</b><span>${esc(c.title)} · ${d ? 'fatta oggi in ' + fmt(d.time) : 'sfida di oggi da fare'}</span></span></button><button type="button" class="heart small" data-favorite="${g.id}" data-ink="heart" aria-pressed="true" aria-label="Togli dai preferiti: ${esc(g.title)}"><svg aria-hidden="true" focusable="false"></svg></button></li>`;
+  }).join('');
+  return `${crumbs([{ t: 'Preferiti' }])}${title('Preferiti', null, items.length ? `${plural(items.length, 'gioco', 'giochi')} col cuore` : list.length ? 'Nessun preferito in questa categoria' : 'i giochi col cuore')}
+  ${items.length ? `<ul class="favs">${rows}</ul>` : `${emptyNote(list.length?'Nessun preferito in questa categoria':'Ancora nessun cuore', list.length?'Tocca tutte le categorie per vedere gli altri.':'Tocca il cuore nella pagina di un gioco per ritrovarlo qui.')}<div class="row-words">${word('scegli un gioco', 'data-nav="home"')}</div>`}`;
 }
-function renderRanking(){
- app.removeAttribute('data-enter');
- const rows=getRanking(rankingGame,rankingPeriod==='today'?dateKey():rankingPeriod==='picked'?rankingDate:null,rankingMode,rankingDifficulty).slice();
- if(rankingOrder==='speed')rows.sort((a,b)=>a.time-b.time||b.accuracy-a.accuracy||a.errors-b.errors);
- const game=games.find(g=>g.id===rankingGame)||games[0];
- app.innerHTML=`${detailHeading('Classifiche','Confronta le tue partite sul dispositivo.','profile','Profilo')}
- <div class="tabs" role="group" aria-label="Modalità"><button data-ranking-mode="daily" aria-pressed="${rankingMode==='daily'}">Giornaliere</button><button data-ranking-mode="practice" aria-pressed="${rankingMode==='practice'}">Allenamento</button></div>
- <section class="panel"><div class="rank-controls"><label>Gioco<select id="rank-game">${categories.map(c=>`<optgroup label="${htmlEscape(c.title)}">${c.games.map(g=>`<option value="${g.id}" ${g.id===rankingGame?'selected':''}>${htmlEscape(g.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>
- <label>Periodo<select id="rank-period"><option value="today" ${rankingPeriod==='today'?'selected':''}>Oggi</option>${rankingDate&&rankingDate!==dateKey()?`<option value="picked" ${rankingPeriod==='picked'?'selected':''}>${htmlEscape(fullDate(rankingDate))}</option>`:''}<option value="all" ${rankingPeriod==='all'?'selected':''}>Tutte le partite</option></select></label>
- ${rankingMode==='practice'?`<label>Livello<select id="rank-difficulty">${Object.entries(levels).map(([id,label])=>`<option value="${id}" ${id===rankingDifficulty?'selected':''}>${label}</option>`).join('')}</select></label>`:''}</div>
- <div class="tabs" role="group" aria-label="Ordinamento"><button data-order="accuracy" aria-pressed="${rankingOrder==='accuracy'}">Correttezza</button><button data-order="speed" aria-pressed="${rankingOrder==='speed'}">Velocità</button></div>
- <h2>${htmlEscape(game.title)}</h2><small>Classifica locale · ${levels[rankingDifficulty]} · ${rows.length} ${rows.length===1?'risultato':'risultati'}</small>
- ${rows.length?rows.slice(0,100).map((r,i)=>`<button class="ranking-row rank-entry" data-result="${htmlEscape(r.id)}" data-game="${rankingGame}"><span class="rank-number">${i+1}°</span><span class="rank-detail"><b>${htmlEscape(r.name)}</b><small>${htmlEscape(String(r.date||'').split('-').reverse().join('/'))} · ${count(r.errors)} errori</small></span><span class="rank-score"><strong>${rankingOrder==='speed'?seconds(r.time):pct(r.accuracy)}</strong><small>${rankingOrder==='speed'?pct(r.accuracy):seconds(r.time)}</small></span></button>`).join(''):`<div class="empty-state"><h3>Nessuna partita ancora</h3><p>Completa un enigma per vedere il tuo risultato.</p><button class="primary-button" data-play="${game.id}" data-mode="${rankingMode}" data-difficulty="${rankingDifficulty}" data-date="${rankingPeriod==='picked'?rankingDate||dateKey():dateKey()}">Gioca</button></div>`}
- </section><p class="mode-note">Non sono ancora disponibili classifiche globali.</p>`;
- document.querySelector('#rank-game')?.addEventListener('change',e=>{rankingGame=e.target.value;renderRanking();});
- document.querySelector('#rank-period')?.addEventListener('change',e=>{rankingPeriod=e.target.value;renderRanking();});
- document.querySelector('#rank-difficulty')?.addEventListener('change',e=>{rankingDifficulty=normalizeLevel(e.target.value);renderRanking();});
+
+/* ---------------- classifica personale ---------------- */
+function renderRanking() {
+  const shown=visibleCategories(), available=shown.flatMap(c=>c.games);
+  if(!available.some(g=>g.id===rankingGame)) rankingGame=available[0].id;
+  const rows = getRanking(rankingGame, rankingPeriod === 'today' ? dateKey() : rankingPeriod === 'picked' ? rankingDate : null, rankingMode, rankingDifficulty).slice();
+  if (rankingOrder === 'accuracy') rows.sort((a,b)=>b.accuracy-a.accuracy||b.score-a.score);
+  if (rankingOrder === 'speed') rows.sort((a, b) => a.time - b.time || b.accuracy - a.accuracy || a.errors - b.errors);
+  const game = games.find(g => g.id === rankingGame) || games[0], c = categoryOf(game);
+  const options = shown.map(cat => `<optgroup label="${esc(cat.title)}">${cat.games.map(g => `<option value="${g.id}" ${g.id === rankingGame ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</optgroup>`).join('');
+  const list = rows.length ? `<ol class="rank-list">${rows.slice(0, 100).map((r, i) => `<li><button type="button" class="rank-row" data-result="${esc(r.id)}" data-game="${rankingGame}"><span class="rank-n">${i + 1}°</span><span class="rank-d"><b>${esc(r.name)}</b><small>${esc(shortDate(r.date))} · ${plural(count(r.errors), 'errore', 'errori')}</small></span><span class="rank-s"><strong>${rankingOrder === 'speed' ? fmt(r.time) : rankingOrder==='accuracy'?pct(r.accuracy):r.score+' pt'}</strong><small>${rankingOrder === 'score' ? fmt(r.time)+' · '+pct(r.accuracy) : r.score+' pt'}</small></span></button></li>`).join('')}</ol>`
+    : `${emptyNote('Nessuna partita ancora', 'Completa un enigma per scrivere qui il tuo primo risultato.')}<div class="row-words">${word('gioca', `data-play="${game.id}" data-mode="${rankingMode}" data-difficulty="${rankingDifficulty}" data-date="${rankingPeriod === 'picked' ? rankingDate || dateKey() : dateKey()}"`)}</div>`;
+  return `${crumbs([{ t: 'Classifica' }], false)}${title('Classifica', null, 'le tue partite, su questo dispositivo')}
+  <div class="fields"><label class="field"><span>gioco</span><select id="rank-game">${options}</select></label></div>
+  <div class="row-words left" role="group" aria-label="Modalità">${word('giornaliere', `data-box data-ranking-mode="daily" aria-pressed="${rankingMode === 'daily'}"`)}${word('allenamento', `data-box data-ranking-mode="practice" aria-pressed="${rankingMode === 'practice'}"`)}</div>
+  <div class="fields">
+
+    <label class="field"><span>periodo</span><select id="rank-period"><option value="today" ${rankingPeriod === 'today' ? 'selected' : ''}>oggi</option>${rankingDate && rankingDate !== dateKey() ? `<option value="picked" ${rankingPeriod === 'picked' ? 'selected' : ''}>${esc(longDate(rankingDate))}</option>` : ''}<option value="all" ${rankingPeriod === 'all' ? 'selected' : ''}>tutte le partite</option></select></label>
+    ${rankingMode === 'practice' ? `<label class="field"><span>livello</span><select id="rank-difficulty">${Object.entries(levels).map(([id, l]) => `<option value="${id}" ${id === rankingDifficulty ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+  </div>
+  <div class="row-words left" role="group" aria-label="Ordinamento">${word('punti', `data-box data-order="score" aria-pressed="${rankingOrder==='score'}"`, 'small')}${word('correttezza', `data-box data-order="accuracy" aria-pressed="${rankingOrder === 'accuracy'}"`, 'small')}${word('velocità', `data-box data-order="speed" aria-pressed="${rankingOrder === 'speed'}"`, 'small')}</div>
+  ${rule('rk')}
+  <h2 class="h2" data-area="${c.id}">${esc(game.title)} <small>${levelWord[rankingDifficulty]} · ${plural(rows.length, 'risultato', 'risultati')}</small></h2>
+  ${list}<div class="row-words">${word('Torna al gioco',`data-nav="practice/${game.id}"`,'small')}${word('Statistiche',`data-nav="statistics/${game.id}"`,'small')}</div><p class="note">Classifiche globali: non ancora disponibili.</p>`;
 }
-function renderProfile(){
- app.removeAttribute('data-enter');
- const profile=getProfile(),stats=getStats();
- app.innerHTML=`<header class="page-head"><h1>Il tuo profilo</h1><p>Il tuo percorso, un gioco alla volta.</p></header>
- <section class="panel profile-intro"><div class="profile-avatar" aria-hidden="true">${htmlEscape(profile.name.slice(0,1).toUpperCase())}</div><form class="profile-form" id="profile-form"><label for="profile-name">Nickname</label><input id="profile-name" type="text" maxlength="40" value="${htmlEscape(profile.name==='Ospite'?'':profile.name)}" placeholder="Il tuo nome"><button class="primary-button" type="submit">Salva profilo</button></form></section>
- <div class="actions profile-actions"><button class="secondary-button" data-nav="ranking"><span class="nav-icon icon-ranking" aria-hidden="true"></span> Classifiche personali</button><button class="secondary-button" data-nav="settings"><span class="nav-icon icon-settings" aria-hidden="true"></span> Impostazioni</button></div>
- <div class="section-head"><h2>Le tue statistiche</h2></div>
- ${renderAnalytics(categories,analyticsOpts)}
- <section class="panel"><h2>BrainBoard sul tuo telefono</h2><p>Su iPhone, in Safari, tocca Condividi e scegli «Aggiungi alla schermata Home». Su Android usa il menu del browser.</p><p class="mode-note">I progressi rimangono nel browser; puoi giocare offline dopo il primo caricamento.</p></section><p class="mode-note app-version">BrainBoard v0.3</p>`;
- document.querySelector('#profile-form')?.addEventListener('submit',e=>{e.preventDefault();setProfile(document.querySelector('#profile-name').value);notify('Profilo salvato');renderProfile();});
- for(const type of ['mode','period','difficulty']){
-    document.querySelector('#analytics-'+type)?.addEventListener('change',e=>{analyticsOpts[type]=e.target.value;const scroll=globalThis.window?.scrollY||0;renderProfile();document.querySelector('#analytics-'+type)?.focus?.({preventScroll:true});window.scrollTo(0,scroll);});
- }
+
+/* ---------------- amici e statistiche ---------------- */
+function renderFriends() {
+  const today = dateKey(), records = dailyMap(today);
+  const rows = categories.map(c => {
+    const done = c.games.filter(g => records.has(g.id)).length;
+    return `<section class="cal-category" data-area="${c.id}"><h3>${notebookIcon(c.id)}${esc(c.title)} <small>${done}/${c.games.length}</small></h3><div class="friends-columns" aria-hidden="true"><span>Gioco</span><span>Tu</span><span>Amici</span></div><ul class="friend-score-list">${c.games.map(g => {
+      const r = records.get(g.id);
+      return `<li><button type="button" class="friend-game-link" data-nav="practice/${g.id}">${esc(g.title)} ›</button><span aria-label="Tu: ${r ? r.score + ' pt · ' + fmt(r.time) + ' · ' + pct(r.accuracy) : 'nessun risultato'}">${r ? r.score + ' pt · ' + fmt(r.time) + ' · ' + pct(r.accuracy) : '—'}</span><span aria-label="Nessun risultato degli amici">—</span></li>`;
+    }).join('')}</ul></section>`;
+  }).join('');
+  return `${crumbs([{ t: 'Amici' }], false)}${title('Amici', null, 'gioca e confrontati')}
+  <section class="friends-comparison"><h2 class="h2">Confronto di oggi</h2><p class="note">I tuoi risultati nelle sfide giornaliere, pronti per il confronto.</p><div class="cal-categories">${rows}</div></section>
+  <div class="friends-note">
+    <h2 class="h2">Nessun amico ancora</h2>
+    <p class="body">Qui troverai i risultati dei tuoi amici per ogni gioco.</p>
+    <p class="note">Amici e confronto tra account non sono ancora disponibili: per ora i risultati restano tuoi.</p>
+    <div class="row-words left">${word('il mio profilo', 'data-nav="profile"', 'small')}</div>
+  </div>`;
 }
-function luminance(color){
- if(!/^#[\da-f]{6}$/i.test(color||''))return .5;
- const [r,g,b]=color.slice(1).match(/.{2}/g).map(s=>parseInt(s,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
- return .2126*r+.7152*g+.0722*b;
+function renderStatistics(gameId) {
+  const g=games.find(x=>x.id===gameId);
+  const c=g&&categoryOf(g);
+  const shown=g?[{...c,games:[g]}]:visibleCategories();
+  const st = getStreak();
+  return `${crumbs([{ t: 'Statistiche' }], false)}${title('Statistiche', c?.id||selectedCategory()?.id, esc(g?.title||categoryTitle()))}
+  <div class="stats-calendar">
+    <p class="body">${st > 0 ? notebookIcon('flame', 'streak-fire') + ' ' : ''}serie generale di ${plural(st, 'giorno', 'giorni')}</p>
+    ${word('calendario', 'data-nav="calendar"', 'small')}
+  </div>
+  ${rule('st1')}
+  ${renderAnalytics(shown, analyticsOpts)}
+  ${g?`<div class="row-words">${word('Torna al gioco',`data-nav="practice/${g.id}"`)}${word('Allenamento',`data-nav="training/${g.id}"`)}</div>`:''}`;
 }
-function applySettings(){
- const s=getSettings(),root=document.documentElement;
- if(!root)return;
- const theme=themes.find(t=>t.id===s.theme)||themes[0];
- root.setAttribute('data-theme',theme.id);root.setAttribute('data-motion',s.motion?'on':'off');root.setAttribute('data-bg-dark',luminance(s.background||theme.bg)<.32?'true':'false');
- for(const [key,value] of [['--bb-bg',s.background],['--bb-piece',s.pieces]]){
-    if(value)root.style.setProperty(key,value);else root.style.removeProperty(key);
- }
- if(s.pieces){
-   root.style.setProperty('--bb-piece-text',luminance(s.pieces)>.179?'#000000':'#ffffff');
-   root.style.setProperty('--bb-piece-ink',luminance(s.pieces)>.27?'#36453e':s.pieces);
- }else{
-   root.style.removeProperty('--bb-piece-text');root.style.removeProperty('--bb-piece-ink');
- }
- if(s.background)root.style.setProperty('--bb-bg-text',luminance(s.background)>.179?'#000000':'#ffffff');else root.style.removeProperty('--bb-bg-text');
- document.querySelector('meta[name="theme-color"]')?.setAttribute('content',s.background||theme.bg);
+
+/* ---------------- profilo e impostazioni ---------------- */
+/* ---------------- account (facoltativo, v0.5) ---------------- */
+const ACCOUNT_ERRORS = {
+  username_taken: 'Questo nome utente è già preso: prova con un altro.',
+  username_reserved: 'Questo nome utente non è disponibile: prova con un altro.',
+  username_invalid: 'Da 3 a 20 caratteri: lettere minuscole, numeri, punto e trattino basso (non all\'inizio o alla fine).',
+  no_pending_signup: 'La registrazione è scaduta: accedi di nuovo con Google.',
+  age_required: 'Per creare un account devi avere almeno 16 anni.',
+  terms_required: 'Per creare un account devi accettare i termini.',
+  confirm_required: 'Il nome scritto non corrisponde.',
+  offline: 'Sei offline: riprova quando torna la connessione.',
+};
+const accountError = e => ACCOUNT_ERRORS[e?.code] || 'Qualcosa non ha funzionato: riprova tra poco.';
+const syncLine = a => {
+  const when = a.lastSync ? new Date(a.lastSync) : null;
+  const t = when && Number.isFinite(+when) ? `${dateKey(when) === dateKey() ? 'oggi' : shortDate(dateKey(when))} alle ${pad(when.getHours())}:${pad(when.getMinutes())}` : '';
+  const q = a.queued ? ` · ${plural(a.queued, 'partita', 'partite')} in attesa` : '';
+  if (a.status === 'syncing') return 'sincronizzo…' + q;
+  if (a.status === 'offline') return 'offline: invio appena torna la rete' + q;
+  if (a.status === 'error') return 'sincronizzazione non riuscita, riprovo più tardi' + q;
+  return (t ? 'sincronizzato ' + t : 'pronto a sincronizzare') + q;
+};
+// informative: italiano oggi; inglese quando l'interfaccia sarà in inglese (<html lang="en">)
+function legalHref(kind) {
+  const en = /^en\b/i.test(globalThis.document?.documentElement?.getAttribute?.('lang') || '');
+  return kind === 'privacy' ? (en ? 'legal/privacy-en.html' : 'legal/privacy-it.html') : (en ? 'legal/terms-en.html' : 'legal/termini-it.html');
 }
-function switchRow(key,label,hint,s){
- return `<div class="setting-row"><div><strong>${label}</strong><small>${hint}</small></div><button class="toggle" role="switch" type="button" data-setting="${key}" aria-label="${label}" aria-checked="${Boolean(s[key])}"><i aria-hidden="true"></i></button></div>`;
+const legalLinks = (cls = 'linkish', newTab = false) => {
+  const t = newTab ? ' target="_blank" rel="noopener"' : '';
+  return `<a class="${cls}" href="${legalHref('privacy')}"${t}>informativa privacy</a><a class="${cls}" href="${legalHref('terms')}"${t}>termini d'uso</a>`;
+};
+function accountSection(errorRoute) {
+  const a = account(), legal = legalLinks();
+  if (a.available !== true) return `${rule('pr4')}<div class="row-words left">${legal}</div>`;
+  const err = errorRoute ? '<p class="note" role="alert">Accesso non riuscito. Puoi riprovare quando vuoi.</p>' : '';
+  if (!a.user) return `${rule('pr4')}
+  <h2 class="h2" id="account">Account <small>facoltativo</small></h2>
+  <p class="body">Accedi per salvare i progressi anche online e ritrovarli su un altro telefono. Senza account la lavagna funziona lo stesso, solo su questo dispositivo.</p>${err}
+  ${a.pending ? `<div class="row-words left">${word('completa la registrazione', 'data-nav="account-new"')}</div>` : `<div class="row-words left">${word('Accedi con Google', 'data-account="login" data-seed="google"', 'google')}</div>`}
+  <p class="note">Da Google riceviamo solo un codice anonimo: niente email, nome o foto.</p>
+  <div class="row-words left">${legal}</div>`;
+  const u = a.user;
+  const terms = u.termsOutdated ? `<div class="terms-box" data-ink="box" data-seed="termini" role="region" aria-label="Termini aggiornati"><p class="h2">Termini aggiornati</p>
+    <p class="body">Abbiamo aggiornato i termini d'uso e l'informativa privacy. Leggili e accettali per continuare a usare l'account; il gioco funziona comunque.</p>
+    <p class="note legal-links">${legalLinks('', true).replace('</a><a', '</a> · <a')}</p>
+    <p class="note" id="terms-msg" role="alert"></p>
+    <div class="row-words left">${word('accetto i nuovi termini', 'data-account="accept-terms"')}</div></div>` : '';
+  return `${rule('pr4')}
+  <h2 class="h2" id="account">Account <small>salvato online</small></h2>${terms}
+  <form class="nametag" id="account-form" data-ink="box" data-seed="account" novalidate><label for="account-name">nome utente</label><span class="name-row"><input id="account-name" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(u.username)}" aria-describedby="account-msg"><button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button></span></form>
+  <p class="note" id="account-msg" role="status" aria-live="polite"></p>
+  <label class="field wide country-field"><span>Il tuo Paese (facoltativo)</span><select id="account-country" aria-describedby="country-note"><option value="">Preferisco non dirlo</option>${countryOptions().map(([c, n]) => `<option value="${c}"${u.country === c ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+  <p class="caption" id="country-note">Serve solo per le statistiche per Paese, mostrate in forma aggregata e solo con almeno 5 giocatori. Puoi toglierlo quando vuoi.</p>
+  <p class="body" id="sync-line">${esc(syncLine(a))}</p>
+  ${a.guestOffer ? `<div class="terms-box guest-box" data-ink="box" data-seed="ospite" role="region" aria-labelledby="guest-title"><p class="h2" id="guest-title">Partite giocate senza account</p>
+    <p class="body">Su questo dispositivo ci sono ${plural(a.guestOffer, 'partita', 'partite')} giocate prima di accedere. Vuoi aggiungerle al tuo account? Se è un telefono condiviso e non sono tue, scegli «no».</p>
+    <div class="row-words left">${word('sì, aggiungile', 'data-account="guest-accept"', 'small')}${word('no, tienile solo qui', 'data-account="guest-decline"', 'small')}</div></div>` : ''}
+  <div class="row-words left">${word('esporta i miei dati', 'data-account="export"', 'small')}${word('esci', 'data-account="logout"', 'small')}${word('elimina account', `data-account="delete-open" aria-expanded="${deleteOpen}" aria-controls="delete-form"`, 'small')}</div>
+  ${deleteOpen ? `<form class="danger-box" id="delete-form" data-ink="box" data-seed="elimina" novalidate>
+    <p class="body">Elimina per sempre l'account, i risultati e le impostazioni salvati online. Le partite su questo telefono restano. <b>Non si può annullare.</b></p>
+    <label class="field wide"><span>per confermare scrivi <b>${esc(u.username)}</b></span><input id="delete-confirm" type="text" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="note" id="delete-msg" role="alert"></p>
+    <div class="row-words left"><button type="submit" class="word small danger" data-ink="ring" data-color="var(--red)"><span class="word-t">elimina per sempre</span></button>${word('annulla', 'data-account="delete-close"', 'small')}</div>
+  </form>` : ''}
+  <div class="row-words left">${legal}</div>`;
 }
-function renderSettings(){
- app.removeAttribute('data-enter');
- const s=getSettings(), theme=themes.find(t=>t.id===s.theme)||themes[0];
- app.innerHTML=`${detailHeading('Impostazioni','Fai tuo il momento di gioco.','profile','Profilo')}
- <section class="panel settings-panel"><h2>Colori</h2><div class="swatch-grid" role="group" aria-label="Tema colore">${themes.map(t=>`<button type="button" class="theme-swatch" data-theme="${t.id}" aria-pressed="${t.id===s.theme}" style="--swatch:${t.bg};--swatch-piece:${t.piece}"><span class="swatch-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${t.title}</span></button>`).join('')}</div>
- <div class="color-row"><label for="setting-background">Colore dello sfondo</label><input id="setting-background" type="color" data-color="background" value="${s.background||theme.bg}" aria-label="Colore dello sfondo"></div>
- <div class="color-row"><label for="setting-pieces">Colore delle pedine</label><input id="setting-pieces" type="color" data-color="pieces" value="${s.pieces||theme.piece}" aria-label="Colore delle pedine"></div>
- ${s.background||s.pieces?'<button class="secondary-button" data-reset-colors>Ripristina i colori del tema</button>':''}
- <div class="settings-preview" aria-label="Anteprima delle pedine"><div class="game-grid" style="--cols:3"><span class="game-cell" aria-hidden="true">1</span><span class="game-cell selected" aria-hidden="true">2</span><span class="game-cell" aria-hidden="true">3</span></div></div></section>
- <section class="panel settings-panel"><h2>Suono e movimento</h2>${switchRow('sound','Suoni di gioco','Piccole gocce e risposte sonore.',s)}
- <div class="setting-row"><label for="setting-volume">Volume effetti</label><input id="setting-volume" type="range" min="0" max="1" step=".05" value="${s.volume}" data-volume="volume"></div>
- ${switchRow('music','Musica ambient','Una melodia originale e rilassante.',s)}
- <div class="setting-row"><label for="setting-musicVolume">Volume musica</label><input id="setting-musicVolume" type="range" min="0" max="1" step=".05" value="${s.musicVolume}" data-volume="musicVolume"></div>
- ${switchRow('motion','Animazioni','Transizioni leggere tra sezioni.',s)}${typeof globalThis.navigator?.vibrate==='function'?switchRow('haptics','Vibrazione','Feedback tattile se supportato dal dispositivo.',s):''}</section>
- <p class="mode-note">I suoni e le preferenze sono salvati su questo dispositivo.</p>`;
- for(const input of document.querySelectorAll('[data-color]')){
-    input.addEventListener('input',e=>{setSettings({[e.target.dataset.color]:e.target.value});applySettings();});
-    input.addEventListener('change',()=>renderSettings());
- }
- for(const input of document.querySelectorAll('[data-volume]'))input.addEventListener('input',e=>{setSettings({[e.target.dataset.volume]:Number(e.target.value)});updateAudio();});
+function deviceSection() {
+  const online = account().user;
+  return `${rule('pr5')}
+  <h2 class="h2" id="device-data">Dati su questo dispositivo</h2>
+  <p class="body">Risultati, impostazioni e nome della lavagna stanno in questo browser.</p>
+  <div class="row-words left">${word('cancella i dati da questo dispositivo', `data-device="clear-open" aria-expanded="${clearOpen}" aria-controls="clear-box"`, 'small wrap')}</div>
+  ${clearOpen ? `<div class="danger-box" id="clear-box" data-ink="box" data-seed="cancella" role="group" aria-labelledby="clear-title">
+    <p class="h2" id="clear-title">Cancellare tutto da qui?</p>
+    <p class="body">Da questo dispositivo spariscono risultati, statistiche, preferiti, impostazioni, nome della lavagna e coda di sincronizzazione. <b>Non si può annullare.</b></p>
+    <p class="body">${online ? 'Prima esci dall\'account: <b>l\'account e i dati salvati online restano</b> e li ritrovi accedendo di nuovo.' : 'Se hai un account, i dati salvati online restano.'}</p>
+    <div class="row-words left"><button type="button" class="word small danger" data-ink="ring" data-color="var(--red)" data-device="clear-confirm"><span class="word-t">cancella tutto</span></button>${word('annulla', 'data-device="clear-close"', 'small')}</div>
+  </div>` : ''}`;
 }
-function render(){
- dispose();dispose=()=>{};window.scrollTo(0,0);
- const route=location.hash.slice(1)||'home',parts=route.split('/'),page=parts[0];
- navState(page==='category'||page==='practice'||page==='play'||page==='result'?'home':page==='ranking'?'profile':page);
- if(page==='ranking')renderRanking();
- else if(page==='profile')renderProfile();
- else if(page==='settings')renderSettings();
- else if(page==='favorites')renderFavorites();
- else if(page==='calendar')renderCalendar(parts[1]);
- else if(page==='category'){const category=categories.find(c=>c.id===parts[1]);category?renderCategory(category):renderHome();}
- else if(page==='practice'){const g=games.find(x=>x.id===parts[1]);g?renderPractice(g):renderHome();}
- else if(page==='play'){const g=games.find(x=>x.id===parts[1]);g?showGame(g,parts[2],parts[3],parts[4]):renderHome();if(location.hash.slice(1)!==route)return;}
- else if(page==='result'){
-   const g=games.find(x=>x.id===parts[1]),r=g&&getResults().find(x=>x.gameId===g.id&&encodeURIComponent(x.id)===parts[2]);
-   if(g&&r)showResult(g,r);else renderHome();
- }else renderHome();
- const navOrder=['home','calendar','favorites','profile'];
- const oldPage=previousRoute.split('/')[0],back=(oldPage==='play'||oldPage==='practice')&&page!=='result'||oldPage==='category'&&page==='home'||oldPage==='settings'&&page==='profile'||navOrder.includes(oldPage)&&navOrder.includes(page)&&navOrder.indexOf(oldPage)>navOrder.indexOf(page);
- if(previousRoute&&previousRoute!==route&&getSettings().motion&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){app.removeAttribute('data-enter');void app.offsetWidth;app.setAttribute('data-enter',back?'back':'forward');}
- if(previousRoute&&previousRoute!==route)app.focus?.({preventScroll:true});
- previousRoute=route;
- if(!['practice','play','result','ranking','settings'].includes(page))returnRoute=route;
+/** «Oggi nel mondo»: tempi mediani per Paese della sfida di oggi (solo dati aggregati, ≥ 5 giocatori) */
+let worldToken = 0;
+async function fillWorld(gameId) {
+  const token = ++worldToken, date = dateKey();
+  if (!games.some(g => g.id === gameId) || account().available !== true) return;
+  const data = await countryStats(gameId, date);
+  const box = app.querySelector('#world-box');
+  if (token !== worldToken || !box || pageView !== 'practice' || !data) return;
+  const rows = [...(data.countries || []).map(c => ({ ...c, label: countryName(c.country) || c.country })), ...(data.others ? [{ ...data.others, label: 'altri Paesi' }] : [])];
+  if (!rows.length) return;
+  const mine = account().user?.country;
+  box.innerHTML = `<span class="tape" aria-hidden="true"></span><h2 class="h2">Oggi nel mondo <small>tempo mediano della sfida</small></h2>
+    <ol class="world-list">${rows.slice(0, 8).map(r => `<li${r.country && r.country === mine ? ' class="mine"' : ''}><span class="wc">${esc(r.label)}${r.country && r.country === mine ? ' <i>(il tuo Paese)</i>' : ''}</span><span class="wt">${fmt(r.medianTime)}</span><span class="wp">${plural(r.players, 'giocatore', 'giocatori')} · ${pct(r.averageAccuracy)}</span></li>`).join('')}</ol>
+    <p class="caption">solo Paesi con almeno ${count(data.minPlayers)} giocatori; nessun nome</p>`;
+  box.hidden = false; box.setAttribute('data-ink', 'box'); box.setAttribute('data-seed', 'mondo');
+  if (canDraw()) decorate(box, M, { animate: motionAllowed() });
 }
-document.addEventListener('click',e=>{
- if(e.target.closest('.skip-link')){e.preventDefault();app.focus({preventScroll:true});return;}
- const button=e.target.closest('button');if(!button||button.disabled)return;
- const d=button.dataset;
- if(d.nav){go(d.nav);return;}
- if(d.favorite){
-   if(!games.some(g=>g.id===d.favorite))return;
-   const added=toggleFavorite(d.favorite).includes(d.favorite);
-   if(location.hash.startsWith('#favorites')&&!added){const scroll=globalThis.window?.scrollY||0;renderFavorites();window.scrollTo(0,scroll);}
-   else{button.setAttribute('aria-pressed',String(added));const g=games.find(x=>x.id===d.favorite);button.setAttribute('aria-label',(added?'Rimuovi dai':'Aggiungi ai')+' preferiti: '+g.title);button.innerHTML=`<span aria-hidden="true">${added?'♥':'♡'}</span>`;}
-   notify(added?'Aggiunto ai preferiti':'Rimosso dai preferiti');return;
- }
- if(d.result){go('result/'+d.game+'/'+encodeURIComponent(d.result));return;}
- if(d.play){const mode=d.mode==='practice'?'practice':'daily';if(mode==='practice'&&!d.difficulty){go('practice/'+d.play);return;}go('play/'+d.play+'/'+mode+'/'+(mode==='daily'?'normal':normalizeLevel(d.difficulty))+'/'+(mode==='daily'?playableDay(d.date):dateKey()));return;}
- if(d.rank){rankingGame=d.rank;rankingMode=d.rankMode||'daily';rankingDifficulty=rankingMode==='daily'?'normal':normalizeLevel(d.rankDifficulty);rankingDate=playableDay(d.rankDate);rankingPeriod=rankingDate===dateKey()?'today':'picked';go('ranking');return;}
- if(d.rankingMode){rankingMode=d.rankingMode;rankingDifficulty='normal';renderRanking();return;}
- if(d.order){rankingOrder=d.order;renderRanking();return;}
- if(d.theme&&themes.some(t=>t.id===d.theme)){setSettings({theme:d.theme,background:null,pieces:null});applySettings();renderSettings();document.querySelector(`[data-theme="${d.theme}"]`)?.focus?.({preventScroll:true});return;}
- if(d.resetColors!==undefined){setSettings({background:null,pieces:null});applySettings();renderSettings();return;}
- if(['sound','music','motion','haptics'].includes(d.setting)){
-   const current=getSettings();setSettings({[d.setting]:!current[d.setting]});applySettings();updateAudio();button.setAttribute('aria-checked',String(!current[d.setting]));if(d.setting==='sound'&&!current.sound)feedback('tap');
- }
+async function clearDevice() {
+  if (account().user) { try { await logout(); } catch { /* offline: il cookie scadrà da solo; si cancella comunque il locale */ } }
+  clearDeviceData();
+  clearOpen = false; deleteOpen = false;
+  applySettings(); updateAudio(); renderTabs();
+  notify('Dati cancellati da questo dispositivo');
+  rerender();
+  markTab('profilo');
+}
+function renderAccountNew() {
+  const a = account();
+  const head = `${crumbs([{ t: 'Profilo', r: 'profile' }, { t: 'Nuovo account' }], false)}${title('Nuovo account', null, 'due conferme e un nome, poi si gioca')}`;
+  const foot = `<div class="row-words left">${legalLinks()}</div>`;
+  if (a.user) return `${head}<p class="body">Hai già un account: <b>${esc(a.user.username)}</b>.</p><div class="row-words left">${word('al profilo', 'data-nav="profile"')}</div>${foot}`;
+  if (a.available === false) return `${head}<p class="body">L'account non è disponibile qui. Puoi giocare comunque: i progressi restano su questo dispositivo.</p><div class="row-words left">${word('al profilo', 'data-nav="profile"')}</div>${foot}`;
+  const check = (key, label, hint) => `<button type="button" class="toggle" role="checkbox" data-check="${key}" data-ink="toggle" aria-checked="false"><span class="tg-box" aria-hidden="true"></span><span class="tg-t"><b>${label}</b><small>${hint}</small></span></button>`;
+  return `${head}
+  <form id="signup-form" class="signup" novalidate>
+    ${check('age', 'Ho almeno 16 anni', 'sotto i 16 anni si gioca lo stesso, senza account')}
+    ${check('terms', 'Accetto i termini d\'uso', 'e ho letto l\'informativa sulla privacy')}
+    <p class="note legal-links">da leggere: ${legalLinks('', true).replace('</a><a', '</a> · <a')}</p>
+    <div class="nametag" data-ink="box" data-seed="nuovo"><label for="signup-name">scegli un nome utente</label><span class="name-row"><input id="signup-name" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="es. mario_88" aria-describedby="signup-hint signup-msg"></span></div>
+    <p class="caption" id="signup-hint">3–20 caratteri: lettere minuscole, numeri, «.» e «_». Sarà visibile solo a te, per ora.</p>
+    <p class="note" id="signup-msg" role="alert"></p>
+    <div class="row-words left"><button type="submit" class="word" data-ink="ring" data-seed="crea"><span class="word-t">crea l'account</span></button>${word('annulla', 'data-account="cancel"', 'small')}</div>
+  </form>
+  <p class="note">Salviamo solo nome utente, risultati (con punteggio) e impostazioni della lavagna, in Europa. Puoi scaricarli o cancellarli quando vuoi dal profilo.</p>`;
+}
+
+function renderProfile(sub) {
+  const profile = getProfile(), stats = getStats(), s = getSettings();
+  return `${crumbs([{ t: 'Profilo' }])}${title('Profilo', null, 'e impostazioni della lavagna')}
+  ${`<form class="nametag" id="profile-form" data-ink="box" data-seed="nome"><label for="profile-name">questa lavagna è di</label><span class="name-row"><input id="profile-name" type="text" maxlength="40" autocomplete="nickname" value="${esc(profile.name === 'Ospite' ? '' : profile.name)}" placeholder="il tuo nome">${'<button type="submit" class="word small" data-ink="ring"><span class="word-t">salva</span></button>'}</span></form>`}
+  <p class="body">${stats.completed ? `${plural(stats.daysPlayed, 'giorno giocato', 'giorni giocati')} · ${plural(stats.dailyCompleted, 'sfida completata', 'sfide completate')} · ${plural(stats.practiceCompleted, 'allenamento', 'allenamenti')} · serie di ${plural(stats.streak, 'giorno', 'giorni')}` : 'Nessuna partita ancora: le tue statistiche si scriveranno qui, una partita alla volta.'}</p>
+  <div class="row-words left">${word('statistiche', 'data-nav="statistics"', 'small')}${word('impostazioni', 'data-nav="settings"', 'small')}</div>
+  ${rule('pr1')}
+  ${rule('pr3')}
+  <h2 class="h2">Sul telefono</h2>
+  <p class="body">Su iPhone, in Safari: Condividi → «Aggiungi alla schermata Home». Su Android usa il menu del browser. Dopo il primo caricamento puoi giocare anche offline.</p>
+  ${accountSection(sub === 'errore-accesso')}
+  ${deviceSection()}
+  <p class="note">${account().user ? 'I progressi restano in questo browser e, con l\'account, anche online.' : 'I progressi restano in questo browser.'} BrainBoard ${VERSION}</p>`;
+}
+function toggle(key, label, hint, s) {
+  return `<button type="button" class="toggle" role="switch" data-setting="${key}" data-ink="toggle" aria-checked="${Boolean(s[key])}"><span class="tg-box" aria-hidden="true"></span><span class="tg-t"><b>${label}</b><small>${hint}</small></span></button>`;
+}
+function renderSettings() {
+  const s = getSettings(), systemReduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  return `${crumbs([{ t: 'Profilo', r: 'profile' }, { t: 'Impostazioni' }], false)}${title('Impostazioni', null, 'personalizza la lavagna')}
+  ${rule('st1')}
+  <h2 class="h2">Suoni</h2>
+  ${toggle('sound', 'Suoni di gioco', 'gesso, colpi e cancellature', s)}
+  <label class="range"><span>volume effetti</span><input id="setting-volume" type="range" min="0" max="1" step=".05" value="${s.volume}" data-volume="volume"></label>
+  ${toggle('music', 'Musica', 'una melodia originale e leggera', s)}
+  <label class="range"><span>volume musica</span><input id="setting-musicVolume" type="range" min="0" max="1" step=".05" value="${s.musicVolume}" data-volume="musicVolume"></label>
+  ${rule('st2')}
+  <h2 class="h2">Movimento</h2>
+  ${toggle('motion', 'Animazioni', 'il gesso scrive e il cancellino pulisce la lavagna', s)}
+  ${systemReduced ? '<p class="note">Il sistema chiede di ridurre il movimento: le animazioni restano spente.</p>' : ''}
+  ${typeof globalThis.navigator?.vibrate === 'function' ? toggle('haptics', 'Vibrazione', 'un piccolo tocco a ogni risposta, se il telefono lo permette', s) : ''}
+  <p class="note">Le preferenze restano su questo dispositivo.</p>`;
+}
+
+/* ---------------- impostazioni applicate ---------------- */
+function applySettings() {
+  const s = getSettings(), root = document.documentElement;
+  if (!root) return;
+  M = MATERIALS[s.material] || MATERIALS.chalk;
+  if (canDraw()) M = applyMaterial(s.material); else root.setAttribute('data-material', M.id);
+  setMaterial(M.id);
+  root.setAttribute('data-motion', s.motion ? 'on' : 'reduced');
+}
+
+/* ---------------- router ---------------- */
+const DEPTH = { home: 0, category: 2, calendar: 1, favorites: 2, friends: 2, profile: 2, statistics: 2, practice: 3, training:3, ranking: 2, settings: 3, 'account-new': 3, play: 4, result: 4 };
+let pageView = 'home';
+function setPage(view, area, html) {
+  pageView = view;
+  app.className = 'page paper view-' + view;
+  if (area) app.setAttribute('data-area', area); else app.removeAttribute('data-area');
+  app.innerHTML = html;
+}
+function viewTab(page, parts) {
+  if (page === 'home') return 'cover';
+  if (page === 'category') return parts[1];
+  if (['practice', 'training', 'play', 'result'].includes(page)) { const g = games.find(x => x.id === parts[1]); return g ? categoryOf(g).id : ''; }
+  return { calendar: 'calendar', favorites: 'preferiti', friends: 'friends', profile: 'profilo', settings: 'profilo', ranking: 'ranking', statistics: 'statistics', 'account-new': 'profilo' }[page] || '';
+}
+let renderToken = 0, introTimer = 0, pageTurnTimer = 0;
+function render(opts = {}) {
+  dispose(); dispose = () => {};
+  const route = location.hash.slice(1) || 'home', parts = route.split('/');
+  let page = parts[0];
+  const oldRoute = previousRoute, changed = oldRoute !== route, animate = !opts.still && changed && !firstRender && motionAllowed() && canDraw();
+  const leaving = animate ? app.cloneNode?.(true) : null;
+  if (page === 'index') { replaceRoute('home'); return; }
+  else if (page === 'category') { const c = categories.find(x => x.id === parts[1]); if (c) setPage('category', c.id, renderCategory(c)); else page = 'home'; }
+  else if (page === 'training') { const g=games.find(x=>x.id===parts[1]); if(g)setPage('training',categoryOf(g).id,renderTraining(g));else page='home'; }
+  else if (page === 'practice') { const g = games.find(x => x.id === parts[1]); if (g) setPage('practice', categoryOf(g).id, renderPractice(g)); else page = 'home'; }
+  else if (page === 'play') { const g = games.find(x => x.id === parts[1]); if (g) { if (!showGame(g, parts[2], parts[3], parts[4])) return; } else page = 'home'; }
+  else if (page === 'result') {
+    const g = games.find(x => x.id === parts[1]), r = g && getResults().find(x => x.gameId === g.id && encodeURIComponent(x.id) === parts[2]);
+    if (g && r) setPage('result', categoryOf(g).id, renderResult(g, r)); else page = 'home';
+  }
+  else if (page === 'calendar') setPage('calendar', '', renderCalendar(parts[1], parts[2]));
+  else if (page === 'favorites') setPage('favorites', '', renderFavorites());
+  else if (page === 'ranking') setPage('ranking', '', renderRanking());
+  else if (page === 'friends') setPage('friends', '', renderFriends());
+  else if (page === 'statistics') setPage('statistics', '', renderStatistics(parts[1]));
+  else if (page === 'profile') setPage('profile', '', renderProfile(parts[1]));
+  else if (page === 'account-new') setPage('account', '', renderAccountNew());
+  else if (page === 'settings') setPage('settings', '', renderSettings());
+  else page = 'home';
+  if (page === 'home') setPage('home', '', renderCover());
+  book?.classList?.toggle('playing', page === 'play');
+  book?.classList?.toggle('home-view', page === 'home');
+  book?.classList?.toggle('category-strip', hasCategoryStrip(page));
+  book?.classList?.toggle('closed', false);
+  if (changed && !firstRender && !opts.still) {
+    resetDrawing();
+    feedback('board-wipe', route);
+    if (animate) wipeBoard();
+  }
+  if(page==='statistics'&&parts[1]){const g=games.find(x=>x.id===parts[1]); if(g)activeCategory=categoryOf(g).id;}
+  markTab(viewTab(page, parts));
+  bindPage(page);
+  if (page === 'practice') fillWorld(parts[1]);
+  if ((page === 'profile' || page === 'account-new') && changed && !opts.still) { deleteOpen = false; clearOpen = false; refresh(); }
+  const intro = page === 'home' && firstRender && motionAllowed() && canDraw();
+  if (canDraw()) {
+    app.scrollTop = opts.keepScroll ?? 0;
+    if (leaving) erasePage(leaving);
+    app.classList.toggle('static', !(animate || intro));
+    app.classList.toggle('intro', intro);
+    if (intro) { clearTimeout(introTimer); introTimer = setTimeout(() => app.classList.remove('intro'), 1600); }
+    const token = ++renderToken;
+    const draw = () => { if (token === renderToken) decorate(app, M, { animate: animate || intro, materials: MATERIALS }); };
+    (document.fonts?.ready || Promise.resolve()).then(() => requestAnimationFrame(() => requestAnimationFrame(draw)));
+  }
+  if (!firstRender && changed && !opts.still) app.focus?.({ preventScroll: true });
+  previousRoute = route; firstRender = false;
+}
+/** la pagina vecchia si gira (o la copertina si apre) sopra quella nuova */
+function erasePage(old) {
+  old.removeAttribute('id'); old.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  old.setAttribute('aria-hidden', 'true'); old.inert = true;
+  old.classList.remove('enter', 'back', 'intro', 'closing-cover');
+  old.classList.add('leave'); app.before(old);
+  app.classList.remove('enter'); void app.offsetWidth;
+  app.classList.add('enter');
+  setTimeout(() => old.remove(), 480);
+  clearTimeout(pageTurnTimer);
+  pageTurnTimer = setTimeout(() => app.classList.remove('enter'), 620);
+}
+
+function bindPage(page) {
+  if (page === 'profile') {
+    app.querySelector('#profile-form')?.addEventListener('submit', e => { e.preventDefault(); setProfile(app.querySelector('#profile-name').value); notify('Nome salvato'); rerender(); });
+    app.querySelector('#account-form')?.addEventListener('submit', e => { e.preventDefault(); submitUsername(); });
+    app.querySelector('#delete-form')?.addEventListener('submit', e => { e.preventDefault(); submitDelete(); });
+    app.querySelector('#account-country')?.addEventListener('change', e => {
+      const value = e.target.value || null;
+      busy(async () => {
+        try { await setCountry(value); notify(value ? 'Paese salvato: ' + countryName(value) : 'Paese tolto'); }
+        catch (err) { notify(accountError(err)); rerender(); }
+      });
+    });
+  }
+  if (page === 'statistics') {
+    for (const type of ['mode', 'period', 'difficulty']) app.querySelector('#analytics-' + type)?.addEventListener('change', e => { analyticsOpts[type] = e.target.value; rerender(); app.querySelector('#analytics-' + type)?.focus?.({ preventScroll: true }); });
+  }
+  if (page === 'account-new') app.querySelector('#signup-form')?.addEventListener('submit', e => { e.preventDefault(); submitSignup(); });
+  if (page === 'ranking') {
+    app.querySelector('#rank-game')?.addEventListener('change', e => { rankingGame = e.target.value; rerender(); });
+    app.querySelector('#rank-period')?.addEventListener('change', e => { rankingPeriod = e.target.value; rerender(); });
+    app.querySelector('#rank-difficulty')?.addEventListener('change', e => { rankingDifficulty = Object.hasOwn(levels, e.target.value) ? e.target.value : 'normal'; rerender(); });
+  }
+  if (page === 'settings') for (const input of app.querySelectorAll('[data-volume]')) input.addEventListener('input', e => { setSettings({ [e.target.dataset.volume]: Number(e.target.value) }); updateAudio(); });
+}
+/* ---------------- azioni dell'account ---------------- */
+const say = (id, text) => { const n = app.querySelector('#' + id); if (n) n.textContent = text; };
+async function busy(fn) { if (accountBusy) return; accountBusy = true; try { await fn(); } finally { accountBusy = false; } }
+function submitSignup() {
+  const checked = k => app.querySelector(`[data-check="${k}"]`)?.getAttribute('aria-checked') === 'true';
+  const name = String(app.querySelector('#signup-name')?.value || '').trim().toLowerCase();
+  if (!checked('age')) return say('signup-msg', ACCOUNT_ERRORS.age_required);
+  if (!checked('terms')) return say('signup-msg', ACCOUNT_ERRORS.terms_required);
+  if (!USERNAME_RE.test(name) || /[_.]{2}/.test(name)) return say('signup-msg', ACCOUNT_ERRORS.username_invalid);
+  say('signup-msg', 'un attimo…');
+  busy(async () => {
+    try { await register(name); notify('Account creato'); replaceRoute('profile'); }
+    catch (e) { say('signup-msg', accountError(e)); }
+  });
+}
+function submitUsername() {
+  const name = String(app.querySelector('#account-name')?.value || '').trim().toLowerCase();
+  if (name === account().user?.username) return say('account-msg', 'È già il tuo nome utente.');
+  if (!USERNAME_RE.test(name) || /[_.]{2}/.test(name)) return say('account-msg', ACCOUNT_ERRORS.username_invalid);
+  busy(async () => {
+    try { await changeUsername(name); notify('Nome utente salvato'); rerender(); }
+    catch (e) { say('account-msg', accountError(e)); }
+  });
+}
+function submitDelete() {
+  const u = account().user, typed = String(app.querySelector('#delete-confirm')?.value || '').trim().toLowerCase();
+  if (!u || typed !== u.username.toLowerCase()) return say('delete-msg', ACCOUNT_ERRORS.confirm_required);
+  busy(async () => {
+    try { await deleteAccount(typed); deleteOpen = false; notify('Account eliminato. Le partite su questo telefono restano.'); rerender(); }
+    catch (e) { say('delete-msg', accountError(e)); }
+  });
+}
+function accountAction(kind, button) {
+  if (kind === 'login') { notify('Apro Google…'); login(); return; }
+  if (kind === 'accept-terms') { busy(async () => { try { await acceptTerms(); notify('Grazie: termini accettati'); rerender(); } catch (e) { say('terms-msg', accountError(e)); } }); return; }
+  if (kind === 'guest-accept') { const n = acceptGuest(); notify(plural(n, 'partita aggiunta', 'partite aggiunte') + ' all\'account'); rerender(); return; }
+  if (kind === 'guest-decline') { declineGuest(); notify('Restano solo su questo dispositivo'); rerender(); return; }
+  if (kind === 'export') { const url = exportUrl(); if (url) location.assign(url); return; }
+  if (kind === 'logout') { busy(async () => { try { await logout(); notify('Sei uscito. Le partite restano su questo telefono.'); } catch { notify('Uscita non riuscita: riprova.'); } rerender(); }); return; }
+  if (kind === 'delete-open' || kind === 'delete-close') { deleteOpen = kind === 'delete-open' ? !deleteOpen : false; rerender(); if (deleteOpen) app.querySelector('#delete-confirm')?.focus?.(); return; }
+  if (kind === 'cancel') { busy(async () => { try { await logout(); } catch {} replaceRoute('profile'); }); return; }
+}
+
+/** ridisegna la pagina corrente senza animazioni, mantenendo lo scroll */
+function rerender() { const keepScroll = app.scrollTop || 0; previousRoute = location.hash.slice(1) || 'home'; render({ still: true, keepScroll }); }
+
+/* ---------------- eventi ---------------- */
+function back(fallback) {
+  const prev = previousNav;
+  if (prev && prev !== (location.hash.slice(1) || 'home') && typeof history?.back === 'function' && history.length > 1) history.back();
+  else replaceRoute(fallback);
+}
+let previousNav = '';
+window.addEventListener('hashchange', () => { previousNav = previousRoute; render(); });
+document.addEventListener('click', e => {
+  const target = e.target;
+  const hit = target?.closest?.('[data-area-hit]');
+  if (hit) { pickArea(hit.getAttribute('data-area-hit')); return; }
+  const button = target?.closest?.('button');
+  if (!button) {
+    // copertina: un tocco fuori dai comandi salta l'intro
+    if (pageView === 'home' && target?.closest?.('#app') && app.classList.contains('intro')) { app.classList.remove('intro'); app.classList.add('static'); }
+    return;
+  }
+  if (button.disabled) return;
+  const d = button.dataset;
+  if (pageView === 'home' && app.classList?.contains?.('intro') && button.closest?.('#app')) { app.classList.remove('intro'); app.classList.add('static'); }
+  if (d.back) { back(d.back); return; }
+  if (d.area && d.nav?.startsWith('category/') && button.classList?.contains?.('area-label')) { pickArea(d.area); return; }
+  if (d.categoryFilter && hasCategoryStrip(pageView)) {
+    if (d.categoryFilter === 'all' || categories.some(c => c.id === d.categoryFilter)) {
+      activeCategory = d.categoryFilter === 'all' ? null : d.categoryFilter;
+      if(pageView==='statistics'&&location.hash.split('/')[1])go('statistics');else rerender();
+    }
+    return;
+  }
+  if (d.nav) { go(d.nav); return; }
+  if (d.favorite) {
+    if (!games.some(g => g.id === d.favorite)) return;
+    const added = toggleFavorite(d.favorite).includes(d.favorite), g = games.find(x => x.id === d.favorite);
+    button.setAttribute('aria-pressed', String(added)); button.setAttribute('aria-label', (added ? 'Togli dai' : 'Aggiungi ai') + ' preferiti: ' + g.title);
+    notify(added ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti');
+    if (pageView === 'favorites') rerender(); else if (canDraw()) decorate(button, M, { animate: added && motionAllowed() });
+    return;
+  }
+  if (d.account) { accountAction(d.account, button); return; }
+  if (d.device) {
+    if (d.device === 'clear-confirm') { busy(clearDevice); return; }
+    clearOpen = d.device === 'clear-open' ? !clearOpen : false; rerender();
+    if (clearOpen) app.querySelector('[data-device="clear-close"]')?.focus?.(); // mai il fuoco sul pulsante distruttivo
+    return;
+  }
+  if (d.check) { const on = button.getAttribute('aria-checked') !== 'true'; button.setAttribute('aria-checked', String(on)); if (canDraw()) decorate(button, M, {}); return; }
+  if (d.result) { go('result/' + d.game + '/' + encodeURIComponent(d.result)); return; }
+  if (d.play) {
+    const mode = d.mode === 'practice' ? 'practice' : 'daily';
+    if (mode === 'practice' && !d.difficulty) { go('training/' + d.play); return; }
+    const where = 'play/' + d.play + '/' + mode + '/' + (mode === 'daily' ? 'normal' : (Object.hasOwn(levels, d.difficulty) ? d.difficulty : 'normal')) + '/' + (mode === 'daily' ? playableDay(d.date) : dateKey());
+    if (pageView === 'result' && mode === 'practice') replaceRoute(where); else go(where);
+    return;
+  }
+  if (d.rank) { rankingGame = d.rank;const g=games.find(x=>x.id===d.rank);if(g)activeCategory=categoryOf(g).id; rankingMode = d.rankMode === 'practice' ? 'practice' : 'daily'; rankingDifficulty = rankingMode === 'daily' ? 'normal' : (Object.hasOwn(levels, d.rankDifficulty) ? d.rankDifficulty : 'normal'); rankingDate = playableDay(d.rankDate); rankingPeriod = rankingDate === dateKey() ? 'today' : 'picked'; go('ranking'); return; }
+  if (d.rankingMode) { rankingMode = d.rankingMode === 'practice' ? 'practice' : 'daily'; rankingDifficulty = 'normal'; rerender(); return; }
+  if (d.order) { rankingOrder = ['speed','accuracy','score'].includes(d.order)?d.order:'score'; rerender(); return; }
+  if (d.material && MATERIALS[d.material]) { setSettings({ material: d.material }); applySettings(); renderTabs(); markTab(viewTab((location.hash.slice(1) || 'home').split('/')[0], (location.hash.slice(1) || 'home').split('/'))); rerender(); app.querySelector(`[data-material="${d.material}"]`)?.focus?.({ preventScroll: true }); return; }
+  if (['sound', 'music', 'motion', 'haptics'].includes(d.setting)) {
+    const current = getSettings(); setSettings({ [d.setting]: !current[d.setting] }); applySettings(); updateAudio();
+    button.setAttribute('aria-checked', String(!current[d.setting]));
+    if (canDraw()) decorate(button, M, {});
+    if (d.setting === 'sound' && !current.sound) feedback('tap');
+  }
 });
-window.addEventListener('hashchange',render);
+function pickArea(id) {
+  if (!categories.some(c => c.id === id)) return;
+  if (canDraw() && motionAllowed() && pageView === 'home') {
+    app.querySelectorAll('.area-fill').forEach(f => f.classList.toggle('picked', f.dataset.area === id));
+    app.classList.add('pick');
+    setTimeout(() => go('category/' + id), 260);
+  } else go('category/' + id);
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || pageView === 'home') return;
+  if (e.target?.closest?.('input,select,textarea')) return;
+  if (pageView === 'play') app.querySelector('[data-back]')?.click(); else history.back();
+});
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (!canDraw()) return; decorate(pageView === 'play' ? app.querySelector('.play-head') || app : app, M); }, 200);
+});
+
 applySettings();
+renderTabs();
 initAudio(getSettings);
+initChalkboard({feedback, getSettings});
+// account e sincronizzazione: facoltativi, mai bloccanti; senza API (hosting statico, offline) non compare nulla
+initSync({
+  gameIds: games.map(g => g.id),
+  onChange(kind) {
+    if (kind === 'settings') { applySettings(); updateAudio(); renderTabs(); markTab(viewTab((location.hash.slice(1) || 'home').split('/')[0], (location.hash.slice(1) || 'home').split('/'))); }
+    if (pageView === 'play') return; // mai interrompere una partita
+    const typing = document.activeElement?.closest?.('#app input, #app select');
+    if (kind === 'state' && !['profile', 'account'].includes(pageView)) return;
+    if (!typing) rerender();
+    else if (pageView === 'profile') { const line = app.querySelector('#sync-line'); if (line && account().user) line.textContent = syncLine(account()); }
+  },
+});
 render();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline non disponibile',e));}
+if ('serviceWorker' in (globalThis.navigator || {})) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline non disponibile', e));
