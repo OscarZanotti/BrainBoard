@@ -1,6 +1,6 @@
-// v0.6 Chalk + account — rilascio (sostituisce release-v5): registro dei 17 giochi, grafo completo degli asset (import ES,
+// v0.7 — rilascio (sostituisce release-v6): registro dei 22 giochi, caricati su richiesta da games/catalog.js, grafo completo degli asset (import ES,
 // CSS url(), link di index.html, sync.js, scoring.js, calendar.js, font a gesso) tutto precaricato in CORE e pubblicato
-// dall'allowlist, cache v6, pulizia limitata alle cache brainboard-shell-* e brainboard-chalk-*, niente account demo, API /api/* mai dalla cache, legal/*.html pubblicati, worker/migrations/
+// dall'allowlist, cache v7 con impronta dei contenuti, prima cache e poi rete, pulizia limitata alle cache brainboard-shell-* e brainboard-chalk-*, niente account demo, API /api/* mai dalla cache, legal/*.html pubblicati, worker/migrations/
 // docs/dev/prototypes/tests esclusi, wrangler.jsonc con Worker, run_worker_first e binding D1.
 import assert from 'node:assert/strict';
 import { readFile, access, readdir } from 'node:fs/promises';
@@ -9,12 +9,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = p => readFile(resolve(root, p), 'utf8');
-const ids = ['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico', 'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto'];
+const ids = ['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico', 'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto', 'corone', 'eclissi', 'riquadri', 'scala', 'filo'];
 const source = await file('app.js'), html = await file('index.html');
 
-// Registro: app.js importa esattamente i 17 moduli, ognuno rispetta il contratto.
+// Registro: la shell importa solo il catalogo; il catalogo elenca e carica esattamente i 22 moduli, con gli stessi testi.
 const appImports = [...source.matchAll(/\bfrom\s*["'](\.\/[^"']+)["']/g)].map(m => m[1]);
-assert.deepEqual([...new Set(appImports.filter(p => p.startsWith('./games/')).map(p => p.split('/').pop().replace('.js', '')))].sort(), [...ids].sort());
+assert.deepEqual(appImports.filter(p => p.startsWith('./games/')), ['./games/catalog.js'], 'games are loaded on demand');
+const { CATALOG, loadGame, loadedGame } = await import(pathToFileURL(resolve(root, 'games/catalog.js')));
+const listed = Object.values(CATALOG).flat();
+assert.deepEqual(listed.map(g => g.id).sort(), [...ids].sort());
+for (const g of listed) {
+  assert.equal(loadedGame(g.id), null); const module = await loadGame(g.id); assert.equal(loadedGame(g.id), module);
+  for (const k of ['id', 'title', 'subtitle', 'description']) assert.equal(module[k], g[k], g.id + ' ' + k);
+}
+await assert.rejects(loadGame('constructor'));
 for (const id of ids) {
   const { game } = await import(pathToFileURL(resolve(root, 'games', `${id}.js`)));
   assert.equal(game.id, id); assert.equal(typeof game.create, 'function'); assert(game.title && game.description, id);
@@ -23,7 +31,7 @@ assert.doesNotMatch(html, /theme\.css/, 'theme.css retired in v0.4');
 await assert.rejects(access(resolve(root, 'theme.css')), 'theme.css removed');
 
 // Grafo degli asset raggiungibili dalla pagina: link e script di index.html, import ES ricorsivi, url() nei CSS.
-const needed = new Set(['./', './index.html', './sw.js']);
+const needed = new Set(['./', './sw.js']); // './' e non './index.html': Cloudflare lo reindirizza e una risposta reindirizzata non può aprire la pagina offline
 const queue = [...html.matchAll(/(?:href|src)=["'](\.\/[^"'#?]+)["']/g)].map(m => m[1]);
 while (queue.length) {
   const p = posix.normalize(queue.shift()).replace(/^(?!\.\/)/, './');
@@ -37,32 +45,41 @@ while (queue.length) {
 }
 for (const id of ids) assert(needed.has(`./games/${id}.js`), id);
 for (const must of ['./sync.js', './scoring.js', './calendar.js', './ui/chalkboard.js', './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css', './styles.css', './data.js', './audio.js', './stats.js']) assert(needed.has(must), must);
-const fonts = (await readdir(resolve(root, 'fonts'))).filter(f => f.endsWith('.woff2'));
-assert.equal(fonts.length, 13);
-for (const f of ['chalk-nanum.woff2', 'chalk-print-400.woff2', 'chalk-script-700.woff2']) assert(fonts.includes(f), f);
-for (const f of fonts) assert(needed.has('./fonts/' + f), 'font reachable from CSS: ' + f);
+assert.deepEqual([...needed].filter(f => f.startsWith('./fonts/')).sort(), ['./fonts/chalk-extra.woff2', './fonts/chalk-nanum.woff2'], 'the app downloads only the two chalk fonts');
+// Peso: la prima apertura non deve tornare a crescere senza accorgersene (byte non compressi, senza i giochi)
+const { stat } = await import('node:fs/promises');
+let shellBytes = 0; for (const f of needed) if (!/^\.\/games\/(?!catalog)|^\.\/icon-|^\.\/$|sw\.js/.test(f)) shellBytes += (await stat(resolve(root, f))).size;
+assert(shellBytes < 380_000, 'shell weight ' + shellBytes);
 
-// Service worker: CORE = esattamente il grafo necessario (meno sw.js), cache v5.
+// Service worker: CORE = esattamente il grafo necessario (meno sw.js), versione = impronta dei contenuti.
 const sw = await file('sw.js');
-let installPaths = [], currentCache, claimed = false, skipped = false;
+const { version, current } = await import(pathToFileURL(resolve(root, 'scripts/cache-version.mjs')));
+assert.equal(current, version, 'sw.js is stale: run node scripts/cache-version.mjs');
+let offline = true, installPaths = [], currentCache, claimed = false, skipped = false;
 const events = new Map(), deleted = [];
-const cache = { addAll: async paths => { installPaths = Array.from(paths, x => typeof x === 'string' ? x : './' + x.url.slice('https://example.test/BrainBoard/'.length)); }, put: async () => {} };
+const stored = new Set(), fetched = [];
+const cache = { match: async k => stored.has(k) ? { cached: k } : undefined, addAll: async paths => { installPaths = Array.from(paths, x => typeof x === 'string' ? x : './' + x.url.slice('https://example.test/BrainBoard/'.length)); }, put: async () => {} };
 const self = { registration: { scope: 'https://example.test/BrainBoard/' }, addEventListener: (n, fn) => events.set(n, fn), skipWaiting: async () => { skipped = true; }, clients: { claim: async () => { claimed = true; } } };
-const caches = { open: async n => { currentCache = n; return cache; }, keys: async () => ['brainboard-shell-v1', 'brainboard-shell-v3', 'brainboard-shell-v4', 'brainboard-shell-v5', 'brainboard-chalk-v10', currentCache, 'another-app-cache', 'brainboard-user-data'], delete: async n => { deleted.push(n); return true; }, match: async req => ({ cached: typeof req === 'string' ? req : req.url }) };
-vm.runInNewContext(sw, { self, caches, URL, Set, Promise, Request: class { constructor(u, o) { this.url = String(u); this.cache = o?.cache; } }, fetch: async () => { throw new Error('offline'); } });
+const caches = { open: async n => { currentCache = n; return cache; }, keys: async () => ['brainboard-shell-v1', 'brainboard-shell-v3', 'brainboard-shell-v4', 'brainboard-shell-v5', 'brainboard-shell-v6', 'brainboard-chalk-v10', currentCache, 'another-app-cache', 'brainboard-user-data'], delete: async n => { deleted.push(n); return true; }, match: async req => ({ cached: typeof req === 'string' ? req : req.url }) };
+vm.runInNewContext(sw, { self, caches, URL, Set, Promise, Request: class { constructor(u, o) { this.url = String(u); this.cache = o?.cache; } }, fetch: async r => { fetched.push(r.url); if (offline) throw new Error('offline'); return { network: r.url }; } });
 let p; events.get('install')({ waitUntil: v => { p = v; } }); await p;
-assert.equal(currentCache, 'brainboard-shell-v6'); assert(skipped);
+assert.equal(currentCache, 'brainboard-shell-v7-' + version); for (const x of installPaths) stored.add(new URL(x, 'https://example.test/BrainBoard/').href); assert(skipped);
 const expected = [...needed].filter(x => x !== './sw.js').sort();
 assert.deepEqual([...installPaths].sort(), expected, 'CORE must list every offline asset and nothing else');
 for (const x of installPaths) await access(resolve(root, x));
 for (const gone of ['./demo-api.js', './demo-progress.js', './account.js', './legal.js', './legal-config.js']) { assert(!installPaths.includes(gone), 'demo account removed: ' + gone); await assert.rejects(access(resolve(root, gone)), gone); }
 events.get('activate')({ waitUntil: v => { p = v; } }); await p;
-assert.deepEqual(deleted, ['brainboard-shell-v1', 'brainboard-shell-v3', 'brainboard-shell-v4', 'brainboard-shell-v5', 'brainboard-chalk-v10'], 'only old brainboard caches are removed'); assert(claimed);
-for (const asset of ['index.html', 'styles.css', 'ui/kit.js', 'ui/shell-draw.js', 'fonts/kalam-latin-700-normal.woff2', 'games/sudoku.js']) {
-  const url = 'https://example.test/BrainBoard/' + asset;
-  events.get('fetch')({ request: { method: 'GET', mode: asset === 'index.html' ? 'navigate' : 'cors', url }, respondWith: v => { p = v; } });
-  assert.equal((await p).cached, asset === 'index.html' ? url : url);
+assert.deepEqual(deleted, ['brainboard-shell-v1', 'brainboard-shell-v3', 'brainboard-shell-v4', 'brainboard-shell-v5', 'brainboard-shell-v6', 'brainboard-chalk-v10'], 'only old brainboard caches are removed'); assert(claimed);
+offline = false; // anche online: la cache risponde per prima, senza toccare la rete
+for (const asset of ['', 'index.html', 'styles.css', 'ui/kit.js', 'ui/shell-draw.js', 'fonts/chalk-nanum.woff2', 'games/corone.js']) {
+  const url = 'https://example.test/BrainBoard/' + asset, page = asset === '' || asset === 'index.html';
+  events.get('fetch')({ request: { method: 'GET', mode: page ? 'navigate' : 'cors', url }, respondWith: v => { p = v; } });
+  assert.equal((await p).cached, page ? 'https://example.test/BrainBoard/' : url);
 }
+assert.deepEqual(fetched, [], 'cache first: no network for known assets');
+const legal = { method: 'GET', mode: 'navigate', url: 'https://example.test/BrainBoard/legal/privacy-it.html' };
+events.get('fetch')({ request: legal, respondWith: v => { p = v; } }); assert.equal((await p).network, legal.url, 'legal pages come from the network');
+offline = true; events.get('fetch')({ request: legal, respondWith: v => { p = v; } }); assert.equal((await p).cached, 'https://example.test/BrainBoard/', 'offline fallback to the board');
 let skippedFetch = true;
 events.get('fetch')({ request: { method: 'GET', mode: 'cors', url: 'https://example.test/BrainBoard/prototypes/d-matita/app.js' }, respondWith: () => { skippedFetch = false; } });
 assert(skippedFetch, 'prototypes are not served from the cache');
@@ -104,9 +121,10 @@ const manifest = JSON.parse(await file('manifest.webmanifest'));
 assert.equal(manifest.background_color, '#19322e'); assert.equal(manifest.theme_color, '#19322e');
 assert.equal(manifest.start_url, './'); assert.equal(manifest.scope, './');
 assert.match(html, /<meta name="theme-color" content="#19322e">/);
-assert.match(html, /<filter id="chalk-texture"/, 'chalk texture filter defined once in the document');
+// prestazioni: nessun filtro SVG o fusione a schermo intero, che il telefono ricalcolerebbe a ogni ridisegno
+assert.doesNotMatch(html + await file('styles.css') + await file('ui/paper.css'), /feTurbulence|filter:\s*url\(|mix-blend-mode|backdrop-filter/, 'no live SVG filters');
+assert.match(await file('_headers'), /\/fonts\/\*\n\s+Cache-Control: public, max-age=31536000, immutable/);
 assert.match(html, /viewport-fit=cover/);
-assert.match(html, /<filter id="wc"/, 'watercolour filter used by areaFill (avorio) is defined once in the document');
 assert.doesNotMatch(html + source, /(?:href|src|from)\s*=?\s*["']\/(?!\/)/, 'no absolute paths (GitHub Pages subdirectory)');
 // wrangler.jsonc (JSON con commenti): stesso progetto, Worker per le sole /api/*, binding D1 con segnaposto marcato.
 const jsonc = (await file('wrangler.jsonc')).replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || '');
@@ -134,4 +152,4 @@ for (const f of (await readdir(resolve(root, 'worker'))).filter(f => f.endsWith(
 // il punteggio della PWA e quello del Worker sono lo stesso modulo (nessuna copia che possa divergere)
 assert.match(await file('worker/validate.js'), /from '\.\.\/scoring\.js'/);
 assert.match(await file('data.js'), /from '\.\/scoring\.js'/);
-console.log(`PASS v0.6 — ${ids.length} game modules; ${installPaths.length} offline assets (chalk shell, sync.js, scoring.js, ui kit, 13 fonts); cache v6; demo account removed; shared scoring.js; /api/* network-only; allowlist with legal/*.html, without worker/migrations/docs/dev/prototypes/tests; wrangler with Worker + D1.`);
+console.log(`PASS v0.7 — ${ids.length} game modules; ${installPaths.length} offline assets (chalk shell, sync.js, scoring.js, ui kit, 2 fonts); content-hashed cache-first service worker; lazy games; demo account removed; shared scoring.js; /api/* network-only; allowlist with legal/*.html, without worker/migrations/docs/dev/prototypes/tests; wrangler with Worker + D1.`);

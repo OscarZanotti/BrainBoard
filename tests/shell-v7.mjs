@@ -1,5 +1,5 @@
-// v0.6 — shell «lavagna» (Chalk Edition + account) su DOM sostitutivo (nessun layout); sostituisce shell-v4:
-// tutte le route, 17 cartelline per categoria, 5 livelli, preferiti, calendario con risultato salvato, una sfida
+// v0.7 — shell «lavagna» (Chalk Edition + account) su DOM sostitutivo (nessun layout); sostituisce shell-v4:
+// tutte le route, 22 cartelline per categoria, 5 livelli, preferiti, calendario con risultato salvato, una sfida
 // di Sudoku giocata davvero dalla shell, risultato giornaliero unico, record separati per versione delle regole,
 // impostazioni, profilo con escaping, classifica, account assente senza API, cancellazione dei dati locali.
 import assert from 'node:assert/strict';
@@ -84,12 +84,14 @@ const bookmarks = body.querySelector('#bookmarks');
 const today = day();
 await import('../app.js');
 const data = await import('../data.js');
-const groups = { logica: ['torri', 'orbita', 'circuito', 'bilancia'], visuale: ['sentiero', 'nonogram', 'mosaico'], numeri: ['sudoku', 'somma', 'serie', 'frazioni'], memoria: ['eco', 'duo', 'lampo'], parole: ['anagrammi', 'lessico', 'alfabeto'] };
+const { dailyDifficulty, levelNumber } = await import('../scoring.js');
+const { loadGame } = await import('../games/catalog.js');
+const groups = { logica: ['torri', 'orbita', 'circuito', 'bilancia', 'corone', 'eclissi'], visuale: ['sentiero', 'nonogram', 'mosaico', 'riquadri'], numeri: ['sudoku', 'somma', 'serie', 'frazioni'], memoria: ['eco', 'duo', 'lampo'], parole: ['anagrammi', 'lessico', 'alfabeto', 'scala', 'filo'] };
 const levels = ['beginner', 'easy', 'normal', 'hard', 'expert'];
 
 // Lavagna principale al primo avvio: progresso vero (0/17), serie, aree toccabili; segnalibri e filtri.
 assert.match(app.className, /view-home/);
-assert.match(app.innerHTML, /0<small>\/17<\/small>/);
+assert.match(app.innerHTML, /0<small>\/22<\/small>/);
 assert.match(app.innerHTML, /Ciao, Ospite!/); assert.match(app.innerHTML, /0 giorni/);
 for (const id of Object.keys(groups)) {
   assert(app.querySelector(`[data-nav="category/${id}"]`)?.tagName === 'BUTTON', 'board area is a real button: ' + id);
@@ -105,7 +107,7 @@ for (const [id, list] of Object.entries(groups)) {
   assert.deepEqual(app.querySelectorAll('.folder').map(b => b.dataset.game), list);
   for (const g of list) assert(app.querySelector(`[data-nav="practice/${g}"]`));
 }
-assert.equal(new Set(Object.values(groups).flat()).size, 17);
+assert.equal(new Set(Object.values(groups).flat()).size, 22);
 
 // Pagina del gioco e allenamento a 5 livelli; nessun timer prima di giocare.
 navigate('practice/lampo');
@@ -115,7 +117,7 @@ press(button('[data-nav="training/lampo"]')); assert.equal(location.hash, '#trai
 for (const level of levels) assert(app.querySelector(`[data-difficulty="${level}"]`), level);
 press(button('[data-difficulty="expert"]')); assert.equal(location.hash, `#play/lampo/practice/expert/${today}`);
 navigate('play/lampo/daily/expert/' + today); assert.match(location.hash, new RegExp(`^#play/lampo/daily/expert/`));
-assert.match(app.innerHTML, /normale/, 'the daily challenge is always normal');
+assert.match(app.innerHTML, new RegExp('livello ' + levelNumber(dailyDifficulty('lampo', today))), 'the daily challenge uses the level of the day, whatever the URL says');
 
 // Preferiti dal cuore.
 navigate('practice/lampo');
@@ -134,28 +136,29 @@ assert.equal(location.hash, '#result/lampo/' + r.id); navigate(location.hash.sli
 assert.match(app.innerHTML, /83%/); assert.match(app.innerHTML, new RegExp(r.score + ' pt'));
 assert.doesNotMatch(app.innerHTML, /undefined|NaN/, 'score breakdown shown on the result page');
 assert.match(app.innerHTML, new RegExp('Precisione ' + r.precision));
-navigate('home'); assert.match(app.innerHTML, /0<small>\/17<\/small>/, 'archive result not counted in today');
+navigate('home'); assert.match(app.innerHTML, /0<small>\/22<\/small>/, 'archive result not counted in today');
 assert.match(app.innerHTML, /1 giorno/, 'streak counts the real play day');
 
 // Una sfida di Sudoku vera dalla shell: seed giornaliero, timer della shell, salvataggio con le regole attuali.
-const sudoku = await import('../games/sudoku.js');
+const sudoku = await import('../games/sudoku.js'); await loadGame('sudoku');
+const dayLevel = dailyDifficulty('sudoku', today);
 const seedFrom = t => { let n = 2166136261; for (const c of t) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; };
 navigate('play/sudoku/daily/normal/' + today);
 assert.match(app.innerHTML, /id="timer/);
 assert.equal(body.querySelector('#book').classList.contains('playing'), true, 'navigation hidden while playing');
 const mount = app.querySelector('#game-mount');
-const puzzle = sudoku.generatePuzzle(seedFrom(today + '|sudoku'), 'normal');
+const puzzle = sudoku.generatePuzzle(seedFrom(today + '|sudoku'), dayLevel);
 for (const [i, v] of puzzle.solution.flat().entries()) if (!puzzle.givens.flat()[i]) { mount.querySelectorAll('.sd-cell')[i].click(); mount.querySelectorAll('.sd-key')[v - 1].click(); }
 await sleep(2000);
 assert.match(location.hash, /^#result\/sudoku\//, 'completed daily goes to the result');
 const saved = data.getResults().find(x => x.gameId === 'sudoku');
-assert.deepEqual([saved.mode, saved.date, saved.difficulty, saved.accuracy, saved.rulesVersion, saved.scoringVersion, saved.hints], ['daily', today, 'normal', 100, 2, 1, 0]);
+assert.deepEqual([saved.mode, saved.date, saved.difficulty, saved.accuracy, saved.rulesVersion, saved.scoringVersion, saved.hints], ['daily', today, dayLevel, 100, 2, 1, 0]);
 assert(saved.time > 0 && saved.score > 500, 'perfect game scores high');
 assert.equal(body.querySelector('#book').classList.contains('playing'), false);
 navigate('play/sudoku/daily/normal/' + today);
 assert.equal(location.hash, '#result/sudoku/' + saved.id, 'second opening shows the saved result');
 assert.equal(data.getResults().filter(x => x.gameId === 'sudoku').length, 1);
-navigate('home'); assert.match(app.innerHTML, /1<small>\/17<\/small>/);
+navigate('home'); assert.match(app.innerHTML, /1<small>\/22<\/small>/);
 navigate('practice/sudoku'); assert(app.querySelector(`[data-result="${saved.id}"]`));
 
 // Allenamento: seed variabile, livello esperto più grande del principiante; uscita pulita.
@@ -164,6 +167,10 @@ const small = app.querySelector('#game-mount').querySelectorAll('.sd-cell').leng
 navigate('play/sudoku/practice/expert/' + today);
 assert(app.querySelector('#game-mount').querySelectorAll('.sd-cell').length > small, 'expert board larger than beginner');
 navigate('practice/sudoku'); assert.doesNotMatch(app.innerHTML, /id="timer"/);
+// Gioco non ancora in memoria: la pagina si apre subito, il gioco arriva dopo; uscendo prima non parte nulla.
+navigate('play/filo/practice/easy/' + today); assert.equal(app.querySelector('#game-mount').querySelectorAll('.fl-option').length, 0);
+await loadGame('filo'); await sleep(5); assert(app.querySelector('#game-mount').querySelectorAll('.fl-option').length > 3, 'lazy game mounted');
+navigate('play/scala/practice/easy/' + today); navigate('home'); await loadGame('scala'); await sleep(5); assert.match(app.className, /view-home/); assert.equal(app.querySelectorAll('.sc-tile').length, 0);
 
 // Regole precedenti: un vecchio record (v0.4) non è confrontato con le partite Chalk.
 const legacy = { id: 'legacy-x', gameId: 'torri', date: yesterday, mode: 'practice', difficulty: 'hard', time: 5, moves: 4, errors: 0, accuracy: 100, createdAt: new Date().toISOString() };
@@ -207,5 +214,5 @@ assert(![...store.keys()].some(k => k.startsWith('brainboard:')), 'no brainboard
 navigate('account-new'); assert.match(app.innerHTML, /Nuovo account/);
 assert.doesNotMatch(app.innerHTML, /signup-form/, 'no signup form when the account is unavailable');
 assert(app.querySelector('[href="legal/privacy-it.html"]') && app.querySelector('[href="legal/termini-it.html"]'), 'privacy and terms links on #account-new');
-console.log('PASS v0.6 — chalk shell: every route, 17 folders by category, five training levels, favorites, calendar, a real Sudoku daily played through the shell (rules 2, score), single daily result, legacy records kept apart, settings, escaping, ranking, no account UI without API, device data clearing (DOM stub).');
+console.log('PASS v0.7 — chalk shell: every route, 22 folders by category, five training levels, favorites, calendar, a real Sudoku daily played through the shell (rules 2, score), daily level of the day, lazy games, single daily result, legacy records kept apart, settings, escaping, ranking, no account UI without API, device data clearing (DOM stub).');
 process.exit(0);

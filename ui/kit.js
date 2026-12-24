@@ -185,29 +185,30 @@ export function pointerCells(sq, board, { down, move, up }) {
 export const fmtTime = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 /** One touch = primary action; two on the same cell = empty marker.
- * Wait only on touch/pen, never mouse or keyboard. Drag starts immediately.
+ * The first touch acts at once (no waiting for a possible second one): on a double touch
+ * alternate(i, true) is called and the game first undoes that touch. Drag starts immediately.
  * Right-click and the X key provide the same alternative for desktop users. */
 export function dualPointerCells(sq,board,{primary,alternate,move}) {
-  let pending=null, stroke=null;
-  function flush() { if(!pending)return;const {i,timer}=pending;clearTimeout(timer);pending=null;primary(i); }
+  let last=null, stroke=null;
+  const now=()=>globalThis.performance?.now?.()??Date.now();
   const off=pointerCells(sq,board,{
     down(i,e){
       if(e?.pointerType==='touch'||e?.pointerType==='pen'){stroke={i,moved:false};return;}
-      flush();stroke=null;primary(i);
+      stroke=null;last=null;primary(i);
     },
     move(i,prev,e){
-      if(stroke&&!stroke.moved){flush();primary(stroke.i);stroke.moved=true;}
+      if(stroke&&!stroke.moved){last=null;primary(stroke.i);stroke.moved=true;}
       move?.(i,prev,e);
     },
     up(i,e){
       const t=stroke;stroke=null;
       if(!t||t.moved||e?.type==='pointercancel')return;
-      if(pending?.i===t.i){clearTimeout(pending.timer);pending=null;alternate(t.i);return;}
-      flush();pending={i:t.i,timer:setTimeout(flush,280)};
+      if(last&&last.i===t.i&&now()-last.at<300){last=null;alternate(t.i,true);return;}
+      last={i:t.i,at:now()};primary(t.i);
     }
   });
-  const menu=e=>{e.preventDefault?.();const i=board.cellAt(e);if(i>=0){flush();alternate(i);}};
-  const key=e=>{if(e.key?.toLowerCase()==='x'){const i=board.cells.indexOf(e.target);if(i>=0){e.preventDefault();flush();alternate(i);}}};
+  const menu=e=>{e.preventDefault?.();const i=board.cellAt(e);if(i>=0){last=null;alternate(i);}};
+  const key=e=>{if(e.key?.toLowerCase()==='x'){const i=board.cells.indexOf(e.target);if(i>=0){e.preventDefault();last=null;alternate(i);}}};
   sq.addEventListener('contextmenu',menu);sq.addEventListener('keydown',key);
-  return ()=>{if(pending)clearTimeout(pending.timer);pending=null;off();sq.removeEventListener?.('contextmenu',menu);sq.removeEventListener?.('keydown',key);};
+  return ()=>{off();sq.removeEventListener?.('contextmenu',menu);sq.removeEventListener?.('keydown',key);};
 }

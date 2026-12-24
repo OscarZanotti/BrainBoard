@@ -162,6 +162,7 @@ function create(container, ctx) {
 
   function toggle(i) {
     if (finished || !puzzle.allowed[i]) return;
+    before = { moves, errors, tower: selected.has(i), empty: empty.has(i) };
     moves++;
     if (selected.has(i)) selected.delete(i);
     else {
@@ -178,8 +179,10 @@ function create(container, ctx) {
       ctx.complete({ moves, errors });
     }
   }
-  function markEmpty(i){
+  let before = null;
+  function markEmpty(i,second){
     if(finished||!puzzle.allowed[i])return;
+    if(second&&before){({moves,errors}=before);before.tower?selected.add(i):selected.delete(i);before.empty?empty.add(i):empty.delete(i);} // doppio tocco: il primo non conta
     if(empty.has(i))empty.delete(i);else{empty.add(i);selected.delete(i);}moves++;render();
   }
   const off = dualPointerCells(sq,g,{primary:toggle,alternate:markEmpty});

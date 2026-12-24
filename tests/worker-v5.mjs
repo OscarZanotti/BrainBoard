@@ -280,7 +280,7 @@ const bob = new Browser();
     [chalk('c9', { time: 2.5 }), 'time'], // sudoku difficile: minimo plausibile 2,7 s
     [chalk('c9b', { time: 3.5 }), 'time'], // 30 mosse: almeno 0,12 s ciascuna (3,6 s)
     [chalk('c10', { accuracy: 100 }), 'accuracy'], // 30 mosse e 2 errori → 93
-    [chalk('c11', { mode: 'daily', difficulty: 'expert' }), 'difficulty'],
+    [chalk('c11', { mode: 'daily', difficulty: 'expert', date: '2026-12-23' }), 'difficulty'], // prima della v0.7 la sfida era sempre normale
   ];
   const s5 = await alice.json('POST', '/api/sync', { body: { results: invalidChalk.map(x => x[0]) } });
   assert.equal(s5.body.accepted, 0);

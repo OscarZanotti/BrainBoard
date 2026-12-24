@@ -1,14 +1,16 @@
 # BrainBoard
 
-**Chalk Edition — v0.6, su `main` dal 22/12/2026 (account spento)** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Il proprietario ha autorizzato il rilascio della v0.6 su `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
+**v0.7 — veloce, livelli 1–5, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
 
-- **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/) (v0.6 dopo il deploy del 22/12/2026; prima v0.3)
+- **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
-- **Stato del branch:** lavagna scura disegnata col gesso (revisione grafica e di gameplay fatta con Codex, `feature/chalk-edition-codex`) unita al backend vero di `feature/account`. 17 giochi, **5 livelli di allenamento** (Principiante → Esperto; la sfida del giorno resta Normale), regole aggiornate in diversi giochi, indizi e verifiche limitati, **punteggio fino a 1000** (`scoring.js`), calendario giorno/settimana/mese/anno, suoni a gesso. La lavagna **sostituisce** i tre materiali di carta (decisione del proprietario, 21/12/2026).
-- **Account e sincronizzazione:** accesso facoltativo con Google, nome utente, Paese facoltativo con statistiche aggregate («Oggi nel mondo», ≥ 5 giocatori), salvataggio su Cloudflare D1 in UE, informative IT/EN; il **punteggio è ricalcolato dal server** con lo stesso `scoring.js`. Implementato e testato con D1 e Google simulati (anche nel browser, `dev/local-api.mjs`); **non attivo** (su `main` il Worker non è nemmeno configurato) finché il proprietario non crea database e credenziali ([docs/backend.md](docs/backend.md) §9).
-- **Ultimo collaudo:** produzione v0.3 il 20/12/2026 ([QA v0.3](docs/QA-v03.md)); il branch v0.6 è verificato il 21/12/2026 solo in Chromium headless (sezione 9). Passaggio di consegne: [docs/HANDOFF-2026-12-21.md](docs/HANDOFF-2026-12-21.md).
+- **Novità v0.7** (misure e limiti in [docs/QA-v07.md](docs/QA-v07.md)):
+  - *Velocità:* la grana del gesso è una texture statica (prima un filtro SVG ricalcolato a ogni ridisegno); giochi caricati su richiesta (`games/catalog.js`); service worker «prima la cache»; 2 font invece di 13; `_headers` per la cache di Cloudflare; risultati e impostazioni tenuti in memoria.
+  - *Livelli:* da 1 a 5 ovunque. La sfida del giorno ha un livello a caso ma uguale per tutti (`dailyDifficulty` in `scoring.js`), dal 24/12/2026; le sfide precedenti restano al livello 3.
+  - *Giochi nuovi:* Corone, Eclissi, Riquadri, Scala, Filo comune: regole di generi noti (rompicapo quotidiani), con testi, grafica, generatori e contenuti originali.
+- **Account e sincronizzazione:** implementati e testati con D1 e Google simulati, **non attivi**. Il punteggio è ricalcolato dal server con lo stesso `scoring.js`.
 
-Questo documento è la fonte di riferimento tecnica per chi sviluppa il progetto, compresi Claude e altri agenti di coding. Distingue ciò che esiste già da ciò che è solamente previsto.
+Questo documento è la fonte di riferimento tecnica per chi sviluppa il progetto, compresi Claude e altri agenti di coding. Distingue ciò che esiste già da ciò che è solamente previsto. Dove cita la v0.6 come stato del branch, vale come storia.
 
 ## 1. Visione del prodotto
 
@@ -76,7 +78,8 @@ GitHub Pages rimane un possibile secondo hosting statico. I path sono relativi p
 ```text
 BrainBoard/
 ├── index.html             # Libro: pagina #app, linguette #tabs, filtro acquerello #wc, font precaricati
-├── app.js                 # Registro dei giochi, router, pagine del quaderno, ciclo di vita della partita
+├── _headers               # v0.7: cache e intestazioni di Cloudflare (letto al deploy)
+├── app.js                 # Router, pagine del quaderno, ciclo di vita della partita
 ├── styles.css             # Stile della shell: carta, copertina, linguette, cartelline, pagine
 ├── data.js                # Persistenza, normalizzazione, classifiche e aggregazioni (+ subscribe/mergeResults per il sync)
 ├── scoring.js             # v0.6: livelli, limiti di indizi/verifiche, punteggio, RULES_VERSION; condiviso con il Worker
@@ -96,7 +99,7 @@ BrainBoard/
 │   ├── shell-icons.js     #   vignette dei 17 giochi
 │   └── countries.js       #   v0.5: codici ISO dei Paesi e nomi in italiano (Intl.DisplayNames)
 ├── fonts/                 # 13 font in woff2, locali (offline), compresi i 3 font a gesso; licenze OFL-*.txt
-├── games/                 # 17 minigiochi isolati (file ES Module per gioco)
+├── games/                 # 22 minigiochi isolati + catalog.js (testi e caricamento su richiesta)
 ├── dev/                   # Banco di prova, local-api.mjs (Worker + D1/Google finti), qa-browser.py — non pubblicato
 ├── sw.js                  # Service worker, cache offline e aggiornamenti
 ├── manifest.webmanifest   # Metadati PWA, scope/start_url relativi
@@ -140,11 +143,11 @@ Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona)
 
 | Route | Pagina |
 | --- | --- |
-| `#home` (o hash vuoto) | Lavagna principale: saluto e serie, data (→ calendario), «La sfida di oggi» con progresso /17, cervello con 5 aree toccabili (→ cartellina). `#index` (v0.4) porta qui |
+| `#home` (o hash vuoto) | Lavagna principale: saluto e serie, data (→ calendario), «La sfida di oggi» con progresso /22, cervello con 5 aree toccabili (→ cartellina). `#index` (v0.4) porta qui |
 | `#category/<categoryId>` | Cartelline dei giochi della categoria, stato della sfida di oggi |
 | `#practice/<gameId>` | Pagina del gioco: cuore, sfida di oggi (o «fatta in…»), «Oggi nel mondo» (tempi mediani per Paese, solo se l'API ha dati), collegamenti ad allenamento, statistiche e classifica |
 | `#training/<gameId>` | Allenamento: 5 livelli (Principiante, Facile, Normale, Difficile, Esperto) con partite e record in punti; i record contano solo partite con le regole attuali |
-| `#play/<gameId>/<daily\|practice>/<livello>/<date>` | Partita: intestazione (‹ indietro, titolo, modalità/livello, timer), indizi e verifiche dove previsti; navigazione nascosta. La sfida giornaliera è sempre `normal` |
+| `#play/<gameId>/<daily\|practice>/<livello>/<date>` | Partita: intestazione (‹ indietro, titolo, modalità/livello, timer), indizi e verifiche dove previsti; navigazione nascosta. La sfida giornaliera usa il livello del giorno, qualunque sia quello scritto nell'indirizzo |
 | `#result/<gameId>/<resultId>` | Vittoria: «Fatto!» o «Record!», punteggio con composizione (precisione, velocità, bonus, penalità), tempo, mosse, errori, correttezza, indizi, verifiche |
 | `#calendar[/YYYY-MM-DD[/day\|week\|month\|year]]` | Calendario a 4 viste, filtrabile per categoria; giorni giocati davvero (`getPlayedDate`); date future non giocabili |
 | `#favorites`, `#friends`, `#ranking`, `#statistics[/<gameId>]` | Preferiti; Amici (solo i tuoi risultati: amici e confronto **non ancora disponibili**); classifica personale (per punti, correttezza o velocità); statistiche personali filtrabili |
@@ -154,9 +157,9 @@ Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona)
 
 **Materiale.** Un solo materiale, `chalk` (ardesia verde, gessi colorati per le 5 aree, filtro SVG `#chalk-texture` in `index.html`). La shell chiama `applyMaterial('chalk')` e `setMaterial('chalk')` di `ui/kit.js`. I colori delle aree sono `--a-<categoria>` e `--ai-<categoria>`; dentro un elemento con `data-area` valgono `--a`/`--ai`. Le impostazioni salvate con `quadretti`, `avorio` o `puntini` passano a `chalk` (nessun dato cancellato).
 
-**Movimento.** Con le animazioni spente (impostazione) `<html data-motion="reduced">`; con `prefers-reduced-motion` del sistema le tracciature e le pagine che girano si fermano comunque. Al cambio di pagina il cancellino pulisce la lavagna; un tocco salta l'intro della pagina principale.
+**Movimento.** Con le animazioni spente (impostazione) `<html data-motion="reduced">`; con `prefers-reduced-motion` del sistema le tracciature e le pagine che girano si fermano comunque. Al cambio di pagina passa il cancellino e la pagina nuova è leggibile subito (0,16 s); i tratti si animano solo all'apertura e alla vittoria.
 
-**Layout.** Mobile-first 390×844, verificato anche a 360×640 (v0.6: solo Chromium headless); safe area iOS sulle pagine e sulle linguette; target ≥ 44 px; nessuno scroll orizzontale; durante la partita la pagina non scorre (la tavola di `paper()` si restringe); **eccezione nota: Bilancia** fa scorrere il proprio contenitore (indizi + bilance non stanno in uno schermo, +165 px a 390×844, +354 px a 360×640). Su `.play-mount` resta una piccola compatibilità CSS per eventuali giochi con le vecchie classi v0.3 (`.game-grid`, `.game-cell`…); oggi tutti i 17 giochi usano `paper()`.
+**Layout.** Mobile-first 390×844, verificato anche a 360×640 (v0.6: solo Chromium headless); safe area iOS sulle pagine e sulle linguette; target ≥ 44 px; nessuno scroll orizzontale; durante la partita la pagina non scorre (la tavola di `paper()` si restringe); **eccezione nota: Bilancia** ai livelli alti fa scorrere il proprio contenitore solo sugli schermi bassi (360×640), con le forme fissate in fondo. Su `.play-mount` resta una piccola compatibilità CSS per eventuali giochi con le vecchie classi v0.3 (`.game-grid`, `.game-cell`…); oggi tutti i 17 giochi usano `paper()`.
 
 `audio.js` espone `initAudio(getSettings)`, `updateAudio()` e `feedback(kind, variant)`; usa WebAudio con suoni originali (v0.6: gesso, colpi, cancellino in feltro, completamento) e musica ambient procedurale opzionale. L'audio si sblocca dopo un gesto dell'utente; non introdurre autoplay, risorse musicali non autorizzate o player esterni. Sospendere la musica quando il documento non è visibile e mantenere volumi separati. La vibrazione è opzionale e funziona solo dove il browser la supporta; non prometterla su iPhone/Safari.
 
@@ -164,13 +167,13 @@ Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona)
 
 | Categoria (ID) | Giochi (ID) |
 | --- | --- |
-| Logica (`logica`) | Torri (`torri`), Orbita (`orbita`), Circuito (`circuito`), Bilancia (`bilancia`) |
-| Logica visiva (`visuale`) | Sentiero (`sentiero`), Nonogram (`nonogram`), Mosaico (`mosaico`) |
+| Logica (`logica`) | Torri (`torri`), Orbita (`orbita`), Circuito (`circuito`), Bilancia (`bilancia`), Corone (`corone`), Eclissi (`eclissi`) |
+| Logica visiva (`visuale`) | Sentiero (`sentiero`), Nonogram (`nonogram`), Mosaico (`mosaico`), Riquadri (`riquadri`) |
 | Numeri (`numeri`) | Sudoku (`sudoku`), Somma (`somma`), Serie (`serie`), Frazioni (`frazioni`) |
 | Memoria (`memoria`) | Eco (`eco`), Duo (`duo`), Lampo (`lampo`) |
-| Parole (`parole`) | Anagrammi (`anagrammi`), Lessico (`lessico`), Alfabeto (`alfabeto`) |
+| Parole (`parole`) | Anagrammi (`anagrammi`), Lessico (`lessico`), Alfabeto (`alfabeto`), Scala (`scala`), Filo comune (`filo`) |
 
-Ogni modulo esporta un oggetto `game` con `id`, `title`, `subtitle`, `description`, `icon`, `accent`, `create(container, ctx)` (usare anche `category` dove previsto). Gli ID sono chiavi persistenti: non cambiarli se non con una migrazione esplicita. Il registro `categories` in `app.js` decide l'appartenenza al catalogo.
+Ogni modulo esporta un oggetto `game` con `id`, `title`, `subtitle`, `description`, `icon`, `accent`, `create(container, ctx)` (usare anche `category` dove previsto). Gli ID sono chiavi persistenti: non cambiarli se non con una migrazione esplicita. `games/catalog.js` decide l'appartenenza al catalogo e carica i moduli su richiesta.
 
 Estratto illustrativo del contratto (non un minigioco completo):
 
@@ -198,7 +201,7 @@ export const game = {
 ### 6.1 Regole dei generatori e misurazione
 
 - Separare generazione e validazione dalla UI mediante funzioni pure testabili (`generatePuzzle` o `createPuzzle`, validatore della soluzione; contatore delle soluzioni dove utile).
-- Il livello `normal` è il default legacy. La sfida `daily` usa sempre `normal` e il seed FNV-style `seedFrom(date + '|' + game.id)`; la data è locale al dispositivo (`YYYY-MM-DD`). Per il presente prototipo questo consente una sfida prevedibile per data, non una competizione globale con tempo server.
+- Il livello `normal` è il default legacy. La sfida `daily` usa il livello `dailyDifficulty(id, data)` (v0.7: da 1 a 5, uguale per tutti; `normal` prima del 24/12/2026) e il seed FNV-style `seedFrom(date + '|' + game.id)`; la data è locale al dispositivo (`YYYY-MM-DD`). Per il presente prototipo questo consente una sfida prevedibile per data, non una competizione globale con tempo server.
 - Non cambiare arbitrariamente il livello normale o il seed. `tests/legacy-seeds-v3.mjs` (impronte v0.2) protegge ancora 16 giochi su 17 (128 puzzle); **Sentiero è un'eccezione dichiarata** (v0.6: regole nuove, si attraversano tutte le caselle libere), decisa dal proprietario il 21/12/2026 senza conservare il vecchio generatore. `tests/legacy-seeds-v4.mjs` congela 680 puzzle (17 giochi × 5 livelli × 8 seed) delle regole attuali.
 - **Versione delle regole.** `RULES_VERSION` in `scoring.js` vale 2 (Chalk). Ogni risultato porta `rulesVersion` (1 = fino al quaderno v0.4, 2 = Chalk): i risultati vecchi restano nello storico, nel calendario e nella serie, ma record, classifica e «Oggi nel mondo» confrontano solo partite con la stessa versione. Una nuova modifica incompatibile: alzare `RULES_VERSION`, aggiungere una suite di impronte, una migrazione se cambia lo schema, e aggiornare questo paragrafo.
 - L'allenamento usa seed variabili e i livelli `beginner`, `easy`, `normal`, `hard`, `expert`, con differenze reali in dimensione, vincoli e complessità; evitare semplici cambi di etichetta.
@@ -212,9 +215,9 @@ export const game = {
 
 1. Definire regole, difficoltà, condizioni di vittoria, UX touch e generazione risolvibile; non copiare livello, arte o interfaccia proprietaria di un gioco esistente.
 2. Aggiungere `games/<id>.js` rispettando il contratto. Esportare generatori/validatori puri e una funzione di cleanup.
-3. Importare e inserire il modulo in `categories` di `app.js`; aggiungere la vignetta in `ui/shell-icons.js`. Usare `paper()` del kit e i colori `--a`/`--ai`, provando i tre materiali, senza dipendenze globali inutili.
-4. Aggiungere il modulo alla lista `CORE` in `sw.js`; verificare `.assetsignore`, manifest/descrizione e testi del catalogo solo se necessario.
-5. Aggiungere test del generatore per più seed, determinismo, correttezza/risolvibilità e cinque livelli; il percorso di vittoria in `tests/gameplay-five-levels.mjs` e la ricetta in `dev/qa-browser.py`; le impronte in `tests/legacy-seeds-v4.mjs`; il tempo di riferimento in `scoring.js`. Aggiornare le aspettative di registro/asset in `tests/release-v6.mjs` (il grafo degli asset è calcolato: basta aggiungere il modulo a `CORE`) e i test di navigazione compatibili, non disabilitarli.
+3. Inserire testi e caricamento del modulo in `games/catalog.js` e l'id in `GAME_IDS` di `worker/validate.js`; aggiungere la vignetta in `ui/shell-icons.js`. Usare `paper()` del kit e i colori `--a`/`--ai`, provando i tre materiali, senza dipendenze globali inutili.
+4. Aggiungere il modulo alla lista `CORE` in `sw.js` ed eseguire `node scripts/cache-version.mjs`; verificare `.assetsignore`, manifest/descrizione e testi del catalogo solo se necessario.
+5. Aggiungere test del generatore per più seed, determinismo, correttezza/risolvibilità e cinque livelli; il percorso di vittoria in `tests/gameplay-five-levels.mjs` e la ricetta in `dev/qa-browser.py`; le impronte in `tests/legacy-seeds-v7.mjs`; il tempo di riferimento in `scoring.js`. Aggiornare le aspettative di registro/asset in `tests/release-v7.mjs` (il grafo degli asset è calcolato: basta aggiungere il modulo a `CORE`) e i test di navigazione compatibili, non disabilitarli.
 6. Provare il gioco in tutte le modalità e su viewport mobile. Controllare timer, esito, preferiti, statistiche, calendario, audio e cleanup.
 
 ## 7. Modello dati e statistiche
@@ -262,7 +265,7 @@ Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `norma
 
 ## 8. PWA e offline
 
-`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi, colori della lavagna (`#19322e`). `sw.js` precarica `CORE` nella cache `brainboard-shell-v6` (shell, `calendar.js`, `scoring.js`, `sync.js`, `ui/*.js`, `ui/paper.css`, i 13 font, i 17 giochi: 54 file), aggiornamento network-first e fallback offline. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*` e `brainboard-chalk-*` (queste ultime dell'anteprima Codex); `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `fonts/OFL-*.txt`, `calendar.js`, `scoring.js`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/`, `scripts/` restano esclusi. `tests/release-v6.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
+`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi, colori della lavagna (`#19322e`). `sw.js` (v0.7) precarica `CORE` (shell, 22 giochi, 2 font: 48 file) nella cache `brainboard-shell-v7-<impronta>` e risponde **prima dalla cache**: dalla seconda apertura l'app non aspetta la rete. L'impronta dei contenuti si aggiorna con `node scripts/cache-version.mjs`; quando cambia, il browser scarica la versione nuova in sottofondo e `app.js` passa a quella al primo cambio di pagina, mai durante una partita. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*` e `brainboard-chalk-*` (queste ultime dell'anteprima Codex); `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `fonts/OFL-*.txt`, `calendar.js`, `scoring.js`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/`, `scripts/` restano esclusi. `tests/release-v6.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
 
 ## 9. Qualità e test
 
@@ -273,7 +276,7 @@ Da eseguire nella root prima delle modifiche importanti e prima del merge (Node 
 ```bash
 for t in puzzles logica-v2 numeri-v2 memoria-v2 parole-v2 difficulty-a difficulty-b \
          legacy-seeds-v3 legacy-seeds-v4 five-levels gameplay-five-levels calendar category-filters \
-         data-v3 audio-foley shell-v6 release-v6 migration-v6 worker-v5 sync-v5; do
+         legacy-seeds-v7 data-v3 audio-foley shell-v7 release-v7 migration-v6 worker-v5 sync-v5; do
   node --experimental-sqlite tests/$t.mjs || echo "FALLITO: $t"
 done
 ```

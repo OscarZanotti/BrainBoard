@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {DIFFICULTIES,scoreResult} from '../scoring.js';
-const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto'];
+const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto','corone','eclissi','riquadri','scala','filo'];
 const modules=Object.fromEntries(await Promise.all(ids.map(async id=>[id,await import('../games/'+id+'.js')])));
 class Element{
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.events={};this.style={setProperty:(k,v)=>this.style[k]=v};this.attributes={};this.className="";this.disabled=false;this.textContent="";this.classList={remove:(...a)=>a.forEach(k=>this.classList.toggle(k,false)),add:(...args)=>{for(const a of args)this.classList.toggle(a,true)},toggle:(value,forced)=>{const s=new Set(this.className.split(/\s+/).filter(Boolean));const next=forced??!s.has(value);next?s.add(value):s.delete(value);this.className=[...s].join(' ');return next},contains:x=>this.className.split(/\s+/).includes(x)}}
@@ -66,10 +66,15 @@ for(const id of ids)for(const difficulty of DIFFICULTIES){
  case 'lampo':for(const round of puzzle){click('.lampo-cell',round.target);advanceTimers(380);}break;
  case 'anagrammi':puzzle.rounds.forEach((r,ri)=>{let used=new Set();for(const char of r.answer){const i=r.letters.findIndex((v,i)=>v===char&&!used.has(i));used.add(i);click('.ana-tile',i);}if(ri<puzzle.rounds.length-1)click('.ana-check');});break;
  case 'lessico':puzzle.rounds.forEach((r,ri)=>{click('.lex-option',r.options.indexOf(r.answer));if(ri<puzzle.rounds.length-1)click('.lex-next');});break;
+ case 'corone':for(const i of puzzle.solution){click('.cr-cell',i);click('.cr-cell',i);}break;
+ case 'eclissi':puzzle.solution.forEach((v,i)=>{if(!puzzle.givens[i])for(let k=0;k<v;k++)click('.ec-cell',i);});break;
+ case 'riquadri':for(const q of puzzle.solution){click('.rq-cell',q.r*puzzle.size+q.c);click('.rq-cell',(q.r+q.h-1)*puzzle.size+q.c+q.w-1);}break;
+ case 'scala':for(const r of puzzle.rungs){click('.sc-tile',r.at);click('.sc-key',r.keys.indexOf(r.letter));}break;
+ case 'filo':puzzle.rounds.forEach((r,ri)=>{click('.fl-option',r.options.indexOf(r.answer));if(ri<puzzle.rounds.length-1)click('.fl-more');});break;
  case 'alfabeto':puzzle.rounds.forEach((r,ri)=>{r.answer.forEach((w,i)=>{click('.alf-option',r.options.indexOf(w));click('.alf-slot',i);});if(ri<puzzle.rounds.length-1)click('.alf-next',1);});break;
  }
  assert(result,id+' '+difficulty+' not completed');
  assert.equal(result.errors,0,id+' '+difficulty+' errors on correct sequence');
  cleanup?.();timers.clear();
 }
-console.log('PASS: 85 complete game paths, hint registration, automatic completion and Sudoku notes.');
+console.log('PASS: 110 complete game paths, hint registration, automatic completion and Sudoku notes.');

@@ -1,10 +1,11 @@
 // Validazione stretta di tutto ciò che arriva dal client.
 import { HttpError } from './http.js';
 import { COUNTRY_CODES } from './countries.js';
-import { DIFFICULTIES, MAX_CHECKS, RULES_VERSION, hintLimit, minPlausibleSeconds, scoreResult } from '../scoring.js';
+import { DIFFICULTIES, MAX_CHECKS, RULES_VERSION, dailyDifficulty, hintLimit, minPlausibleSeconds, scoreResult } from '../scoring.js';
 
 export const GAME_IDS = Object.freeze(['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico',
-  'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto']);
+  'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto',
+  'corone', 'eclissi', 'riquadri', 'scala', 'filo']);
 export const TERMS_VERSION = '2026-12-21';
 export const MAX_RESULTS_PER_SYNC = 200;
 
@@ -72,7 +73,8 @@ export function checkResult(item, now = new Date()) {
   if (scoringVersion !== 0 && scoringVersion !== 1) return bad('scoringVersion');
   if (!DIFFICULTIES.includes(item.difficulty)) return bad('difficulty');
   if (rulesVersion === 1 && !['easy', 'normal', 'hard'].includes(item.difficulty)) return bad('difficulty'); // i livelli nuovi esistono solo con le regole Chalk
-  if (item.mode === 'daily' && item.difficulty !== 'normal') return bad('difficulty');
+  // v0.7: la sfida ha il livello del giorno; 'normal' resta valido per le partite giocate con una versione precedente
+  if (item.mode === 'daily' && item.difficulty !== 'normal' && (rulesVersion === 1 || item.difficulty !== dailyDifficulty(item.gameId, item.date))) return bad('difficulty');
   if (!isInt(hints, 0, hintLimit(item.gameId)) || !isInt(checks, 0, MAX_CHECKS)) return bad('assists');
   const maxDay = dayKey(new Date(now.getTime() + 86400000));
   if (!validDay(item.date) || item.date < MIN_DAY || item.date > maxDay) return bad('date');

@@ -1,23 +1,7 @@
-// BrainBoard v0.6 — shell «lavagna» (Chalk Edition) con account facoltativo: lavagna, segnalibri, cartelline, pagine dei giochi, partita.
+// BrainBoard v0.7 — shell «lavagna» (Chalk Edition) con account facoltativo: lavagna, segnalibri, cartelline, pagine dei giochi, partita.
 // Router su location.hash (route invariate dalla v0.3), markup in stringhe con escaping e delega degli
 // eventi; il disegno a matita è un passaggio successivo (ui/shell-draw.js) che non serve alla logica.
-import { game as torri } from './games/torri.js';
-import { game as orbita } from './games/orbita.js';
-import { game as sentiero } from './games/sentiero.js';
-import { game as nonogram } from './games/nonogram.js';
-import { game as sudoku } from './games/sudoku.js';
-import { game as circuito } from './games/circuito.js';
-import { game as bilancia } from './games/bilancia.js';
-import { game as mosaico } from './games/mosaico.js';
-import { game as somma } from './games/somma.js';
-import { game as serie } from './games/serie.js';
-import { game as frazioni } from './games/frazioni.js';
-import { game as eco } from './games/eco.js';
-import { game as duo } from './games/duo.js';
-import { game as lampo } from './games/lampo.js';
-import { game as anagrammi } from './games/anagrammi.js';
-import { game as lessico } from './games/lessico.js';
-import { game as alfabeto } from './games/alfabeto.js';
+import { CATALOG, loadGame, loadedGame } from './games/catalog.js';
 import { clearDeviceData, getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults, RULES_VERSION } from './data.js';
 import { renderAnalytics } from './stats.js';
 import { initAudio, updateAudio, feedback } from './audio.js';
@@ -26,22 +10,22 @@ import { setMaterial, canDraw } from './ui/kit.js';
 import { decorate } from './ui/shell-draw.js';
 import { notebookIcon } from './ui/notebook-icons.js';
 import { initChalkboard, resetDrawing, wipeBoard } from './ui/chalkboard.js';
-import {LEVELS as levels, hintLimit, MAX_CHECKS} from './scoring.js';
+import {LEVELS as levels, levelName, levelNumber, dailyDifficulty, hintLimit, MAX_CHECKS} from './scoring.js';
 import { dateKey, parseDay, playableDay, normalizeView, weekStart, addDays, monthDays, monthOffset, calendarStep, calendarRoute } from './calendar.js';
 import { initSync, account, refresh, acceptGuest, declineGuest, login, register, changeUsername, logout, deleteAccount, acceptTerms, setCountry, countryStats, exportUrl, USERNAME_RE } from './sync.js';
 import { countryName, countryOptions } from './ui/countries.js';
 
 const categories = [
-  { id: 'logica', title: 'Logica', short: 'Logica', lobe: 'lobo frontale', subtitle: 'Ragiona e deduci', games: [torri, orbita, circuito, bilancia] },
-  { id: 'visuale', title: 'Logica visiva', short: 'Visiva', lobe: 'lobo occipitale', subtitle: 'Osserva e collega', games: [sentiero, nonogram, mosaico] },
-  { id: 'numeri', title: 'Numeri', short: 'Numeri', lobe: 'lobo parietale', subtitle: 'Conta e confronta', games: [sudoku, somma, serie, frazioni] },
-  { id: 'memoria', title: 'Memoria', short: 'Memoria', lobe: 'lobo temporale', subtitle: 'Ricorda e concentrati', games: [eco, duo, lampo] },
-  { id: 'parole', title: 'Parole', short: 'Parole', lobe: 'area di Broca', subtitle: 'Gioca con il linguaggio', games: [anagrammi, lessico, alfabeto] },
+  { id: 'logica', title: 'Logica', short: 'Logica', lobe: 'lobo frontale', subtitle: 'Ragiona e deduci', games: CATALOG.logica },
+  { id: 'visuale', title: 'Logica visiva', short: 'Visiva', lobe: 'lobo occipitale', subtitle: 'Osserva e collega', games: CATALOG.visuale },
+  { id: 'numeri', title: 'Numeri', short: 'Numeri', lobe: 'lobo parietale', subtitle: 'Conta e confronta', games: CATALOG.numeri },
+  { id: 'memoria', title: 'Memoria', short: 'Memoria', lobe: 'lobo temporale', subtitle: 'Ricorda e concentrati', games: CATALOG.memoria },
+  { id: 'parole', title: 'Parole', short: 'Parole', lobe: 'area di Broca', subtitle: 'Gioca con il linguaggio', games: CATALOG.parole },
 ];
 const games = categories.flatMap(c => c.games);
 const categoryOf = g => categories.find(c => c.games.includes(g));
-const levelWord = Object.fromEntries(Object.entries(levels).map(([k,v])=>[k,v.toLowerCase()]));
-const VERSION = 'v0.6';
+const levelWord = id => 'livello ' + levelNumber(id);
+const VERSION = 'v0.7';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabsEl = $('#tabs'), bookmarksEl = $('#bookmarks'), toastEl = $('#toast'), book = $('#book');
@@ -97,6 +81,9 @@ const title = (text, area, sub) => `<h1 class="ptitle"${area ? ` data-ink="title
 const icon = (g, area, cls = 'ic') => `<svg class="${cls}" data-ink="icon" data-game="${g.id}" data-area="${area}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"></svg>`;
 const emptyNote = (text, sub = '') => `<div class="empty"><svg class="empty-art" data-ink="heart" data-seed="vuoto" aria-hidden="true"></svg><p class="h2">${text}</p>${sub ? `<p class="body">${sub}</p>` : ''}</div>`;
 
+/** cinque gessetti: quelli pieni dicono il livello */
+const pips = id => `<span class="pips" aria-hidden="true">${[1, 2, 3, 4, 5].map(n => `<i${n <= levelNumber(id) ? ' class="on"' : ''}></i>`).join('')}</span>`;
+
 /* ---------------- linguette ---------------- */
 const BOOKMARKS = [
   { id: 'cover', nav: 'home', name: 'Lavagna', color: '#e7d7b8' },
@@ -135,7 +122,7 @@ function renderCover() {
   const n = records.size, st = getStreak(results);
   const areas = categories.map((c, k) => {
     const done = c.games.filter(g => records.has(g.id)).length, [lx, ly] = LBL[c.id];
-    return `<button type="button" class="area-label" data-area="${c.id}" data-nav="category/${c.id}" style="left:${lx / 4}%;top:${ly / 4.4}%;--ld:${(.95 + k * .07).toFixed(2)}s" aria-label="${esc(c.title)}: ${done} di ${c.games.length} sfide fatte oggi. Apri la cartellina"><span class="area-name">${notebookIcon(c.id, 'area-symbol')}<b>${esc(c.title)}</b></span><i>${done}/${c.games.length} oggi</i></button>`;
+    return `<button type="button" class="area-label" data-area="${c.id}" data-nav="category/${c.id}" style="left:${lx / 4}%;top:${ly / 4.4}%;--ld:${(.08 + k * .04).toFixed(2)}s" aria-label="${esc(c.title)}: ${done} di ${c.games.length} sfide fatte oggi. Apri la cartellina"><span class="area-name">${notebookIcon(c.id, 'area-symbol')}<b>${esc(c.title)}</b></span><i>${done}/${c.games.length} oggi</i></button>`;
   }).join('');
   return `<section class="cover-in" aria-label="Lavagna principale">
     <header class="board-heading">
@@ -148,7 +135,7 @@ function renderCover() {
           <h2 class="h2 daily-title">La sfida di oggi</h2>
           <div class="cover-stats" role="group" aria-label="Oggi ${n} sfide su ${games.length}.">
             <div class="cstat"><span class="v">${n}<small>/${games.length}</small></span><span class="k">sfide risolte</span></div>
-            <svg data-ink="boxes" data-n="${n}" data-total="${games.length}" width="160" height="32" viewBox="0 0 160 32" aria-hidden="true" focusable="false"></svg>
+            <svg data-ink="boxes" data-n="${n}" data-total="${games.length}" width="160" height="30" viewBox="0 0 160 30" aria-hidden="true" focusable="false"></svg>
           </div>
         </div>
         <button type="button" class="cover-hint word" data-ink="ring" data-nav="${calendarRoute(today, 'day')}"><span class="word-t">Scegli una sfida</span></button>
@@ -163,14 +150,14 @@ function renderCover() {
 function renderCategory(c) {
   const records = dailyMap(), favs = getFavorites(), done = c.games.filter(g => records.has(g.id)).length;
   const folders = c.games.map((g, i) => {
-    const d = records.get(g.id), fav = favs.includes(g.id);
-    return `<button type="button" class="folder" data-nav="practice/${g.id}" data-ink="chalkcard" data-i="${i}" data-area="${c.id}" data-game="${g.id}" aria-label="${esc(g.title)}: ${esc(g.subtitle)}. ${d ? 'Sfida di oggi fatta in ' + fmt(d.time) : 'Sfida di oggi da fare'}${fav ? ', preferito' : ''}">
+    const d = records.get(g.id), fav = favs.includes(g.id), lv = levelNumber(dailyDifficulty(g.id, dateKey()));
+    return `<button type="button" class="folder" data-nav="practice/${g.id}" data-ink="chalkcard" data-i="${i}" data-area="${c.id}" data-game="${g.id}" aria-label="${esc(g.title)}: ${esc(g.subtitle)}. ${d ? 'Sfida di oggi fatta in ' + fmt(d.time) : 'Sfida di oggi da fare, livello ' + lv}${fav ? ', preferito' : ''}">
       <span class="ftab">${esc(g.title)}</span>
-      <span class="fbody">${icon(g, c.id)}<span class="ftext"><span class="fsub">${esc(g.subtitle)}</span><span class="fstat${d ? ' ok' : ''}">${d ? `sfida fatta · ${fmt(d.time)}` : 'sfida di oggi da fare'}</span></span><svg class="fmark" data-ink="fmark" data-kind="${d ? 'done' : fav ? 'fav' : 'none'}" data-game="${g.id}" data-area="${c.id}" viewBox="0 0 46 46" aria-hidden="true" focusable="false"></svg></span>
+      <span class="fbody">${icon(g, c.id)}<span class="ftext"><span class="fsub">${esc(g.subtitle)}</span><span class="fstat${d ? ' ok' : ''}">${d ? `sfida fatta · ${fmt(d.time)}` : `sfida di oggi · livello ${lv}`}</span></span><svg class="fmark" data-ink="fmark" data-kind="${d ? 'done' : fav ? 'fav' : 'none'}" data-game="${g.id}" data-area="${c.id}" viewBox="0 0 46 46" aria-hidden="true" focusable="false"></svg></span>
     </button>`;
   }).join('');
   return `${crumbs([{ t: c.title }])}${title(c.title, c.id, `${esc(c.lobe)} · ${done} di ${c.games.length} fatti oggi`)}<div class="folders">${folders}</div>
-  <p class="note">Una sfida nuova al giorno, uguale per tutti; allenamento libero a cinque livelli.</p>`;
+  <p class="note">Una sfida nuova al giorno, uguale per tutti, a un livello a sorpresa da 1 a 5; allenamento libero a ogni livello.</p>`;
 }
 
 /* ---------------- pagina del gioco ---------------- */
@@ -190,7 +177,7 @@ function renderPractice(g) {
   const c=categoryOf(g),today=dateKey(),d=dailyResult(g.id,today),fav=getFavorites().includes(g.id);
   const todayPart = d
     ? `<p class="done-line"><svg data-ink="check" data-area="${c.id}" data-seed="${g.id}" aria-hidden="true" focusable="false"></svg><span>fatta in ${fmt(d.time)}<small>${d.errors ? plural(d.errors, 'errore', 'errori') : 'nessun errore'} · ${pct(d.accuracy)}</small></span></p>${word('rivedi', `data-result="${esc(d.id)}" data-game="${g.id}" aria-label="Rivedi il risultato della sfida di oggi"`, 'small')}`
-    : `${word('Gioca la sfida', `data-play="${g.id}" data-mode="daily" data-date="${today}" data-seed="gioca"`, 'big')}<span class="psub aside">livello normale, uguale per tutti oggi</span>`;
+    : `${word('Gioca la sfida', `data-play="${g.id}" data-mode="daily" data-date="${today}" data-seed="gioca"`, 'big')}<span class="psub aside">${pips(dailyDifficulty(g.id, today))}livello ${levelNumber(dailyDifficulty(g.id, today))} su 5, uguale per tutti oggi</span>`;
   return `${crumbs([{ t: c.title, r: 'category/' + c.id }, { t: g.title }])}
   <div class="gp-head"><div>${title(g.title, c.id, esc(g.subtitle))}</div><button type="button" class="heart" data-favorite="${g.id}" data-ink="heart" aria-pressed="${fav}" aria-label="${fav ? 'Togli dai' : 'Aggiungi ai'} preferiti: ${esc(g.title)}"><svg aria-hidden="true" focusable="false"></svg></button></div>
   <p class="body gp-desc">${esc(g.description)}</p>
@@ -211,20 +198,20 @@ function renderTraining(g) {
   ${title('Allenamento',c.id,esc(g.title))}
   <div class="training-levels">${Object.keys(levels).map(k=>{
     const row=st.byLevel.find(l=>l.k===k);
-    return `<div class="training-level" data-area="${c.id}">${word(levels[k],`data-box data-play="${g.id}" data-mode="practice" data-difficulty="${k}"`,'big')}<span>${row.completed?plural(row.completed,'partita','partite')+' · record '+row.bestScore+' pt':'Mai giocato'}</span></div>`;
+    return `<div class="training-level" data-area="${c.id}">${pips(k)}${word(levelName(k),`data-box data-play="${g.id}" data-mode="practice" data-difficulty="${k}"`,'big')}<span>${row.completed?plural(row.completed,'partita','partite')+' · record '+row.bestScore+' pt':'Mai giocato'}</span></div>`;
   }).join('')}</div>
   <div class="row-words">${word('Torna al gioco',`data-nav="practice/${g.id}"`)}${word('Statistiche',`data-nav="statistics/${g.id}"`)}</div>`;
 }
 
 /* ---------------- partita ---------------- */
 function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
-  const mode = requestedMode === 'practice' ? 'practice' : 'daily', difficulty = mode === 'daily' ? 'normal' : (Object.hasOwn(levels, requestedDifficulty) ? requestedDifficulty : 'normal');
-  const date = mode === 'daily' ? playableDay(requestedDate) : dateKey();
+  const mode = requestedMode === 'practice' ? 'practice' : 'daily', date = mode === 'daily' ? playableDay(requestedDate) : dateKey();
+  const difficulty = mode === 'daily' ? dailyDifficulty(g.id, date) : (Object.hasOwn(levels, requestedDifficulty) ? requestedDifficulty : 'normal');
   const previous = mode === 'daily' ? dailyResult(g.id, date) : null;
   if (previous) { replaceRoute('result/' + g.id + '/' + encodeURIComponent(previous.id)); return false; }
   const c = categoryOf(g);
   const seed = seedFrom(mode === 'daily' ? date + '|' + g.id : g.id + '|' + difficulty + '|' + Date.now() + '|' + Math.random());
-  const sub = mode === 'daily' ? (date === dateKey() ? 'sfida di oggi' : 'sfida del ' + shortDate(date)) + ' · normale' : 'allenamento · ' + levelWord[difficulty];
+  const sub = mode === 'daily' ? (date === dateKey() ? 'sfida di oggi' : 'sfida del ' + shortDate(date)) + ' · ' + levelWord(difficulty) : 'allenamento · ' + levelWord(difficulty);
   setPage('play', c.id, `<header class="play-head">
     <button type="button" class="word back" data-ink="ring" data-back="${esc(mode === 'daily' && date !== dateKey() ? 'calendar/' + date + '/day' : 'practice/' + g.id)}" aria-label="Torna indietro: esci dalla partita"><span class="word-t">‹ indietro</span></button>
     <div class="play-title"><b>${esc(g.title)}</b><i>${esc(sub)}</i></div>
@@ -246,8 +233,8 @@ function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
     checks++;checkLabel.hidden=false;refreshAssist();return true;
   }
   hintButton.addEventListener('click',()=>useHint());
-  const start = performance.now(); let completed = false, cleanup, active = true, resultTimer, feedbackTimer;
-  const interval = setInterval(() => { const t = app.querySelector('#timer-v'); if (t) t.textContent = fmt(Math.floor((performance.now() - start) / 1000)); }, 250);
+  let start = performance.now(), completed = false, cleanup, active = true, resultTimer, feedbackTimer;
+  const interval = setInterval(() => { const t = app.querySelector('#timer-v'); const v = fmt(Math.floor((performance.now() - start) / 1000)); if (t && t.textContent !== v) t.textContent = v; }, 250);
   function end(result) {
     if (completed || !active) return; completed = true; clearInterval(interval); refreshAssist();
     const errors = count(result?.errors), moves = Math.max(errors, count(result?.moves));
@@ -266,8 +253,19 @@ function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
     }
     if (settings.haptics && typeof globalThis.navigator?.vibrate === 'function' && ['correct', 'wrong', 'complete'].includes(kind)) { try { navigator.vibrate(kind === 'complete' ? [18, 45, 24] : kind === 'wrong' ? [12, 35, 12] : 10); } catch {} }
   }
-  try { cleanup = g.create(mount, { seed, mode, difficulty, category: c.id, complete: end, notify, feedback: gameFeedback, setHint: fn=>{hintAction=fn;refreshAssist();}, useHint, verify, remainingChecks:()=>MAX_CHECKS-checks, remainingHints:()=>maxHints-hints }); }
-  catch (e) { clearInterval(interval); if (mount) mount.textContent = 'Impossibile avviare il gioco. Riprova.'; console.error(e); }
+  function begin(game) {
+    if (!active) return;
+    mount?.replaceChildren?.();
+    start = performance.now(); // il tempo parte quando il gioco è davvero sulla lavagna
+    try { cleanup = game.create(mount, { seed, mode, difficulty, category: c.id, complete: end, notify, feedback: gameFeedback, setHint: fn=>{hintAction=fn;refreshAssist();}, useHint, verify, remainingChecks:()=>MAX_CHECKS-checks, remainingHints:()=>maxHints-hints }); }
+    catch (e) { clearInterval(interval); if (mount) mount.textContent = 'Impossibile avviare il gioco. Riprova.'; console.error(e); }
+  }
+  const module = loadedGame(g.id);
+  if (module) begin(module);
+  else loadGame(g.id).then(begin, e => {
+    if (!active) return; clearInterval(interval); console.warn('Gioco non caricato', e);
+    if (mount) mount.innerHTML = `<div class="empty"><p class="h2">Il gioco non si è caricato</p><p class="body">Controlla la connessione e riprova.</p><div class="row-words">${word('riprova', 'data-retry="1"')}</div></div>`;
+  });
   dispose = () => { active = false; clearInterval(interval); clearTimeout(resultTimer); clearTimeout(feedbackTimer); if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } } };
   return true;
 }
@@ -277,7 +275,7 @@ function renderResult(g, r) {
   const c = categoryOf(g), difficulty = Object.hasOwn(levels, r.difficulty) ? r.difficulty : 'normal';
   const related = getResults().filter(x => x.gameId === r.gameId && x.mode === r.mode && x.difficulty === difficulty && x.rulesVersion === r.rulesVersion && x.id !== r.id);
   const best = related.length ? Math.max(...related.map(x => x.score)) : null, record = best !== null && r.score > best;
-  const what = r.mode === 'daily' ? (r.date === dateKey() ? 'sfida di oggi segnata sul calendario' : `sfida di ${esc(longDate(r.date))}`) : `allenamento ${levelWord[difficulty]}`;
+  const what = r.mode === 'daily' ? (r.date === dateKey() ? 'sfida di oggi' : `sfida di ${esc(longDate(r.date))}`) + ' · ' + levelWord(difficulty) : `allenamento ${levelWord(difficulty)}`;
   const nums = [[r.score + ' pt', 'punteggio'], [fmt(r.time), 'tempo'], [count(r.moves), 'mosse'], [count(r.errors), count(r.errors) === 1 ? 'errore' : 'errori'], [pct(r.accuracy), 'correttezza'], [r.hints, 'indizi'], [r.checks, 'verifiche']]
     .map(([v, k]) => `<div><b>${esc(v)}</b>${k}</div>`).join('');
   return `${crumbs([{ t: c.title, r: 'category/' + c.id }, { t: g.title, r: 'practice/' + g.id }])}
@@ -346,7 +344,7 @@ function renderCalendar(requested, requestedView) {
       const r=records.get(g.id);
       return r
         ? `<li><button type="button" data-result="${esc(r.id)}" data-game="${g.id}" data-area="${c.id}"><span class="mk ok" aria-hidden="true">✓</span><span>${esc(g.title)}</span><span class="t">${fmt(r.time)} · ${pct(r.accuracy)}</span></button></li>`
-        : `<li><button type="button" data-play="${g.id}" data-mode="daily" data-date="${selected}" data-area="${c.id}"><span class="mk" aria-hidden="true">·</span><span>${esc(g.title)}</span><span class="t go">gioca</span></button></li>`;
+        : `<li><button type="button" data-play="${g.id}" data-mode="daily" data-date="${selected}" data-area="${c.id}"><span class="mk" aria-hidden="true">·</span><span>${esc(g.title)}</span><span class="t go">liv. ${levelNumber(dailyDifficulty(g.id, selected))} · gioca</span></button></li>`;
     }).join('');
     return `<section class="cal-category" data-area="${c.id}"><h3>${notebookIcon(c.id)}${esc(c.title)}</h3><ul>${items}</ul></section>`;
   }).join('');
@@ -365,7 +363,7 @@ function renderFavorites() {
   const list = getFavorites(), items = visibleCategories().flatMap(c=>c.games).filter(g => list.includes(g.id)), records = dailyMap();
   const rows = items.map(g => {
     const c = categoryOf(g), d = records.get(g.id);
-    return `<li><button type="button" class="fav-open" data-nav="practice/${g.id}">${icon(g, c.id)}<span class="fav-t"><b>${esc(g.title)}</b><span>${esc(c.title)} · ${d ? 'fatta oggi in ' + fmt(d.time) : 'sfida di oggi da fare'}</span></span></button><button type="button" class="heart small" data-favorite="${g.id}" data-ink="heart" aria-pressed="true" aria-label="Togli dai preferiti: ${esc(g.title)}"><svg aria-hidden="true" focusable="false"></svg></button></li>`;
+    return `<li><button type="button" class="fav-open" data-nav="practice/${g.id}">${icon(g, c.id)}<span class="fav-t"><b>${esc(g.title)}</b><span>${esc(c.title)} · ${d ? 'fatta oggi in ' + fmt(d.time) : 'sfida di oggi · livello ' + levelNumber(dailyDifficulty(g.id, dateKey()))}</span></span></button><button type="button" class="heart small" data-favorite="${g.id}" data-ink="heart" aria-pressed="true" aria-label="Togli dai preferiti: ${esc(g.title)}"><svg aria-hidden="true" focusable="false"></svg></button></li>`;
   }).join('');
   return `${crumbs([{ t: 'Preferiti' }])}${title('Preferiti', null, items.length ? `${plural(items.length, 'gioco', 'giochi')} col cuore` : list.length ? 'Nessun preferito in questa categoria' : 'i giochi col cuore')}
   ${items.length ? `<ul class="favs">${rows}</ul>` : `${emptyNote(list.length?'Nessun preferito in questa categoria':'Ancora nessun cuore', list.length?'Tocca tutte le categorie per vedere gli altri.':'Tocca il cuore nella pagina di un gioco per ritrovarlo qui.')}<div class="row-words">${word('scegli un gioco', 'data-nav="home"')}</div>`}`;
@@ -375,12 +373,12 @@ function renderFavorites() {
 function renderRanking() {
   const shown=visibleCategories(), available=shown.flatMap(c=>c.games);
   if(!available.some(g=>g.id===rankingGame)) rankingGame=available[0].id;
-  const rows = getRanking(rankingGame, rankingPeriod === 'today' ? dateKey() : rankingPeriod === 'picked' ? rankingDate : null, rankingMode, rankingDifficulty).slice();
+  const rows = getRanking(rankingGame, rankingPeriod === 'today' ? dateKey() : rankingPeriod === 'picked' ? rankingDate : null, rankingMode, rankingMode === 'daily' ? null : rankingDifficulty).slice();
   if (rankingOrder === 'accuracy') rows.sort((a,b)=>b.accuracy-a.accuracy||b.score-a.score);
   if (rankingOrder === 'speed') rows.sort((a, b) => a.time - b.time || b.accuracy - a.accuracy || a.errors - b.errors);
   const game = games.find(g => g.id === rankingGame) || games[0], c = categoryOf(game);
   const options = shown.map(cat => `<optgroup label="${esc(cat.title)}">${cat.games.map(g => `<option value="${g.id}" ${g.id === rankingGame ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</optgroup>`).join('');
-  const list = rows.length ? `<ol class="rank-list">${rows.slice(0, 100).map((r, i) => `<li><button type="button" class="rank-row" data-result="${esc(r.id)}" data-game="${rankingGame}"><span class="rank-n">${i + 1}°</span><span class="rank-d"><b>${esc(r.name)}</b><small>${esc(shortDate(r.date))} · ${plural(count(r.errors), 'errore', 'errori')}</small></span><span class="rank-s"><strong>${rankingOrder === 'speed' ? fmt(r.time) : rankingOrder==='accuracy'?pct(r.accuracy):r.score+' pt'}</strong><small>${rankingOrder === 'score' ? fmt(r.time)+' · '+pct(r.accuracy) : r.score+' pt'}</small></span></button></li>`).join('')}</ol>`
+  const list = rows.length ? `<ol class="rank-list">${rows.slice(0, 100).map((r, i) => `<li><button type="button" class="rank-row" data-result="${esc(r.id)}" data-game="${rankingGame}"><span class="rank-n">${i + 1}°</span><span class="rank-d"><b>${esc(r.name)}</b><small>${esc(shortDate(r.date))} · liv. ${levelNumber(r.difficulty)} · ${plural(count(r.errors), 'errore', 'errori')}</small></span><span class="rank-s"><strong>${rankingOrder === 'speed' ? fmt(r.time) : rankingOrder==='accuracy'?pct(r.accuracy):r.score+' pt'}</strong><small>${rankingOrder === 'score' ? fmt(r.time)+' · '+pct(r.accuracy) : r.score+' pt'}</small></span></button></li>`).join('')}</ol>`
     : `${emptyNote('Nessuna partita ancora', 'Completa un enigma per scrivere qui il tuo primo risultato.')}<div class="row-words">${word('gioca', `data-play="${game.id}" data-mode="${rankingMode}" data-difficulty="${rankingDifficulty}" data-date="${rankingPeriod === 'picked' ? rankingDate || dateKey() : dateKey()}"`)}</div>`;
   return `${crumbs([{ t: 'Classifica' }], false)}${title('Classifica', null, 'le tue partite, su questo dispositivo')}
   <div class="fields"><label class="field"><span>gioco</span><select id="rank-game">${options}</select></label></div>
@@ -388,11 +386,11 @@ function renderRanking() {
   <div class="fields">
 
     <label class="field"><span>periodo</span><select id="rank-period"><option value="today" ${rankingPeriod === 'today' ? 'selected' : ''}>oggi</option>${rankingDate && rankingDate !== dateKey() ? `<option value="picked" ${rankingPeriod === 'picked' ? 'selected' : ''}>${esc(longDate(rankingDate))}</option>` : ''}<option value="all" ${rankingPeriod === 'all' ? 'selected' : ''}>tutte le partite</option></select></label>
-    ${rankingMode === 'practice' ? `<label class="field"><span>livello</span><select id="rank-difficulty">${Object.entries(levels).map(([id, l]) => `<option value="${id}" ${id === rankingDifficulty ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+    ${rankingMode === 'practice' ? `<label class="field"><span>livello</span><select id="rank-difficulty">${Object.keys(levels).map(id => `<option value="${id}" ${id === rankingDifficulty ? 'selected' : ''}>${levelName(id)}</option>`).join('')}</select></label>` : ''}
   </div>
   <div class="row-words left" role="group" aria-label="Ordinamento">${word('punti', `data-box data-order="score" aria-pressed="${rankingOrder==='score'}"`, 'small')}${word('correttezza', `data-box data-order="accuracy" aria-pressed="${rankingOrder === 'accuracy'}"`, 'small')}${word('velocità', `data-box data-order="speed" aria-pressed="${rankingOrder === 'speed'}"`, 'small')}</div>
   ${rule('rk')}
-  <h2 class="h2" data-area="${c.id}">${esc(game.title)} <small>${levelWord[rankingDifficulty]} · ${plural(rows.length, 'risultato', 'risultati')}</small></h2>
+  <h2 class="h2" data-area="${c.id}">${esc(game.title)} <small>${(rankingMode === 'daily' ? 'sfide del giorno' : levelWord(rankingDifficulty))} · ${plural(rows.length, 'risultato', 'risultati')}</small></h2>
   ${list}<div class="row-words">${word('Torna al gioco',`data-nav="practice/${game.id}"`,'small')}${word('Statistiche',`data-nav="statistics/${game.id}"`,'small')}</div><p class="note">Classifiche globali: non ancora disponibili.</p>`;
 }
 
@@ -614,13 +612,13 @@ function viewTab(page, parts) {
   if (['practice', 'training', 'play', 'result'].includes(page)) { const g = games.find(x => x.id === parts[1]); return g ? categoryOf(g).id : ''; }
   return { calendar: 'calendar', favorites: 'preferiti', friends: 'friends', profile: 'profilo', settings: 'profilo', ranking: 'ranking', statistics: 'statistics', 'account-new': 'profilo' }[page] || '';
 }
-let renderToken = 0, introTimer = 0, pageTurnTimer = 0;
+let renderToken = 0, introTimer = 0, updateReady = false;
 function render(opts = {}) {
   dispose(); dispose = () => {};
+  if (updateReady && !(location.hash.slice(1) || 'home').startsWith('play/')) { updateReady = false; location.reload(); return; }
   const route = location.hash.slice(1) || 'home', parts = route.split('/');
   let page = parts[0];
   const oldRoute = previousRoute, changed = oldRoute !== route, animate = !opts.still && changed && !firstRender && motionAllowed() && canDraw();
-  const leaving = animate ? app.cloneNode?.(true) : null;
   if (page === 'index') { replaceRoute('home'); return; }
   else if (page === 'category') { const c = categories.find(x => x.id === parts[1]); if (c) setPage('category', c.id, renderCategory(c)); else page = 'home'; }
   else if (page === 'training') { const g=games.find(x=>x.id===parts[1]); if(g)setPage('training',categoryOf(g).id,renderTraining(g));else page='home'; }
@@ -653,34 +651,24 @@ function render(opts = {}) {
   markTab(viewTab(page, parts));
   bindPage(page);
   if (page === 'practice') fillWorld(parts[1]);
+  if (['practice', 'training'].includes(page)) loadGame(parts[1]).catch(() => {}); // pronto prima del tocco su «gioca»
   if ((page === 'profile' || page === 'account-new') && changed && !opts.still) { deleteOpen = false; clearOpen = false; refresh(); }
   const intro = page === 'home' && firstRender && motionAllowed() && canDraw();
   if (canDraw()) {
     app.scrollTop = opts.keepScroll ?? 0;
-    if (leaving) erasePage(leaving);
-    app.classList.toggle('static', !(animate || intro));
+    app.classList.remove('enter'); if (animate) { void app.offsetWidth; app.classList.add('enter'); }
+    const traced = intro || (animate && page === 'result'); // tratti animati solo all'apertura e alla vittoria: altrove la pagina è pronta subito
+    app.classList.toggle('static', !traced);
     app.classList.toggle('intro', intro);
-    if (intro) { clearTimeout(introTimer); introTimer = setTimeout(() => app.classList.remove('intro'), 1600); }
+    if (intro) { clearTimeout(introTimer); introTimer = setTimeout(() => { app.classList.remove('intro'); if (pageView === 'home') app.classList.add('static'); }, 1000); }
     const token = ++renderToken;
-    const draw = () => { if (token === renderToken) decorate(app, M, { animate: animate || intro, materials: MATERIALS }); };
-    (document.fonts?.ready || Promise.resolve()).then(() => requestAnimationFrame(() => requestAnimationFrame(draw)));
+    const draw = () => { if (token === renderToken) decorate(app, M, { animate: traced, materials: MATERIALS }); };
+    if (!document.fonts || document.fonts.status === 'loaded') requestAnimationFrame(draw);
+    else document.fonts.ready.then(() => requestAnimationFrame(draw));
   }
   if (!firstRender && changed && !opts.still) app.focus?.({ preventScroll: true });
   previousRoute = route; firstRender = false;
 }
-/** la pagina vecchia si gira (o la copertina si apre) sopra quella nuova */
-function erasePage(old) {
-  old.removeAttribute('id'); old.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  old.setAttribute('aria-hidden', 'true'); old.inert = true;
-  old.classList.remove('enter', 'back', 'intro', 'closing-cover');
-  old.classList.add('leave'); app.before(old);
-  app.classList.remove('enter'); void app.offsetWidth;
-  app.classList.add('enter');
-  setTimeout(() => old.remove(), 480);
-  clearTimeout(pageTurnTimer);
-  pageTurnTimer = setTimeout(() => app.classList.remove('enter'), 620);
-}
-
 function bindPage(page) {
   if (page === 'profile') {
     app.querySelector('#profile-form')?.addEventListener('submit', e => { e.preventDefault(); setProfile(app.querySelector('#profile-name').value); notify('Nome salvato'); rerender(); });
@@ -773,6 +761,7 @@ document.addEventListener('click', e => {
   const d = button.dataset;
   if (pageView === 'home' && app.classList?.contains?.('intro') && button.closest?.('#app')) { app.classList.remove('intro'); app.classList.add('static'); }
   if (d.back) { back(d.back); return; }
+  if (d.retry) { location.reload(); return; } // un import() fallito resta in memoria nel browser: serve ricaricare
   if (d.area && d.nav?.startsWith('category/') && button.classList?.contains?.('area-label')) { pickArea(d.area); return; }
   if (d.categoryFilter && hasCategoryStrip(pageView)) {
     if (d.categoryFilter === 'all' || categories.some(c => c.id === d.categoryFilter)) {
@@ -802,7 +791,7 @@ document.addEventListener('click', e => {
   if (d.play) {
     const mode = d.mode === 'practice' ? 'practice' : 'daily';
     if (mode === 'practice' && !d.difficulty) { go('training/' + d.play); return; }
-    const where = 'play/' + d.play + '/' + mode + '/' + (mode === 'daily' ? 'normal' : (Object.hasOwn(levels, d.difficulty) ? d.difficulty : 'normal')) + '/' + (mode === 'daily' ? playableDay(d.date) : dateKey());
+    const where = 'play/' + d.play + '/' + mode + '/' + (mode === 'daily' ? dailyDifficulty(d.play, playableDay(d.date)) : (Object.hasOwn(levels, d.difficulty) ? d.difficulty : 'normal')) + '/' + (mode === 'daily' ? playableDay(d.date) : dateKey());
     if (pageView === 'result' && mode === 'practice') replaceRoute(where); else go(where);
     return;
   }
@@ -822,7 +811,7 @@ function pickArea(id) {
   if (canDraw() && motionAllowed() && pageView === 'home') {
     app.querySelectorAll('.area-fill').forEach(f => f.classList.toggle('picked', f.dataset.area === id));
     app.classList.add('pick');
-    setTimeout(() => go('category/' + id), 260);
+    setTimeout(() => go('category/' + id), 70);
   } else go('category/' + id);
 }
 document.addEventListener('keydown', e => {
@@ -853,4 +842,11 @@ initSync({
   },
 });
 render();
-if ('serviceWorker' in (globalThis.navigator || {})) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline non disponibile', e));
+if ('serviceWorker' in (globalThis.navigator || {})) {
+  // Una versione nuova prende il posto della vecchia in silenzio: si ricarica al primo cambio di pagina, mai durante una partita.
+  const had = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener?.('controllerchange', () => { if (had) updateReady = true; });
+  const register = () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Offline non disponibile', e));
+  // dopo il primo disegno: il precaricamento offline non deve rubare rete e CPU all'apertura
+  if (document.readyState === 'complete') setTimeout(register, 800); else window.addEventListener('load', () => setTimeout(register, 800));
+}

@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 BASE, OUT = sys.argv[1].rstrip('/'), sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
 IDS = ['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico', 'somma', 'serie', 'frazioni',
-       'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto']
+       'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto', 'corone', 'eclissi', 'riquadri', 'scala', 'filo']
 errors, report = [], []
 TAP_MS = 150
 
@@ -18,7 +18,7 @@ TAP_MS = 150
 PLAN_JS = r"""async ([id, date]) => {
   const seedFrom = t => { let n = 2166136261; for (const c of t) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; };
   const m = await import('./games/' + id + '.js');
-  const P = (m.generatePuzzle || m.createPuzzle)(seedFrom(date + '|' + id), 'normal');
+  const P = (m.generatePuzzle || m.createPuzzle)(seedFrom(date + '|' + id), (await import('./scoring.js')).dailyDifficulty(id, date));
   const a = [], c = (s, i = 0) => a.push({ s, i }), w = ms => a.push({ wait: ms });
   switch (id) {
     case 'torri': for (const i of P.solution) c('.torri-cell', i); break;
@@ -39,6 +39,11 @@ PLAN_JS = r"""async ([id, date]) => {
     case 'lampo': for (const r of P) { c('.lampo-cell', r.target); w(600); } break;
     case 'anagrammi': P.rounds.forEach((r, ri) => { const used = new Set(); for (const ch of r.answer) { const i = r.letters.findIndex((v, i) => v === ch && !used.has(i)); used.add(i); c('.ana-tile', i); } if (ri < P.rounds.length - 1) { c('.ana-check'); w(500); } }); break;
     case 'lessico': P.rounds.forEach((r, ri) => { c('.lex-option', r.options.indexOf(r.answer)); if (ri < P.rounds.length - 1) { c('.lex-next'); w(300); } }); break;
+    case 'corone': for (const i of P.solution) { c('.cr-cell', i); c('.cr-cell', i); } break;
+    case 'eclissi': P.solution.forEach((v, i) => { if (!P.givens[i]) for (let k = 0; k < v; k++) c('.ec-cell', i); }); break;
+    case 'riquadri': for (const q of P.solution) { c('.rq-cell', q.r * P.size + q.c); c('.rq-cell', (q.r + q.h - 1) * P.size + q.c + q.w - 1); } break;
+    case 'scala': for (const r of P.rungs) { c('.sc-tile', r.at); c('.sc-key', r.keys.indexOf(r.letter)); w(150); } break;
+    case 'filo': P.rounds.forEach((r, ri) => { c('.fl-option', r.options.indexOf(r.answer)); if (ri < P.rounds.length - 1) c('.fl-more'); }); break;
     case 'alfabeto': P.rounds.forEach((r, ri) => { r.answer.forEach((x, i) => { c('.alf-option', r.options.indexOf(x)); c('.alf-slot', i); }); if (ri < P.rounds.length - 1) { c('.alf-next', 1); w(300); } }); break;
   }
   return a;
@@ -114,9 +119,9 @@ with sync_playwright() as p:
     for gid in IDS[8:]: win(pg, gid, today, "390")
     pg.wait_for_timeout(3500)
     rows = sql(pg, "SELECT game_id, difficulty, rules_version, scoring_version, hints, checks, score, accuracy, time FROM results ORDER BY rowid")
-    assert len(rows) == 17 and all(r['rules_version'] == 2 and r['scoring_version'] == 1 and r['score'] is not None for r in rows), rows
+    assert len(rows) == len(IDS) and all(r['rules_version'] == 2 and r['scoring_version'] == 1 and r['score'] is not None for r in rows), rows
     local = pg.evaluate("() => Object.fromEntries(JSON.parse(localStorage.getItem('brainboard:results:v1')).map(r => [r.gameId, r]))")
-    report.append("390: 17 results on the server (rules 2, scoring 1); server scores: " + ", ".join(f"{r['game_id']} {r['score']}" for r in rows))
+    report.append("390: 22 results on the server (rules 2, scoring 1); server scores: " + ", ".join(f"{r['game_id']} {r['score']}" for r in rows))
     for gid, path in [("home", "/#home"), ("category", "/#category/logica"), ("practice", "/#practice/sudoku"), ("training", "/#training/sudoku"),
                       ("calendar", "/#calendar"), ("statistics", "/#statistics"), ("ranking", "/#ranking"), ("settings", "/#settings"), ("friends", "/#friends")]:
         pg.goto(BASE + path); pg.wait_for_timeout(1300); check_layout(pg, "390 " + gid); shot(pg, f"390-{gid}")
@@ -128,17 +133,17 @@ with sync_playwright() as p:
     pg.goto(BASE + "/#profile"); pg.wait_for_timeout(2000)
     pg.locator('[data-account="login"]').click(); pg.wait_for_url("**/#profile", timeout=10000); pg.wait_for_timeout(3000)
     pulled = pg.evaluate("() => JSON.parse(localStorage.getItem('brainboard:results:v1') || '[]').length")
-    assert pulled == 17, pulled
+    assert pulled == len(IDS), pulled
     assert pg.locator('[data-account="guest-accept"]').count() == 0
-    report.append("360: same account on a new phone, 17 results pulled, no guest prompt (nothing local)")
+    report.append("360: same account on a new phone, 22 results pulled, no guest prompt (nothing local)")
     shot(pg, "360-profile-account")
     yesterday = pg.evaluate("() => { const d = new Date(); d.setDate(d.getDate() - 1); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); }")
     for gid in IDS: win(pg, gid, yesterday, "360")
     pg.wait_for_timeout(3500)
-    n = sql(pg, "SELECT COUNT(*) AS n FROM results")[0]['n']; assert n == 34, n
+    n = sql(pg, "SELECT COUNT(*) AS n FROM results")[0]['n']; assert n == 2 * len(IDS), n
     for gid, path in [("home", "/#home"), ("calendar", f"/#calendar/{yesterday}/day"), ("practice", "/#practice/eco"), ("statistics", "/#statistics"), ("settings", "/#settings")]:
         pg.goto(BASE + path); pg.wait_for_timeout(1300); check_layout(pg, "360 " + gid); shot(pg, f"360-{gid}")
-    report.append("360: 17 more wins (yesterday's challenges), 34 results on the server")
+    report.append("360: 22 more wins (yesterday's challenges), 44 results on the server")
     c.close(); b.close()
 
 print("\nERRORS:" if errors else "\nno console errors, no horizontal scroll, play pages fit")

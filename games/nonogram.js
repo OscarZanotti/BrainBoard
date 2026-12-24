@@ -229,9 +229,10 @@ export const game = {
       }
     }
     // tocco: alterna la casella; trascinando, tutte le caselle attraversate prendono lo stesso valore della prima
-    const toggleEmpty=i=>{strokeWrong=false;const r=Math.floor(i/N),c=i%N;set(i,grid[r][c]===2?0:2);};
+    let before=null;
+    const toggleEmpty=(i,second)=>{strokeWrong=false;const r=Math.floor(i/N),c=i%N;if(solved)return;if(second&&before){grid[r][c]=before.v;({moves,errors}=before);} /* doppio tocco: il primo non conta */set(i,grid[r][c]===2?0:2);};
     const off = dualPointerCells(sq,g,{
-      primary: i => { strokeWrong=false;const r=Math.floor(i/N),c=i%N;target=grid[r][c]===mode?0:mode;set(i,target); },
+      primary: i => { strokeWrong=false;const r=Math.floor(i/N),c=i%N;before={v:grid[r][c],moves,errors};target=grid[r][c]===mode?0:mode;set(i,target); },
       alternate:toggleEmpty,
       move:i=>set(i,target)
     });

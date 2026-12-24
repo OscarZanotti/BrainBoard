@@ -1,4 +1,4 @@
-// Vignette dei 17 giochi per le cartelline (dal prototipo approvato prototypes/d-matita/icons.js).
+// Vignette dei 22 giochi per le cartelline (dal prototipo approvato prototypes/d-matita/icons.js).
 import { el, ink, raw, Pen } from './pencil.js';
 
 function txt(g, x, y, s, size = 13, extra = {}) {
@@ -35,5 +35,12 @@ export function icon(g, id, m, col) {
     case 'anagrammi': ['R', 'O', 'A'].forEach((t, i) => { I(p.rect(6 + i * 18, 20, 15, 18, { passes: 1 })); txt(g, 13.5 + i * 18, 34, t, 12); }); C(p.arrow(14, 46, 50, 46, { head: 5, bend: -.3 })); break;
     case 'lessico': txt(g, 32, 18, 'mela', 10); txt(g, 32, 32, 'pera', 10); txt(g, 32, 46, 'sasso', 10); C(p.circle(32, 42, 17, 8, { passes: 1 })); C(p.line(18, 44, 46, 41, { passes: 1 })); break;
     case 'alfabeto': txt(g, 16, 30, 'A', 16); txt(g, 50, 46, 'Z', 16); C(p.arrow(22, 30, 44, 42, { head: 5, bend: .3 })); txt(g, 22, 52, 'b c', 9); break;
+    case 'corone': I(p.rect(8, 8, 48, 48, { passes: 1, w: .8 }), { opacity: .5 }); fillR([[15, 46], [12, 24], [24, 34], [32, 17], [40, 34], [52, 24], [49, 46]]);
+      for (const [a, b, c, d] of [[15, 46, 12, 24], [12, 24, 24, 34], [24, 34, 32, 17], [32, 17, 40, 34], [40, 34, 52, 24], [52, 24, 49, 46], [49, 46, 15, 46]]) I(p.line(a, b, c, d, { passes: 1, j: .4 })); break;
+    case 'eclissi': C(p.circle(23, 26, 11, 11, { passes: 1 })); fillR([[15, 19], [31, 19], [31, 33], [15, 33]]); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; C(p.line(23 + Math.cos(a) * 14, 26 + Math.sin(a) * 14, 23 + Math.cos(a) * 18, 26 + Math.sin(a) * 18, { passes: 1, w: .8 })); }
+      I(p.curve([[47, 32], [37, 37], [36, 49], [47, 56], [43, 44], [47, 32]], { passes: 1, per: 4 })); break;
+    case 'riquadri': I(p.rect(9, 9, 46, 46, { passes: 1 })); I(p.line(37, 9, 37, 38, { passes: 1 })); I(p.line(9, 38, 55, 38, { passes: 1 })); fillR([[11, 11], [35, 11], [35, 36], [11, 36]]); txt(g, 23, 29, '6', 15); txt(g, 46, 28, '3', 13); txt(g, 32, 52, '5', 12); break;
+    case 'scala': I(p.line(19, 7, 14, 58, { passes: 1 })); I(p.line(45, 7, 50, 58, { passes: 1 })); [16, 29, 42, 54].forEach((y, i) => (i === 1 ? C : I)(p.line(17 - i, y, 47 + i, y, { passes: 1, w: i === 1 ? 1.6 : 1 }))); break;
+    case 'filo': C(p.curve([[6, 20], [18, 34], [30, 18], [38, 40], [48, 26], [58, 44]], { per: 5 })); [[18, 34], [30, 18], [38, 40], [48, 26]].forEach(([x, y]) => { I(p.circle(x, y, 4, 4, { passes: 1 })); }); break;
   }
 }

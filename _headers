@@ -1,0 +1,12 @@
+# Cloudflare Workers Static Assets: intestazioni di cache (lette al deploy, non pubblicate come pagina).
+# I font non cambiano mai con lo stesso nome: restano un anno nel telefono. Se un font cambia, cambiargli nome.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/icon-*
+  Cache-Control: public, max-age=604800
+# Codice e stili: si riusa la copia locale solo dopo aver chiesto se è cambiata (304). Dalla seconda visita risponde il service worker.
+/sw.js
+  Cache-Control: no-cache
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

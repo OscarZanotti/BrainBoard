@@ -1,22 +1,12 @@
 @font-face{font-family:'BrainBoard Chalk Nanum';src:url(../fonts/chalk-nanum.woff2) format('woff2');font-weight:400 900;font-display:swap}
-@font-face{font-family:'BrainBoard Chalk Script';src:url(../fonts/chalk-script-700.woff2) format('woff2');font-weight:600 900;font-display:swap}
-@font-face{font-family:'BrainBoard Chalk Print';src:url(../fonts/chalk-print-400.woff2) format('woff2');font-weight:400 500;font-display:swap}
+/* solo i segni che mancano nel font principale (‹ › « » − ½ e lettere straniere): pochi KB, scaricato solo se servono */
+@font-face{font-family:'BrainBoard Chalk Extra';src:url(../fonts/chalk-extra.woff2) format('woff2');font-weight:400 900;font-display:swap;unicode-range:U+AB,U+BB,U+BD,U+C5,U+C7,U+E3,U+E5,U+E7,U+F4,U+F6,U+FC,U+2039,U+203A,U+2212}
 /* Base condivisa del quaderno: font, tracciatura dei tratti, componenti del kit dei giochi.
    Le variabili di carta, inchiostro e aree le imposta applyMaterial() (ui/materials.js).
    I giochi aggiungono il loro CSS con css('<id>', ...) prefissato dalla classe del gioco. */
-@font-face{font-family:'Kalam';src:url(../fonts/kalam-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'Kalam';src:url(../fonts/kalam-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
-@font-face{font-family:'Reenie Beanie';src:url(../fonts/reenie-beanie-latin-400-normal.woff2) format('woff2');font-display:swap}
-@font-face{font-family:'Klee One';src:url(../fonts/klee-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'Klee One';src:url(../fonts/klee-one-latin-600-normal.woff2) format('woff2');font-weight:600 700;font-display:swap}
-@font-face{font-family:'Caveat';src:url(../fonts/caveat-latin-500-normal.woff2) format('woff2');font-weight:400 500;font-display:swap}
-@font-face{font-family:'Caveat';src:url(../fonts/caveat-latin-700-normal.woff2) format('woff2');font-weight:600 700;font-display:swap}
-@font-face{font-family:'Shadows Into Light Two';src:url(../fonts/shadows-into-light-two-latin-400-normal.woff2) format('woff2');font-display:swap}
-@font-face{font-family:'Nanum Pen Script';src:url(../fonts/nanum-pen-script-latin-400-normal.woff2) format('woff2');font-display:swap}
-@font-face{font-family:'Patrick Hand';src:url(../fonts/patrick-hand-latin-400-normal.woff2) format('woff2');font-display:swap}
 
 :root{--paper:#fbfbf7;--paper-edge:#e9e9e2;--ink:#3b3d43;--ink-soft:#666a72;--faint:rgba(59,61,67,.33);--red:#b9412f;
---f-title:'Kalam',cursive;--f-note:'Reenie Beanie',cursive;--f-body:'Klee One',cursive;--f-num:'Klee One',cursive;
+--f-title:'BrainBoard Chalk Nanum','BrainBoard Chalk Extra',cursive;--f-note:var(--f-title);--f-body:var(--f-title);--f-num:var(--f-title);
 --title-w:700;--num-w:600;--title-k:1;--note-k:1.35;--num-k:1;--a:var(--ink);--ai:var(--ink)}
 [data-area=logica]{--a:var(--a-logica);--ai:var(--ai-logica)}
 [data-area=visuale]{--a:var(--a-visuale);--ai:var(--ai-visuale)}
@@ -27,7 +17,7 @@
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* tracciatura dei tratti */
-.trace{stroke-dasharray:1 1;stroke-dashoffset:1;animation:trace var(--t,.5s) var(--d,0s) cubic-bezier(.45,.1,.35,1) both}
+.trace{stroke-dasharray:1 1;stroke-dashoffset:1;animation:trace calc(var(--t,.5s)*var(--tk,1)) calc(var(--d,0s)*var(--tk,1)) cubic-bezier(.45,.1,.35,1) both}
 @keyframes trace{0%{stroke-dashoffset:1;visibility:hidden}1%{visibility:visible}100%{stroke-dashoffset:0;visibility:visible}}
 .fade{animation:fadein .5s var(--d,0s) ease-out both}
 @keyframes fadein{from{opacity:0}}

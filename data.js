@@ -88,8 +88,22 @@ function normalizeSettings(raw) {
   };
 }
 
+// Lettura già normalizzata, tenuta in memoria finché il testo salvato non cambia (anche da un'altra scheda):
+// con mesi di partite rileggere e ricalcolare tutto a ogni pagina è il lavoro più pesante della shell.
+const parsed = new Map();
+function cached(key, build) {
+  let raw;
+  try { raw = memoryOnly.has(key) ? memory.get(key) : globalThis.localStorage?.getItem(key) ?? memory.get(key); } catch { raw = memory.get(key); }
+  const hit = parsed.get(key);
+  if (hit && hit.raw === raw) return hit.value;
+  const value = build();
+  parsed.set(key, {raw, value});
+  return value;
+}
+
 export function getSettings() {
-  return normalizeSettings(read(SETTINGS_KEY, null));
+  const s = cached(SETTINGS_KEY, () => normalizeSettings(read(SETTINGS_KEY, null)));
+  return {...s, favorites: [...s.favorites]};
 }
 export function setSettings(patch, options = {}) {
   const settings = normalizeSettings({...getSettings(), ...(patch && typeof patch === 'object' ? patch : {})});
@@ -170,8 +184,10 @@ function normalizeResult(item) {
 }
 
 export function getResults() {
-  const items = read(RESULTS_KEY, []);
-  return Array.isArray(items) ? items.map(normalizeResult).filter(Boolean) : [];
+  return cached(RESULTS_KEY, () => {
+    const items = read(RESULTS_KEY, []);
+    return Array.isArray(items) ? items.map(normalizeResult).filter(Boolean) : [];
+  }).slice();
 }
 
 export function saveResult(result) {
@@ -203,7 +219,7 @@ export function mergeResults(incoming) {
     if (!raw || typeof raw.id !== 'string') continue;
     const known = byId.get(raw.id);
     if (known) {
-      if ((raw.mode === 'daily' || raw.mode === 'practice') && known.mode !== raw.mode) { known.mode = raw.mode; updated++; }
+      if ((raw.mode === 'daily' || raw.mode === 'practice') && known.mode !== raw.mode) { const next = {...known, mode: raw.mode}; items[items.indexOf(known)] = next; byId.set(next.id, next); updated++; }
       continue;
     }
     const entry = normalizeResult({...raw, name});

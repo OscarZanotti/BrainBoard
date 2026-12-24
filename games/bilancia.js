@@ -189,14 +189,14 @@ function create(container, ctx) {
   addCss('bilancia', STYLE+`
   .bip{max-width:760px;height:auto}
   .bip .pp-board{display:block;flex:0 0 auto;aspect-ratio:auto;max-height:none;min-height:0;container-type:normal}
-  .bip .scale-layout{width:100%;display:flex;flex-direction:column;gap:10px;margin:0 auto}
-  .bip .scale-clues{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,45%),1fr));gap:5px 12px;color:var(--ink-soft)}
-  .bip .scale-clue{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;text-align:center;min-width:0;font-size:clamp(13px,1.9vmin,17px)}
-  .bip .scale-clue-picture{width:100%;max-width:185px;aspect-ratio:150/82;overflow:visible}
-  .bip .scale-clue-label{line-height:1.25}
-  .bip .scale-section-title{margin:2px 0;font:calc(21px*var(--note-k))/1.1 var(--f-note);color:var(--ink);text-align:center}
+  .bip .scale-layout{width:100%;display:flex;flex-direction:column;gap:6px;margin:0 auto}
+  .bip .scale-clues{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,30%),1fr));gap:4px 8px;color:var(--ink-soft)}
+  .bip .scale-clue{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;text-align:center;min-width:0;font-size:16px}
+  .bip .scale-clue-picture{width:100%;max-width:150px;aspect-ratio:150/82;overflow:visible}
+  .bip .scale-clue-label{line-height:1.02}
+  .bip .scale-section-title{margin:2px 0;font:20px/1 var(--f-note);color:var(--ink);text-align:center}
 
-  .bip .scale-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,45%),1fr));gap:8px;justify-items:center}
+  .bip .scale-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,30%),1fr));gap:6px;justify-items:center}
   .bip .scale-card{position:relative;width:100%;max-width:230px;aspect-ratio:140/116;border:1px dashed #e6ebd240;border-radius:4px}
   .bip .scale-card>svg{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
   .bip .scale-card .scale-place{position:absolute;z-index:1;left:26.43%;top:43.1%;transform:translate(-50%,-50%);width:clamp(44px,6vmin,60px);height:clamp(44px,6vmin,60px);display:grid;place-items:center;font-size:clamp(24px,4.7vmin,39px);border:1px dashed var(--a);border-radius:5px;background:#1a332e;color:var(--ai);transition:top .28s}
@@ -208,12 +208,14 @@ function create(container, ctx) {
   .bip .scale-glyph{display:block;width:85%;height:85%;pointer-events:none}
   .bip .scale-token[aria-pressed=true],.bip .scale-place[aria-pressed=true]{outline:2px solid #f3cc81;outline-offset:-3px}
   .bip .scale-token.used{opacity:.5}
+  .bip .scale-dock{display:flex;flex-direction:column;gap:4px;position:sticky;bottom:0;z-index:3;padding:5px 0 2px;background:#1e3833}
+  .bip .scale-tools .word.big{min-height:46px;padding:4px 22px}
   .bip .scale-tools{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
   `);
   const puzzle=createPuzzle(ctx.seed,ctx.difficulty),size=puzzle.solution.length;
   const order=Array(size).fill(null),buttons=[],cards=[];
   let chosen=null,done=false,moves=0,errors=0;
-  const p=paper(container,{cls:'bip bil-root',category:'logica',aspect:1.55,note:'Dagli indizi deduci il peso relativo. Scegli una forma e tocca un piatto. Le posizioni condivise si aggiornano insieme. Premi Verifica: tutte le bilance devono salire di 45° verso destra.'});
+  const p=paper(container,{cls:'bip bil-root',category:'logica',aspect:1.55,note:'Dagli indizi deduci i pesi. Metti le forme dalla più pesante alla più leggera: scegli una forma, poi un piatto.'});
   const layout=h('div','scale-layout'),clues=h('ul','scale-clues',null,{'aria-label':'Indizi della bilancia'});
   layout.append(h('h2','scale-section-title','Indizi'));
   puzzle.clues.forEach((c,k)=>{
@@ -253,7 +255,7 @@ function create(container, ctx) {
     paintToken(b,i);b.addEventListener('click',()=>{if(!done){chosen=chosen===i?null:i;render();}});bank.append(b);return b;
   });
   const tools=h('div','scale-tools'),check=wordButton('Verifica','bil-check',{cls:'big'}),reset=wordButton('Svuota','bil-reset',{cls:'small'});
-  tools.append(check,reset);p.tools.append(bank,tools);
+  tools.append(check,reset);p.tools.append(bank,tools);p.tools.classList.add('scale-dock');
   function drawBeam(svg,success,i){
     if(!canDraw())return;svg.replaceChildren();
     const pen=new Pen(material().pen,'scale'+i),y=70,d=success?33:0;

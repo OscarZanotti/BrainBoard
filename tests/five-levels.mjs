@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {DIFFICULTIES,scoreResult} from '../scoring.js';
+import {dailyDifficulty,DAILY_LEVELS_FROM,levelName,levelNumber} from '../scoring.js';
 import {checkResult} from '../worker/validate.js'; // v0.6: il validatore vero del Worker (demo-progress.js rimosso)
-const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto'];
+const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto','corone','eclissi','riquadri','scala','filo'];
 const modules=Object.fromEntries(await Promise.all(ids.map(async id=>[id,await import('../games/'+id+'.js')])));
 for(const id of ids)for(const d of DIFFICULTIES)for(let seed=0;seed<30;seed++){
   const m=modules[id],gen=m.generatePuzzle||m.createPuzzle,p=gen(seed,d);
@@ -23,8 +24,21 @@ for(const id of ids)for(const d of DIFFICULTIES)for(let seed=0;seed<30;seed++){
     case 'lampo':assert(m.isSolved(p,p.map(r=>r.target)));break;
     case 'anagrammi':p.rounds.forEach(r=>assert(m.isSolved(r,r.answer)));break;
     case 'lessico':p.rounds.forEach(r=>assert(m.isSolved(r,r.answer)));break;
+    case 'corone':assert.equal(m.countSolutions(p.zones),1);assert(m.isSolved(new Set(p.solution),p.zones));assert.equal(new Set(p.zones).size,p.size);assert.equal(p.size,5+DIFFICULTIES.indexOf(d));break;
+    case 'eclissi':assert.equal(m.countSolutions(p),1);assert(m.isSolved(p.solution,p));assert(p.givens.every((v,i)=>!v||v===p.solution[i]));break;
+    case 'riquadri':assert.equal(m.countSolutions(p),1);assert(m.isSolved(p.solution,p));break;
+    case 'scala':p.rungs.forEach((r,i)=>{assert(m.isSolved(r.from,r.answer,r.answer));assert(r.keys.includes(r.letter));assert.equal(new Set(r.keys).size,r.keys.length);assert.equal(r.from,i?p.rungs[i-1].answer:p.start);});assert.equal(new Set([p.start,...p.rungs.map(r=>r.answer)]).size,p.rungs.length+1);break;
+    case 'filo':p.rounds.forEach(r=>{assert(r.options.includes(r.answer));assert.equal(new Set(r.options).size,r.options.length);assert.equal(r.words.length,5);assert(m.isSolved(r,r.answer));});break;
     case 'alfabeto':p.rounds.forEach(r=>assert(m.isSolved(r,m.sortWords(r.options))));break;
   }
+}
+// Livello del giorno: deterministico, da 1 a 5, ben distribuito; prima della v0.7 l'archivio resta «normale».
+assert.deepEqual(DIFFICULTIES.map(levelNumber),[1,2,3,4,5]);assert.equal(levelName('expert'),'5 · Esperto');
+{
+ const seen=Object.fromEntries(DIFFICULTIES.map(d=>[d,0])), day=n=>new Date(Date.UTC(2026,11,24+n)).toISOString().slice(0,10);
+ for(const id of ids)for(let n=0;n<200;n++){const d=dailyDifficulty(id,day(n));assert.equal(d,dailyDifficulty(id,day(n)));seen[d]++;}
+ for(const d of DIFFICULTIES)assert(seen[d]>ids.length*200*.17&&seen[d]<ids.length*200*.23,'level spread '+JSON.stringify(seen));
+ for(const id of ids)assert.equal(dailyDifficulty(id,'2026-12-23'),'normal');assert.equal(DAILY_LEVELS_FROM,'2026-12-24');
 }
 const r={gameId:'torri',difficulty:'normal',accuracy:100,time:30,errors:0,checks:0,hints:0};
 const score=x=>scoreResult({...r,...x}).score;
@@ -33,4 +47,7 @@ const valid={...r,id:'example',date:'2026-12-21',mode:'practice',difficulty:'exp
 const now=new Date('2026-12-21T16:00:00Z'), ok=checkResult({...valid,rulesVersion:2},now);
 assert(ok.ok);assert.equal(ok.row.hints,2);assert.equal(ok.row.score,scoreResult(valid).score);
 assert.equal(checkResult({...valid,rulesVersion:2,hints:4},now).reason,'assists');assert.equal(checkResult({...valid,rulesVersion:2,checks:6},now).reason,'assists');
-console.log('PASS: 2550 generated puzzles across 17 games and 5 levels; scoring and sync validation.');
+const later=new Date('2027-01-10T12:00:00Z');
+for(const id of ids){const date='2027-01-05',level=dailyDifficulty(id,date),base={...valid,gameId:id,date,mode:'daily',rulesVersion:2,time:200,hints:0,createdAt:'2027-01-05T10:00:00Z'};
+ for(const d of DIFFICULTIES)assert.equal(checkResult({...base,difficulty:d},later).ok,d===level||d==='normal',id+' '+d);}
+console.log('PASS: 3300 generated puzzles across 22 games and 5 levels; scoring and sync validation.');

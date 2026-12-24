@@ -10,36 +10,38 @@ export const AREAS = [
   { id: 'parole', name: 'Parole', lobe: 'area di Broca' },
 ];
 
+const CHALK_FONT = "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Extra'";
 export const MATERIALS = {
   chalk: {
     id: 'chalk', name: 'Ardesia verde', tool: 'Gessetti e cancellino in feltro',
     paper: '#19322e', paperEdge: '#132723', ink: '#f1ead6', inkSoft: '#c4cdbd', faint: 'rgba(230,235,215,.25)', red: '#f6a0a1',
-    grain: .105, fill: 'hatch',
+    grain: .62, fill: 'hatch',
     pen: { width: 2.0, jitter: .92, bow: .011, bowMax: 3, over: 2.4, under: .8, passes: 2, seg: 12, second: .37, hook: .65, smudge: true },
     area: { logica: '#9dc7f2', visuale: '#91d9ba', numeri: '#f3cc81', memoria: '#c9b0ee', parole: '#efacbd' },
     areaInk: { logica: '#b4d8ff', visuale: '#a5e5c7', numeri: '#ffde9e', memoria: '#d9c6fb', parole: '#ffc0d0' },
     tabs: { calendario: '#e5cda3', preferiti: '#efacbd', profilo: '#bad2c6' },
-    fonts: { title: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Script'", note: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Print'", body: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Print'", num: "'BrainBoard Chalk Nanum', 'BrainBoard Chalk Script'" },
+    fonts: { title: CHALK_FONT, note: CHALK_FONT, body: CHALK_FONT, num: CHALK_FONT },
     titleW: 400, numW: 400, titleScale: 1.17, noteScale: 1.18, numScale: 1.16,
   },
 };
 
 let grainCache = {}, clipN = 0;
-function grainURL(m) { // grana statica generata una volta (canvas), niente filtri animati
+/** Grana del gesso: una piastrella PNG generata una sola volta. I granelli hanno il colore dell'ardesia, quindi sulla
+ *  lavagna quasi non si vedono ma "mangiano" i tratti di gesso che coprono. Sostituisce il filtro SVG feTurbulence
+ *  della v0.6, ricalcolato dal telefono a ogni ridisegno (oltre metà del tempo di disegno della pagina). */
+function grainURL(m) {
   if (grainCache[m.id]) return grainCache[m.id];
-  const c = document.createElement('canvas'); c.width = c.height = 192;
-  const x = c.getContext('2d'), img = x.createImageData(192, 192), r = new Pen(m.pen, 'grain' + m.id);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = r.r();
-    const light = v > 0.86; // granelli chiari che "rompono" la grafite
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = light ? 255 : 40;
-    img.data[i + 3] = light ? 245 * (v - 0.86) * 5 * .8 : (v < .10 ? 100 * (.10 - v) / .10 : 0);
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'), img = x.createImageData(N, N), d = img.data, r = new Pen(m.pen, 'grain' + m.id);
+  const a = new Float32Array(N * N); for (let i = 0; i < a.length; i++) a[i] = r.r();
+  const at = (u, v) => a[((v + N) % N) * N + (u + N) % N];
+  for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) {
+    // media con i vicini: granelli irregolari di 1–3 px, non rumore da televisore
+    const n = at(u, v) * .4 + (at(u + 1, v) + at(u - 1, v) + at(u, v + 1) + at(u, v - 1)) * .15, i = (v * N + u) * 4;
+    d[i] = 31; d[i + 1] = 56; d[i + 2] = 50;
+    d[i + 3] = n > .56 ? Math.min(225, (n - .56) * 2600) : 0;
   }
   x.putImageData(img, 0, 0);
-  if (m.id === 'avorio') { // fibre della carta
-    x.globalAlpha = 0.07; x.strokeStyle = '#5a4630';
-    for (let k = 0; k < 40; k++) { x.beginPath(); const a = r.r() * 192, b = r.r() * 192; x.moveTo(a, b); x.quadraticCurveTo(a + r.r() * 20 - 10, b + r.r() * 20 - 10, a + r.r() * 30 - 15, b + r.r() * 30 - 15); x.stroke(); }
-  }
   return grainCache[m.id] = c.toDataURL();
 }
 

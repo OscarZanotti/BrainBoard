@@ -8,7 +8,10 @@ import { areaFill } from './materials.js';
 import { drawBrain, geometry } from './shell-brain.js';
 import { icon } from './shell-icons.js';
 
-const box = node => { const r = node.getBoundingClientRect(); return { w: Math.max(1, Math.round(r.width)), h: Math.max(1, Math.round(r.height)) }; };
+// misure lette tutte insieme prima di disegnare: alternare letture e scritture obbliga il browser a rifare il layout ogni volta
+const sizes = new Map();
+const box = node => { const known = sizes.get(node); if (known) return known; return measure(node); };
+const measure = node => { const r = node.getBoundingClientRect(); return { w: Math.max(1, Math.round(r.width)), h: Math.max(1, Math.round(r.height)) }; };
 /** svg sovrapposto a un elemento HTML (sostituisce quello disegnato prima) */
 function overlay(node, cls = '') {
   node.querySelector(':scope > svg.ink-auto')?.remove();
@@ -29,6 +32,7 @@ function own(svg, measure = true) {
 const areaColor = id => id ? `var(--a-${id})` : 'var(--a)';
 const areaInk = id => id ? `var(--ai-${id})` : 'var(--ai)';
 
+let brainNodes = null;
 const DRAW = {
   // parola cerchiata (o riquadrata) usata come pulsante
   ring(b, M, T) {
@@ -165,18 +169,13 @@ const DRAW = {
     raw(s, sp.hatch([[0, h * .38], [w, h * .3], [w, h * .7], [0, h * .74]], { angle: -4, gap: 2.6, zigzag: true, inset: -1 }), { w: 1.1, opacity: .8, trace: T(1.1, .3) });
   },
   brain(stage, M, T) {
-    const svg = stage.querySelector('svg.brain'); svg.replaceChildren();
-    const pen = new Pen(M.pen, 'copertina' + M.id), animate = !!T(0, 1);
+    const svg = stage.querySelector('svg.brain'), animate = !!T(0, 1);
+    // il cervello è sempre uguale: si disegna una volta e poi si riusano gli stessi nodi
+    if (brainNodes) { svg.replaceChildren(...brainNodes); svg.querySelectorAll('.picked').forEach(n => n.classList.remove('picked')); return; }
+    svg.replaceChildren();
+    const pen = new Pen(M.pen, 'copertina' + M.id);
     const bg = el('g', { transform: 'translate(10 76) scale(.95)' }, svg);
     const br = drawBrain(bg, M, { trace: animate });
-    if (animate) {
-      const outline = bg.querySelector('.brain-lines path.trace');
-      if (outline) {
-        const nib = el('g', {class:'chalk-nib', 'aria-hidden':'true'}, bg);
-        el('rect', {x:0,y:-4,width:22,height:8,rx:2,fill:'#f1ead6',stroke:'#c0b9a2','stroke-width':.5,transform:'rotate(-35)'}, nib);
-        el('animateMotion', {path:outline.getAttribute('d'), dur:'.75s', rotate:'auto', fill:'freeze'}, nib);
-      }
-    }
     Object.values(br.fills).forEach(f => f.classList.add('on'));
     Object.values(br.fills).forEach((f, k) => f.querySelectorAll('.trace,.fade').forEach(q => q.style.setProperty('--d', (.75 + k * .1) + 's')));
     const LBL = { logica: [62, 24, 104, 110], numeri: [196, 18, 232, 92], visuale: [338, 30, 344, 140], parole: [58, 414, 76, 206], memoria: [200, 418, 196, 236] };
@@ -185,13 +184,14 @@ const DRAW = {
       const t = [10 + tx * .95, 76 + ty * .95], sy = ly < 100 ? ly + (id === 'visuale' ? 40 : 24) : ly - 24;
       ink(arrows, pen.arrow(lx + (t[0] > lx ? 8 : -8) * (id === 'visuale' ? 0 : 1), sy, t[0], t[1], { head: 6, bend: k % 2 ? .18 : -.18 }), { opacity: .8, trace: T(1 + k * .06, .3) });
     });
+    brainNodes = [...svg.childNodes];
   },
   boxes(svg, M, T) {
     svg.replaceChildren(); const n = Number(svg.dataset.n) || 0, total = Number(svg.dataset.total) || 17, pen = new Pen(M.pen, 'caselle');
     for (let i = 0; i < total; i++) {
-      const x = 2 + (i % 9) * 17.5, y = i < 9 ? 1 : 20;
-      ink(svg, pen.rect(x, y, 11, 11, { passes: 1, w: .7 }), { opacity: .6 });
-      if (i < n) ink(svg, pen.cross(x + 5.5, y + 5.5, 5.5), { color: 'var(--ink)', trace: T(1.15 + i * .05, .12) });
+      const cols = Math.ceil(total / 2), step = 158 / cols, q = Math.min(11, step - 5), x = 1 + (i % cols) * step, y = i < cols ? 1 : 17;
+      ink(svg, pen.rect(x, y, q, q, { passes: 1, w: .7 }), { opacity: .6 });
+      if (i < n) ink(svg, pen.cross(x + q / 2, y + q / 2, q / 2), { color: 'var(--ink)', trace: T(1.15 + i * .05, .12) });
     }
   },
   tally(svg, M, T) {
@@ -248,16 +248,21 @@ const DRAW = {
   },
 };
 
+const MEASURED = new Set(['ring', 'box', 'title', 'chalkcard', 'folder', 'table', 'chalkgrid', 'label', 'struck', 'tab', 'frame']);
+
 /**
  * Disegna tutti gli elementi [data-ink] dentro root.
  * animate: tracciatura dei tratti (solo al primo disegno di una pagina, mai ai ridisegni).
  */
 export function decorate(root, M, { animate = false, materials = {} } = {}) {
   const T = animate ? (delay, dur) => ({ delay, dur }) : () => undefined;
+  sizes.clear();
   const nodes = root.matches?.('[data-ink]') ? [root, ...root.querySelectorAll('[data-ink]')] : [...root.querySelectorAll('[data-ink]')];
+  for (const n of nodes) if (MEASURED.has(n.dataset.ink)) sizes.set(n, measure(n));
   for (const n of nodes) {
     const fn = DRAW[n.dataset.ink];
     if (!fn || !n.isConnected) continue;
     try { fn(n, M, T, materials); } catch (e) { console.warn('Disegno non riuscito:', n.dataset.ink, e); }
   }
+  sizes.clear();
 }

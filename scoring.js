@@ -3,12 +3,25 @@
 // Non protegge da risultati inventati (serve la validazione completa, roadmap): solo plausibilità.
 export const DIFFICULTIES = Object.freeze(['beginner','easy','normal','hard','expert']);
 export const LEVELS = Object.freeze({beginner:'Principiante',easy:'Facile',normal:'Normale',hard:'Difficile',expert:'Esperto'});
+// Livelli numerati da 1 a 5; gli id testuali restano quelli salvati nei risultati.
+export const levelNumber = id => DIFFICULTIES.indexOf(id) + 1 || 3;
+export const levelName = id => levelNumber(id) + ' · ' + (LEVELS[id] || LEVELS.normal);
+// Sfida del giorno: un livello da 1 a 5 a caso ma uguale per tutti, ricavato da data e gioco.
+// Prima di DAILY_LEVELS_FROM le sfide restano «normali», così l'archivio non cambia.
+export const DAILY_LEVELS_FROM = '2026-12-24';
+export function dailyDifficulty(gameId, date) {
+  if (typeof date !== 'string' || date < DAILY_LEVELS_FROM) return 'normal';
+  let n = 2166136261;
+  for (const c of 'livello|' + gameId + '|' + date) n = Math.imul(n ^ c.charCodeAt(0), 16777619);
+  n ^= n >>> 15; n = Math.imul(n, 0x2c1b3c6d); n ^= n >>> 12; n = Math.imul(n, 0x297a2d39); n ^= n >>> 15;
+  return DIFFICULTIES[(n >>> 0) % 5];
+}
 export const MAX_CHECKS = 5;
 // Versione delle regole di gioco: 1 = fino al quaderno v0.4, 2 = Chalk Edition (nuove regole, 5 livelli).
 export const RULES_VERSION = 2;
 export const SCORING_VERSION = 1;
 const LEVEL_FACTOR = [.65,.8,1,1.35,1.65];
-const BASE_SECONDS = Object.freeze({torri:35,orbita:100,circuito:65,bilancia:70,sentiero:65,nonogram:100,mosaico:80,sudoku:100,somma:100,serie:100,frazioni:100,eco:70,duo:90,lampo:65,anagrammi:100,lessico:90,alfabeto:110});
+const BASE_SECONDS = Object.freeze({torri:35,orbita:100,circuito:65,bilancia:70,sentiero:65,nonogram:100,mosaico:80,sudoku:100,somma:100,serie:100,frazioni:100,eco:70,duo:90,lampo:65,anagrammi:100,lessico:90,alfabeto:110,corone:110,eclissi:100,riquadri:80,scala:90,filo:60});
 export const HINT_LIMITS = Object.freeze(Object.fromEntries(Object.keys(BASE_SECONDS).map(id=>[id,['eco','mosaico','lampo','duo'].includes(id)?2:3])));
 export function hintLimit(id){return HINT_LIMITS[id]??3;}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(v))?Number(v):min));
