@@ -769,3 +769,14 @@ body,.body{font-size:21px;line-height:1.28}
 .folder:active,.word:active:not(:disabled),.bookmark:active,.tab:active{opacity:.7}
 /* telefoni bassi (es. 360×640): meno aria nell'intestazione della partita, più spazio al gioco */
 @media(max-height:700px){.view-play .pp{gap:5px}.view-play .pp-note{font-size:18px}.view-play .play-assist{min-height:30px}.view-play .assist-button{min-height:32px;padding:1px 12px}}
+
+/* v0.8 — punteggio in diretta sotto il timer */
+.play-meters{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.live-score{position:relative;font:var(--num-w) calc(16px*var(--num-k))/1 var(--f-num);color:var(--ai);font-variant-numeric:tabular-nums;white-space:nowrap}
+.score-pop{position:absolute;right:calc(100% + 6px);top:0;color:#ffb4a2;opacity:0;pointer-events:none}
+.score-pop.show{opacity:1;animation:score-pop .3s ease-out}
+@keyframes score-pop{from{transform:translateY(6px);opacity:0}}
+[data-motion=reduced] .score-pop.show{animation:none}
+@media(prefers-reduced-motion:reduce){.score-pop.show{animation:none}}
+.clean-badge{margin:2px 0;font:var(--title-w) calc(22px*var(--title-k))/1.1 var(--f-title);color:var(--ai)}
+.clean-mark{color:var(--ai)}

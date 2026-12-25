@@ -36,7 +36,7 @@ function gameRow(g) {
   return `<article class="analytics-game">
     <div class="analytics-game-name"><button class="analytics-game-link" type="button" data-nav="practice/${escape(g.id)}">${escape(g.title)} ›</button><small>${g.completed ? g.completed + ' ' + plural(g.completed,'partita','partite') : 'Non ancora giocato'}</small></div>
     <div class="analytics-game-values">
-      ${metric(g.completed?number(g.bestScore):'—', 'Record punti')}
+      ${metric(number(g.bestScore), 'Record punti')}
       ${metric(time(g.averageTime), 'Tempo medio')}
       ${metric(time(g.bestTime), 'Record')}
       ${metric(pct(g.averageAccuracy), 'Correttezza')}
@@ -59,7 +59,7 @@ function historyEntry(r, title) {
   const challengeDate = r.mode === 'daily' && r.date !== actualDate ? ' · Sfida del ' + shortDate(r.date) : '';
   return `<li class="analytics-history-entry">
     <div><strong>${escape(title)}</strong><small>${escape(shortDate(actualDate) + ' · ' + modeLabel[r.mode] + ' · ' + difficultyLabel[r.difficulty] + challengeDate)}</small></div>
-    <div class="analytics-history-numbers"><strong>${r.score} pt</strong><span>${time(r.time)} · ${pct(r.accuracy)}</span></div>
+    <div class="analytics-history-numbers"><strong>${r.clean ? '<span role="img" aria-label="senza aiuti">★</span> ' : ''}${r.score} pt</strong><span>${time(r.time)} · ${pct(r.accuracy)}</span></div>
   </li>`;
 }
 
@@ -73,7 +73,7 @@ export function renderAnalytics(categories, options = {}) {
     <div class="analytics-summary">
       ${metric(number(summary.completed),'Partite completate')}
       ${metric(number(summary.averageScore),'Punti medi')}
-      ${metric(summary.completed?number(summary.bestScore):'—','Record punti')}
+      ${metric(number(summary.bestScore),'Record punti')}
       ${metric(pct(summary.averageAccuracy),'Correttezza media')}
       ${metric(time(summary.averageTime),'Tempo medio')}
       ${metric(number(summary.averageErrors),'Errori medi')}
@@ -95,6 +95,6 @@ export function renderAnalytics(categories, options = {}) {
       <h2>Partite recenti</h2>
       ${recent.length ? `<ul class="analytics-history">${recent.map(r => historyEntry(r,titles.get(r.gameId)||r.gameId)).join('')}</ul>` : '<p class="analytics-empty">Nessuna partita nel periodo selezionato.</p>'}
     </section>
-    <p class="analytics-caption">Le statistiche sono salvate su questo dispositivo. La serie attiva si riferisce ai giorni effettivi in cui hai completato una sfida giornaliera, anche giocando quelle in archivio.</p>
+    <p class="analytics-caption">Punti medi e record contano solo le partite con il punteggio attuale. Le statistiche sono salvate su questo dispositivo. La serie attiva si riferisce ai giorni effettivi in cui hai completato una sfida giornaliera, anche giocando quelle in archivio.</p>
   </section>`;
 }

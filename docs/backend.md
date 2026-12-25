@@ -1,5 +1,7 @@
 # BrainBoard — account, database e privacy (v0.5, aggiornato per la v0.6 Chalk + account)
 
+**Aggiornamento v0.8 (25/12/2026):** migrazione `0004_countdown_scoring.sql` (punteggio 2, `hints` 0–999, `score` 0–1100), da applicare dopo la 0003. Provata solo su SQLite locale, non su D1 vero.
+
 **Aggiornamento v0.6 (21/12/2026, branch `feature/chalk-account`):** lo stesso backend serve la Chalk Edition. Novità: migrazione `0003_chalk_scoring.sql` (5 livelli, indizi, verifiche, versioni delle regole e del punteggio, punteggio calcolato dal server), validazione e plausibilità dei nuovi campi, punteggio ricalcolato con `scoring.js` (lo stesso modulo della PWA), statistiche per Paese solo sulle regole attuali, export `brainboard-export-v2`, domanda nella PWA prima di caricare le partite giocate senza account. Tutto testato con D1 e Google finti (anche nel browser, `dev/local-api.mjs`); **ancora non attivo**.
 
 **Stato (21/12/2026):** progetto approvato dal proprietario il 21/12/2026 (login con Google, nome utente, salvataggio su server, conformità UE). **Implementato e testato sul branch `feature/account`; non attivo in produzione** finché il proprietario non esegue i passi di "Attivazione" (§9) e unisce il branch su `main`.

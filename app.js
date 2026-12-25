@@ -2,7 +2,7 @@
 // Router su location.hash (route invariate dalla v0.3), markup in stringhe con escaping e delega degli
 // eventi; il disegno a matita è un passaggio successivo (ui/shell-draw.js) che non serve alla logica.
 import { CATALOG, loadGame, loadedGame } from './games/catalog.js';
-import { clearDeviceData, getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults, RULES_VERSION } from './data.js';
+import { clearDeviceData, getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults, isCurrent } from './data.js';
 import { renderAnalytics } from './stats.js';
 import { initAudio, updateAudio, feedback } from './audio.js';
 import { MATERIALS, applyMaterial } from './ui/materials.js';
@@ -10,7 +10,7 @@ import { setMaterial, canDraw } from './ui/kit.js';
 import { decorate } from './ui/shell-draw.js';
 import { notebookIcon } from './ui/notebook-icons.js';
 import { initChalkboard, resetDrawing, wipeBoard } from './ui/chalkboard.js';
-import {LEVELS as levels, levelName, levelNumber, dailyDifficulty, hintLimit, MAX_CHECKS} from './scoring.js';
+import {LEVELS as levels, levelName, levelNumber, dailyDifficulty, nextHintCost, scoreCosts, MAX_CHECKS, MIN_SCORE, SILENT_ERRORS, START_SCORE} from './scoring.js';
 import { dateKey, parseDay, playableDay, normalizeView, weekStart, addDays, monthDays, monthOffset, calendarStep, calendarRoute } from './calendar.js';
 import { initSync, account, refresh, acceptGuest, declineGuest, login, register, changeUsername, logout, deleteAccount, acceptTerms, setCountry, countryStats, exportUrl, USERNAME_RE } from './sync.js';
 import { countryName, countryOptions } from './ui/countries.js';
@@ -25,7 +25,7 @@ const categories = [
 const games = categories.flatMap(c => c.games);
 const categoryOf = g => categories.find(c => c.games.includes(g));
 const levelWord = id => 'livello ' + levelNumber(id);
-const VERSION = 'v0.7';
+const VERSION = 'v0.8';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabsEl = $('#tabs'), bookmarksEl = $('#bookmarks'), toastEl = $('#toast'), book = $('#book');
@@ -169,8 +169,8 @@ function gameStats(g, results) {
     const r = daily.find(x => x.date === dateKey(day));
     return r ? Math.round(r.time * 10) / 10 : null;
   });
-  // i record per livello confrontano solo partite con le regole attuali (Chalk); le precedenti restano nello storico
-  const byLevel = Object.keys(levels).map(k => ({ k, ...summarizeResults(mine.filter(r => r.mode === 'practice' && r.difficulty === k && r.rulesVersion === RULES_VERSION)) }));
+  // i record per livello confrontano solo partite con regole e punteggio attuali; le precedenti restano nello storico
+  const byLevel = Object.keys(levels).map(k => ({ k, ...summarizeResults(mine.filter(r => r.mode === 'practice' && r.difficulty === k && isCurrent(r))) }));
   return { all, daily: d, last, byLevel };
 }
 function renderPractice(g) {
@@ -198,7 +198,7 @@ function renderTraining(g) {
   ${title('Allenamento',c.id,esc(g.title))}
   <div class="training-levels">${Object.keys(levels).map(k=>{
     const row=st.byLevel.find(l=>l.k===k);
-    return `<div class="training-level" data-area="${c.id}">${pips(k)}${word(levelName(k),`data-box data-play="${g.id}" data-mode="practice" data-difficulty="${k}"`,'big')}<span>${row.completed?plural(row.completed,'partita','partite')+' · record '+row.bestScore+' pt':'Mai giocato'}</span></div>`;
+    return `<div class="training-level" data-area="${c.id}">${pips(k)}${word(levelName(k),`data-box data-play="${g.id}" data-mode="practice" data-difficulty="${k}"`,'big')}<span>${row.completed?plural(row.completed,'partita','partite')+' · record '+row.bestScore+' pt':'Nessun record ancora'}</span></div>`;
   }).join('')}</div>
   <div class="row-words">${word('Torna al gioco',`data-nav="practice/${g.id}"`)}${word('Statistiche',`data-nav="statistics/${g.id}"`)}</div>`;
 }
@@ -215,37 +215,62 @@ function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
   setPage('play', c.id, `<header class="play-head">
     <button type="button" class="word back" data-ink="ring" data-back="${esc(mode === 'daily' && date !== dateKey() ? 'calendar/' + date + '/day' : 'practice/' + g.id)}" aria-label="Torna indietro: esci dalla partita"><span class="word-t">‹ indietro</span></button>
     <div class="play-title"><b>${esc(g.title)}</b><i>${esc(sub)}</i></div>
-    <div class="timer" id="timer" role="timer" aria-label="Tempo trascorso"><svg data-ink="clock" viewBox="0 0 20 20" aria-hidden="true" focusable="false"></svg><span id="timer-v">0:00</span></div>
+    <div class="play-meters"><div class="timer" id="timer" role="timer" aria-label="Tempo trascorso"><svg data-ink="clock" viewBox="0 0 20 20" aria-hidden="true" focusable="false"></svg><span id="timer-v">0:00</span></div><div class="live-score"><span id="score-pop" class="score-pop" aria-hidden="true"></span><span id="score-v">${START_SCORE} pt</span></div></div>
   </header>
-  <div class="play-assist"><button id="game-hint" type="button" class="assist-button" disabled>Indizio · ${hintLimit(g.id)}/${hintLimit(g.id)}</button><span id="game-checks" hidden>Verifiche · 0/${MAX_CHECKS}</span></div>
+  <div class="play-assist"><button id="game-hint" type="button" class="assist-button" disabled>Indizio · −${nextHintCost(0)}</button><span id="game-checks" hidden>Verifiche · 0/${MAX_CHECKS}</span></div>
   <div id="game-mount" class="play-mount" data-area="${c.id}" data-audio-variant="${g.id}"></div>`);
   const mount = app.querySelector('#game-mount');
   const hintButton=app.querySelector('#game-hint'), checkLabel=app.querySelector('#game-checks');
-  let hints=0, checks=0, hintAction=null;
-  const maxHints=hintLimit(g.id);
-  function refreshAssist(){hintButton.textContent='Indizio · '+(maxHints-hints)+'/'+maxHints;hintButton.disabled=completed||!hintAction||hints>=maxHints;checkLabel.textContent='Verifiche · '+checks+'/'+MAX_CHECKS;}
+  const scoreLabel=app.querySelector('#score-v'), popLabel=app.querySelector('#score-pop');
+  let hints=0, checks=0, seenErrors=0, hintAction=null, hintAt=-1e9, popTimer;
+  // Punteggio in diretta: stessa formula del risultato. Gli errori dei giochi «silenziosi» si aggiungono solo alla fine.
+  function refreshScore(){
+    const text=scoreCosts({gameId:g.id,difficulty,time:elapsed(),hints,checks,errors:seenErrors}).live+' pt';
+    if(scoreLabel&&scoreLabel.textContent!==text)scoreLabel.textContent=text;
+  }
+  const spent=()=>{const x=scoreCosts({gameId:g.id,difficulty,time:0,hints,checks,errors:seenErrors});return x.hintCost+x.checkCost+x.errorCost;};
+  function charge(change){ // applica il cambio e mostra i punti persi accanto al punteggio
+    const before=spent();change();const lost=spent()-before;refreshScore();
+    if(lost<=0||!popLabel)return;
+    clearTimeout(popTimer);popLabel.classList.remove('show');void popLabel.offsetWidth;
+    popLabel.textContent='−'+lost;popLabel.classList.add('show');
+    popTimer=setTimeout(()=>popLabel.classList.remove('show'),1200);
+  }
+  const mistake=()=>{if(active&&!completed)charge(()=>{seenErrors++;});};
+  function refreshAssist(){const cost=nextHintCost(hints);hintButton.textContent='Indizio · −'+cost;hintButton.setAttribute('aria-label','Usa un indizio: costa '+cost+' punti');hintButton.disabled=completed||!hintAction;checkLabel.textContent='Verifiche · '+checks+'/'+MAX_CHECKS;}
   function useHint(action=hintAction){
-    if(completed||!active||hints>=maxHints||typeof action!=='function')return false;
-    hints++;if(action()===false){hints--;refreshAssist();return false;}refreshAssist();return true;
+    if(completed||!active||typeof action!=='function'||performance.now()-hintAt<500)return false; // un doppio tocco non paga due volte
+    let used=true;
+    charge(()=>{hints++;if(action()===false){hints--;used=false;}});
+    if(used)hintAt=performance.now();
+    refreshAssist();return used;
   }
   function verify(){
     if(completed||!active||checks>=MAX_CHECKS){notify('Hai esaurito le 5 verifiche.');return false;}
-    checks++;checkLabel.hidden=false;refreshAssist();return true;
+    charge(()=>{checks++;});checkLabel.hidden=false;refreshAssist();return true;
   }
   hintButton.addEventListener('click',()=>useHint());
-  let start = performance.now(), completed = false, cleanup, active = true, resultTimer, feedbackTimer;
-  const interval = setInterval(() => { const t = app.querySelector('#timer-v'); const v = fmt(Math.floor((performance.now() - start) / 1000)); if (t && t.textContent !== v) t.textContent = v; }, 250);
+  // Cronometro: si ferma quando l'app va in secondo piano (telefonata, cambio app, schermo bloccato).
+  let played = 0, runningFrom = null, completed = false, cleanup, active = true, resultTimer, feedbackTimer;
+  function elapsed() { return (played + (runningFrom === null ? 0 : performance.now() - runningFrom)) / 1000; }
+  function pauseClock() { if (runningFrom !== null) { played += performance.now() - runningFrom; runningFrom = null; } }
+  function resumeClock() { if (started && active && !completed && runningFrom === null && !document.hidden) runningFrom = performance.now(); }
+  let started = false;
+  const onVisibility = () => document.hidden ? pauseClock() : resumeClock();
+  document.addEventListener('visibilitychange', onVisibility);
+  const interval = setInterval(() => { const t = app.querySelector('#timer-v'); const v = fmt(Math.floor(elapsed())); if (t && t.textContent !== v) t.textContent = v; if (!completed) refreshScore(); }, 250);
   function end(result) {
-    if (completed || !active) return; completed = true; clearInterval(interval); refreshAssist();
+    if (completed || !active) return; pauseClock(); completed = true; clearInterval(interval); refreshAssist();
     const errors = count(result?.errors), moves = Math.max(errors, count(result?.moves));
     const finalMode = mode === 'daily' && dailyResult(g.id, date) ? 'practice' : mode;
-    const record = saveResult({ gameId: g.id, date, mode: finalMode, difficulty, time: Math.max(.1, (performance.now() - start) / 1000), moves, errors, hints, checks, scoringVersion:1, accuracy: moves ? Math.max(0, Math.round((moves - errors) * 100 / moves)) : errors ? 0 : 100 });
+    const record = saveResult({ gameId: g.id, date, mode: finalMode, difficulty, time: Math.max(.1, elapsed()), moves, errors, hints, checks, accuracy: moves ? Math.max(0, Math.round((moves - errors) * 100 / moves)) : errors ? 0 : 100 });
     gameFeedback('complete');
     mount?.classList?.add('game-completed');
     resultTimer = setTimeout(() => { if (active) replaceRoute('result/' + g.id + '/' + encodeURIComponent(record.id)); }, motionAllowed() ? Math.min(1800, Math.max(520, Number(result?.holdMs)||0)) : 40);
   }
   function gameFeedback(kind) {
     feedback(kind, g.id);
+    if (kind === 'wrong' && !SILENT_ERRORS.includes(g.id)) mistake();
     const settings = getSettings();
     if (mount && ['correct', 'wrong'].includes(kind) && motionAllowed() && canDraw()) {
       clearTimeout(feedbackTimer); mount.removeAttribute('data-feedback'); void mount.offsetWidth; mount.setAttribute('data-feedback', kind);
@@ -256,8 +281,8 @@ function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
   function begin(game) {
     if (!active) return;
     mount?.replaceChildren?.();
-    start = performance.now(); // il tempo parte quando il gioco è davvero sulla lavagna
-    try { cleanup = game.create(mount, { seed, mode, difficulty, category: c.id, complete: end, notify, feedback: gameFeedback, setHint: fn=>{hintAction=fn;refreshAssist();}, useHint, verify, remainingChecks:()=>MAX_CHECKS-checks, remainingHints:()=>maxHints-hints }); }
+    started = true; played = 0; runningFrom = null; resumeClock(); // il tempo parte quando il gioco è davvero sulla lavagna
+    try { cleanup = game.create(mount, { seed, mode, difficulty, category: c.id, complete: end, notify, feedback: gameFeedback, setHint: fn=>{hintAction=fn;refreshAssist();}, useHint, verify, remainingChecks:()=>MAX_CHECKS-checks, remainingHints:()=>Infinity, mistake }); }
     catch (e) { clearInterval(interval); if (mount) mount.textContent = 'Impossibile avviare il gioco. Riprova.'; console.error(e); }
   }
   const module = loadedGame(g.id);
@@ -266,14 +291,22 @@ function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
     if (!active) return; clearInterval(interval); console.warn('Gioco non caricato', e);
     if (mount) mount.innerHTML = `<div class="empty"><p class="h2">Il gioco non si è caricato</p><p class="body">Controlla la connessione e riprova.</p><div class="row-words">${word('riprova', 'data-retry="1"')}</div></div>`;
   });
-  dispose = () => { active = false; clearInterval(interval); clearTimeout(resultTimer); clearTimeout(feedbackTimer); if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } } };
+  dispose = () => { active = false; document.removeEventListener?.('visibilitychange', onVisibility); clearTimeout(popTimer); clearInterval(interval); clearTimeout(resultTimer); clearTimeout(feedbackTimer); if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } } };
   return true;
 }
 
 /* ---------------- risultato (vittoria) ---------------- */
+const cleanMark = r => r.clean ? '<span class="clean-mark" role="img" aria-label="senza aiuti">★</span> ' : '';
+function scoreBreakdown(r) {
+  if (r.scoringVersion !== 2) return `Precisione ${r.precision} · velocità ${r.speed} · bonus +${r.bonus} · penalità −${r.penalty} (punteggio precedente)`;
+  const parts = [[r.timeCost, 'tempo'], [r.hintCost, 'indizi'], [r.errorCost, 'errori'], [r.checkCost, 'verifiche']].filter(([n]) => n > 0).map(([n, k]) => `${k} −${n}`);
+  if (r.score - r.bonus === MIN_SCORE) parts.push('minimo garantito ' + MIN_SCORE);
+  if (r.bonus) parts.push('senza aiuti +' + r.bonus);
+  return [START_SCORE, ...parts].join(' · ');
+}
 function renderResult(g, r) {
   const c = categoryOf(g), difficulty = Object.hasOwn(levels, r.difficulty) ? r.difficulty : 'normal';
-  const related = getResults().filter(x => x.gameId === r.gameId && x.mode === r.mode && x.difficulty === difficulty && x.rulesVersion === r.rulesVersion && x.id !== r.id);
+  const related = getResults().filter(x => x.gameId === r.gameId && x.mode === r.mode && x.difficulty === difficulty && x.rulesVersion === r.rulesVersion && x.scoringVersion === r.scoringVersion && x.id !== r.id);
   const best = related.length ? Math.max(...related.map(x => x.score)) : null, record = best !== null && r.score > best;
   const what = r.mode === 'daily' ? (r.date === dateKey() ? 'sfida di oggi' : `sfida di ${esc(longDate(r.date))}`) + ' · ' + levelWord(difficulty) : `allenamento ${levelWord(difficulty)}`;
   const nums = [[r.score + ' pt', 'punteggio'], [fmt(r.time), 'tempo'], [count(r.moves), 'mosse'], [count(r.errors), count(r.errors) === 1 ? 'errore' : 'errori'], [pct(r.accuracy), 'correttezza'], [r.hints, 'indizi'], [r.checks, 'verifiche']]
@@ -285,8 +318,9 @@ function renderResult(g, r) {
       <p class="fatto">${record ? 'Record!' : 'Fatto!'}</p>
       <p class="win-game">${esc(g.title)}</p>
       <p class="psub">${what}</p>
+      ${r.clean ? '<p class="clean-badge">★ Senza aiuti</p>' : ''}
       <div class="nums">${nums}</div>
-      <p class="caption">Precisione ${r.precision} · velocità ${r.speed} · bonus +${r.bonus} · penalità −${r.penalty}</p>
+      <p class="caption">${scoreBreakdown(r)}</p>
       ${best !== null ? `<p class="caption">${record ? 'Nuovo record! Precedente: ' + best + ' pt' : 'Il tuo record: ' + best + ' pt'}</p>` : ''}
       <div class="row-words">${word(r.mode === 'daily' ? 'allenati' : 'ancora', `data-play="${g.id}" data-mode="practice" data-difficulty="${difficulty}"`)}${word('alla pagina', `data-nav="practice/${g.id}"`)}</div>
       <button type="button" class="linkish" data-rank="${g.id}" data-rank-mode="${r.mode === 'daily' ? 'daily' : 'practice'}" data-rank-difficulty="${difficulty}" data-rank-date="${esc(r.date)}">vedi la classifica personale</button>
@@ -378,7 +412,7 @@ function renderRanking() {
   if (rankingOrder === 'speed') rows.sort((a, b) => a.time - b.time || b.accuracy - a.accuracy || a.errors - b.errors);
   const game = games.find(g => g.id === rankingGame) || games[0], c = categoryOf(game);
   const options = shown.map(cat => `<optgroup label="${esc(cat.title)}">${cat.games.map(g => `<option value="${g.id}" ${g.id === rankingGame ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</optgroup>`).join('');
-  const list = rows.length ? `<ol class="rank-list">${rows.slice(0, 100).map((r, i) => `<li><button type="button" class="rank-row" data-result="${esc(r.id)}" data-game="${rankingGame}"><span class="rank-n">${i + 1}°</span><span class="rank-d"><b>${esc(r.name)}</b><small>${esc(shortDate(r.date))} · liv. ${levelNumber(r.difficulty)} · ${plural(count(r.errors), 'errore', 'errori')}</small></span><span class="rank-s"><strong>${rankingOrder === 'speed' ? fmt(r.time) : rankingOrder==='accuracy'?pct(r.accuracy):r.score+' pt'}</strong><small>${rankingOrder === 'score' ? fmt(r.time)+' · '+pct(r.accuracy) : r.score+' pt'}</small></span></button></li>`).join('')}</ol>`
+  const list = rows.length ? `<ol class="rank-list">${rows.slice(0, 100).map((r, i) => `<li><button type="button" class="rank-row" data-result="${esc(r.id)}" data-game="${rankingGame}"><span class="rank-n">${i + 1}°</span><span class="rank-d"><b>${esc(r.name)}</b><small>${esc(shortDate(r.date))} · liv. ${levelNumber(r.difficulty)} · ${plural(count(r.errors), 'errore', 'errori')}</small></span><span class="rank-s"><strong>${cleanMark(r)}${rankingOrder === 'speed' ? fmt(r.time) : rankingOrder==='accuracy'?pct(r.accuracy):r.score+' pt'}</strong><small>${rankingOrder === 'score' ? fmt(r.time)+' · '+pct(r.accuracy) : r.score+' pt'}</small></span></button></li>`).join('')}</ol>`
     : `${emptyNote('Nessuna partita ancora', 'Completa un enigma per scrivere qui il tuo primo risultato.')}<div class="row-words">${word('gioca', `data-play="${game.id}" data-mode="${rankingMode}" data-difficulty="${rankingDifficulty}" data-date="${rankingPeriod === 'picked' ? rankingDate || dateKey() : dateKey()}"`)}</div>`;
   return `${crumbs([{ t: 'Classifica' }], false)}${title('Classifica', null, 'le tue partite, su questo dispositivo')}
   <div class="fields"><label class="field"><span>gioco</span><select id="rank-game">${options}</select></label></div>

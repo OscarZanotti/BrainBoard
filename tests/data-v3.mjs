@@ -140,12 +140,21 @@ assert.match(renderAnalytics(categories,{mode:'practice',difficulty:'easy',now})
 const record = saveResult({gameId:'eco',date:'2026-01-03',mode:'practice',difficulty:'easy',time:15,moves:4,errors:1});
 assert.equal(record.difficulty,'easy');
 assert.equal(record.accuracy,75);
-assert.deepEqual([record.rulesVersion, record.scoringVersion], [2,1], 'new results use the current rules and scoring');
+assert.deepEqual([record.rulesVersion, record.scoringVersion], [2,2], 'new results use the current rules and scoring');
 const expert = saveResult({gameId:'eco',date:'2026-01-03',mode:'practice',difficulty:'expert',time:60,moves:10,errors:0,hints:9,checks:-3,score:5000});
-assert.deepEqual([expert.difficulty, expert.hints, expert.checks], ['expert', 2, 0], 'five levels; hints and checks clamped');
+assert.deepEqual([expert.difficulty, expert.hints, expert.checks], ['expert', 9, 0], 'five levels; hints and checks clamped');
 const {scoreResult} = await import('../scoring.js');
 assert.equal(expert.score, scoreResult(expert).score, 'score is always recomputed, never read from the record');
 assert.equal(getRanking('eco',null,'practice','easy')[0].id,record.id);
+{ // punteggio precedente: conservato con la sua formula, ma fuori da record e classifica
+  const kept = JSON.parse(storage.get('brainboard:results:v1'));
+  storage.set('brainboard:results:v1', JSON.stringify([...kept, {gameId:'duo',date:'2026-01-03',mode:'practice',difficulty:'easy',time:20,moves:4,errors:0,scoringVersion:1,rulesVersion:2,id:'v1'}]));
+  const old = getResults().find(r => r.id === 'v1');
+  assert.deepEqual([old.scoringVersion, old.precision, old.clean], [1, 500, undefined]);
+  assert.equal(getRanking('duo',null,'practice','easy').length, 0);
+  assert.equal(getAnalytics([{id:'m',title:'M',games:[{id:'duo',title:'Duo'}]}],{now}).summary.bestScore, null);
+  storage.set('brainboard:results:v1', JSON.stringify(kept));
+}
 assert.equal(getResults()[0].id,'old');
 assert.equal(saveResult({gameId:'eco',date:'2026-01-03',moves:0,errors:1}).accuracy,0);
 assert.throws(() => saveResult({gameId:'<invalid>', time:10}),TypeError);

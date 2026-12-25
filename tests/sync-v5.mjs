@@ -90,7 +90,7 @@ await A.syncNow();
 assert.equal(A.account().guestOffer, 0);
 assert.deepEqual(serverResults('alice').map(r => r.id).sort(), [a1.id, a2.id, a3.id].sort(), 'accepted: every guest result uploaded');
 assert.equal(syncState().queue.length, 0);
-for (const r of serverResults('alice')) assert.deepEqual([r.rules_version, r.scoring_version], [2, 1], 'Chalk fields uploaded');
+for (const r of serverResults('alice')) assert.deepEqual([r.rules_version, r.scoring_version], [2, 2], 'Chalk fields uploaded');
 let server = JSON.parse(DB.rows("SELECT settings FROM users WHERE username = 'alice'")[0].settings);
 assert.equal(server.material, 'chalk'); assert.equal(server.volume, .4); assert.deepEqual(server.favorites, ['lampo'], 'unknown favorites filtered before upload');
 assert.equal(data.getResults().length, 3, 'no duplicates after pulling our own results back');

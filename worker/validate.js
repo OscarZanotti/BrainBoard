@@ -1,7 +1,7 @@
 // Validazione stretta di tutto ciò che arriva dal client.
 import { HttpError } from './http.js';
 import { COUNTRY_CODES } from './countries.js';
-import { DIFFICULTIES, MAX_CHECKS, RULES_VERSION, dailyDifficulty, hintLimit, minPlausibleSeconds, scoreResult } from '../scoring.js';
+import { DIFFICULTIES, MAX_CHECKS, MAX_HINTS, RULES_VERSION, dailyDifficulty, hintLimit, minPlausibleSeconds, scoreResult } from '../scoring.js';
 
 export const GAME_IDS = Object.freeze(['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico',
   'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto',
@@ -70,12 +70,12 @@ export function checkResult(item, now = new Date()) {
   const scoringVersion = item.scoringVersion === undefined ? 0 : item.scoringVersion;
   const hints = item.hints === undefined ? 0 : item.hints, checks = item.checks === undefined ? 0 : item.checks;
   if (rulesVersion !== 1 && rulesVersion !== RULES_VERSION) return bad('rulesVersion');
-  if (scoringVersion !== 0 && scoringVersion !== 1) return bad('scoringVersion');
+  if (![0, 1, 2].includes(scoringVersion) || (scoringVersion === 2 && rulesVersion !== RULES_VERSION)) return bad('scoringVersion');
   if (!DIFFICULTIES.includes(item.difficulty)) return bad('difficulty');
   if (rulesVersion === 1 && !['easy', 'normal', 'hard'].includes(item.difficulty)) return bad('difficulty'); // i livelli nuovi esistono solo con le regole Chalk
   // v0.7: la sfida ha il livello del giorno; 'normal' resta valido per le partite giocate con una versione precedente
   if (item.mode === 'daily' && item.difficulty !== 'normal' && (rulesVersion === 1 || item.difficulty !== dailyDifficulty(item.gameId, item.date))) return bad('difficulty');
-  if (!isInt(hints, 0, hintLimit(item.gameId)) || !isInt(checks, 0, MAX_CHECKS)) return bad('assists');
+  if (!isInt(hints, 0, scoringVersion === 2 ? MAX_HINTS : hintLimit(item.gameId)) || !isInt(checks, 0, MAX_CHECKS)) return bad('assists');
   const maxDay = dayKey(new Date(now.getTime() + 86400000));
   if (!validDay(item.date) || item.date < MIN_DAY || item.date > maxDay) return bad('date');
   if (!isNum(item.time, 1, 86400)) return bad('time');
@@ -99,8 +99,8 @@ export function checkResult(item, now = new Date()) {
   return { ok: true, row };
 }
 export function serverScore(r) {
-  return scoreResult({ gameId: r.gameId, difficulty: r.difficulty, time: r.time, errors: r.errors, accuracy: r.accuracy, hints: r.hints, checks: r.checks },
-    { legacy: r.scoringVersion !== 1 }).score;
+  return scoreResult({ gameId: r.gameId, difficulty: r.difficulty, time: r.time, errors: r.errors, accuracy: r.accuracy, hints: r.hints, checks: r.checks, scoringVersion: r.scoringVersion },
+    { legacy: r.scoringVersion === 0 }).score;
 }
 
 /* ---------------- impostazioni (stessi campi di localStorage) ---------------- */

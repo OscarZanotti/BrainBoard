@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DIFFICULTIES,scoreResult} from '../scoring.js';
+import {DIFFICULTIES,scoreResult,scoreCosts,referenceSeconds,nextHintCost} from '../scoring.js';
 import {dailyDifficulty,DAILY_LEVELS_FROM,levelName,levelNumber} from '../scoring.js';
 import {checkResult} from '../worker/validate.js'; // v0.6: il validatore vero del Worker (demo-progress.js rimosso)
 const ids=['torri','orbita','sentiero','nonogram','sudoku','circuito','bilancia','mosaico','somma','serie','frazioni','eco','duo','lampo','anagrammi','lessico','alfabeto','corone','eclissi','riquadri','scala','filo'];
@@ -43,9 +43,19 @@ assert.deepEqual(DIFFICULTIES.map(levelNumber),[1,2,3,4,5]);assert.equal(levelNa
 const r={gameId:'torri',difficulty:'normal',accuracy:100,time:30,errors:0,checks:0,hints:0};
 const score=x=>scoreResult({...r,...x}).score;
 assert(score({})>score({time:60}));assert(score({})>score({hints:1}));assert(score({})>score({errors:1}));assert(score({})>score({checks:1}));assert(score({})>score({accuracy:90}));assert(score({})<=1000);
+// Punteggio 2 (v0.8): 1000 a scalare; 500 punti persi al tempo di riferimento, indizi 20·40·60, errori 30, minimo 50, bonus 100.
+{
+ const s2=x=>scoreResult({...r,scoringVersion:2,...x});
+ for(const id of ids)for(const d of DIFFICULTIES)assert.equal(s2({gameId:id,difficulty:d,time:referenceSeconds(id,d)}).score,600,id+' '+d);
+ assert.equal(s2({time:0}).score,1100);assert.equal(s2({time:0,checks:1}).score,1075);assert.equal(s2({time:0,checks:1,gameId:'bilancia'}).score,1100);
+ assert.deepEqual([0,1,2].map(nextHintCost),[20,40,60]);assert.deepEqual([1,2,3].map(hints=>s2({time:0,hints}).hintCost),[20,60,120]);
+ const e=s2({time:0,errors:2});assert.deepEqual([e.score,e.clean,e.bonus],[940,false,0]);
+ assert.equal(s2({time:9999,errors:50,hints:80}).score,50);assert.equal(s2({time:9999}).score,150);
+ assert.equal(scoreCosts({...r,time:17.5}).live,750);assert.equal(s2({time:17.5,errors:0,hints:1}).score,730);
+}
 const valid={...r,id:'example',date:'2026-12-21',mode:'practice',difficulty:'expert',moves:10,createdAt:'2026-12-21T15:00:00Z',hints:2,checks:3,scoringVersion:1};
 const now=new Date('2026-12-21T16:00:00Z'), ok=checkResult({...valid,rulesVersion:2},now);
-assert(ok.ok);assert.equal(ok.row.hints,2);assert.equal(ok.row.score,scoreResult(valid).score);
+assert(ok.ok);{const v2=checkResult({...valid,rulesVersion:2,scoringVersion:2,hints:40},now);assert(v2.ok);assert.equal(v2.row.score,50);assert.equal(checkResult({...valid,rulesVersion:2,scoringVersion:2,hints:1000},now).reason,'assists');}assert.equal(ok.row.hints,2);assert.equal(ok.row.score,scoreResult(valid).score);
 assert.equal(checkResult({...valid,rulesVersion:2,hints:4},now).reason,'assists');assert.equal(checkResult({...valid,rulesVersion:2,checks:6},now).reason,'assists');
 const later=new Date('2027-01-10T12:00:00Z');
 for(const id of ids){const date='2027-01-05',level=dailyDifficulty(id,date),base={...valid,gameId:id,date,mode:'daily',rulesVersion:2,time:200,hints:0,createdAt:'2027-01-05T10:00:00Z'};

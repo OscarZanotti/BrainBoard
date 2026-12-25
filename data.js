@@ -1,4 +1,4 @@
-import {DIFFICULTIES, MAX_CHECKS, RULES_VERSION, SCORING_VERSION, hintLimit, scoreResult} from './scoring.js';
+import {DIFFICULTIES, MAX_CHECKS, MAX_HINTS, RULES_VERSION, SCORING_VERSION, hintLimit, scoreResult} from './scoring.js';
 export {DIFFICULTIES, RULES_VERSION};
 // Persistenza sul dispositivo (fonte primaria, offline-first). Le chiavi v1 sono quelle della v0.2:
 // la cronologia esistente resta. Con un account, sync.js ne invia una copia al server.
@@ -163,6 +163,7 @@ function normalizeResult(item) {
   const createdAt = typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
     ? item.createdAt
     : new Date(date + 'T12:00:00').toISOString();
+  const scoringVersion = [1, 2].includes(item.scoringVersion) ? item.scoringVersion : 0;
   const record = {
     gameId: item.gameId, date, mode: item.mode === 'practice' ? 'practice' : 'daily',
     difficulty: cleanDifficulty(item.difficulty),
@@ -173,14 +174,14 @@ function normalizeResult(item) {
     id: typeof item.id === 'string' && item.id ? item.id : 'legacy-' + [item.gameId,date,Date.parse(createdAt)].join('-'),
     // Chalk Edition: indizi e verifiche usati; versione della formula del punteggio (0 = risultato
     // precedente, senza bonus non documentabili) e delle regole (1 = prima della Chalk Edition, 2 = Chalk).
-    hints: clamp(Math.round(validNumber(item.hints)), 0, hintLimit(item.gameId)),
+    hints: clamp(Math.round(validNumber(item.hints)), 0, scoringVersion === 2 ? MAX_HINTS : hintLimit(item.gameId)),
     checks: clamp(Math.round(validNumber(item.checks)), 0, MAX_CHECKS),
-    scoringVersion: item.scoringVersion === 1 ? 1 : 0,
+    scoringVersion,
     rulesVersion: item.rulesVersion === RULES_VERSION ? RULES_VERSION : 1
   };
   // Il punteggio è sempre ricalcolato dai dati della partita, mai letto dal dato salvato.
-  // (score + composizione: precisione, velocità, bonus, penalità, mostrati nella pagina del risultato)
-  return {...record, ...scoreResult(record, {legacy: record.scoringVersion !== 1})};
+  // (score + composizione, diversa per ogni scoringVersion, mostrata nella pagina del risultato)
+  return {...record, ...scoreResult(record, {legacy: record.scoringVersion === 0})};
 }
 
 export function getResults() {
@@ -233,11 +234,13 @@ export function mergeResults(incoming) {
 // A separate list for each game, day, play mode and optional difficulty.
 // Rankings and analytics operate on this device only. Records compare only results
 // played with the same rules (rulesVersion): pre-Chalk results are kept but ranked apart.
+/** partita confrontabile con quelle di oggi: stesse regole e stesso sistema di punteggio */
+export const isCurrent = r => r.rulesVersion === RULES_VERSION && r.scoringVersion === SCORING_VERSION;
 export function getRanking(gameId, dateOrNull = null, mode = 'daily', difficultyOrNull = null, rulesVersion = RULES_VERSION) {
   return getResults()
     .filter(r => (!gameId || r.gameId === gameId) && (!dateOrNull || r.date === dateOrNull)
       && r.mode === mode && (!DIFFICULTIES.includes(difficultyOrNull) || r.difficulty === difficultyOrNull)
-      && (rulesVersion === 'all' || r.rulesVersion === rulesVersion))
+      && (rulesVersion === 'all' || (rulesVersion === RULES_VERSION ? isCurrent(r) : r.rulesVersion === rulesVersion)))
     .sort((a, b) => b.score - a.score || b.accuracy - a.accuracy || a.time - b.time || a.errors - b.errors || a.moves - b.moves || a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -268,11 +271,13 @@ export function filterResults(results, filters = {}) {
 }
 
 export function summarizeResults(results) {
-  let totalTime = 0, totalAccuracy = 0, totalMoves = 0, totalErrors = 0, totalScore = 0, bestScore = 0;
+  let totalTime = 0, totalAccuracy = 0, totalMoves = 0, totalErrors = 0;
+  let totalScore = 0, scored = 0, bestScore = null; // punti: solo partite con il sistema attuale
   let bestTime = null, dailyCompleted = 0;
   const games = new Set(), days = new Set();
   for (const r of results) {
-    totalTime += r.time; totalAccuracy += r.accuracy; totalScore += r.score || 0; bestScore = Math.max(bestScore, r.score || 0);
+    totalTime += r.time; totalAccuracy += r.accuracy; 
+    if (r.scoringVersion === SCORING_VERSION) { scored++; totalScore += r.score; bestScore = Math.max(bestScore ?? 0, r.score); }
     totalMoves += r.moves; totalErrors += r.errors;
     if (bestTime === null || r.time < bestTime) bestTime = r.time;
     if (r.mode === 'daily') dailyCompleted++;
@@ -285,7 +290,7 @@ export function summarizeResults(results) {
     completed: n, dailyCompleted, practiceCompleted: n - dailyCompleted,
     averageAccuracy: average(totalAccuracy), averageTime: average(totalTime),
     averageMoves: average(totalMoves), averageErrors: average(totalErrors),
-    totalTime, totalMoves, totalErrors, bestTime, totalScore, bestScore, averageScore: average(totalScore),
+    totalTime, totalMoves, totalErrors, bestTime, totalScore, bestScore, averageScore: scored ? totalScore / scored : null,
     totalGames: games.size, daysPlayed: days.size
   };
 }

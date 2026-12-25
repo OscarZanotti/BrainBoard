@@ -131,7 +131,7 @@ const jsonc = (await file('wrangler.jsonc')).replace(/("(?:[^"\\]|\\.)*")|\/\/[^
 const wrangler = JSON.parse(jsonc);
 assert.equal(wrangler.name, 'brainboard'); assert.equal(wrangler.workers_dev, true); assert.equal(wrangler.assets.directory, '.');
 assert.equal(wrangler.assets.not_found_handling, 'single-page-application');
-for (const m of ['0001_init.sql', '0002_country.sql', '0003_chalk_scoring.sql']) await access(resolve(root, 'migrations/' + m));
+for (const m of ['0001_init.sql', '0002_country.sql', '0003_chalk_scoring.sql', '0004_countdown_scoring.sql']) await access(resolve(root, 'migrations/' + m));
 if (!wrangler.main) {
   // main con account spento (22/12/2026): solo file statici, nessun Worker, database o cron finché non si attiva l'account
   assert.equal(wrangler.d1_databases, undefined); assert.equal(wrangler.triggers, undefined); assert.equal(wrangler.assets.run_worker_first, undefined);

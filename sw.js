@@ -3,7 +3,7 @@
    Se cambia anche un solo file cambia sw.js, il browser scarica la nuova versione completa e app.js passa a quella al primo cambio di pagina.
    Le API /api/* (account, sincronizzazione) non passano MAI dalla cache. La pulizia tocca solo le cache brainboard-shell-* e
    brainboard-chalk-* (mai localStorage). Percorsi relativi allo scope: funziona anche nella sottocartella di GitHub Pages. */
-const VERSION = 'faf9b2cfbf';
+const VERSION = 'cf1bdc80e5';
 const CACHE = 'brainboard-shell-v7-' + VERSION;
 const CORE = [
   './', './styles.css', './app.js', './calendar.js', './data.js', './scoring.js', './sync.js', './audio.js', './stats.js',

@@ -119,9 +119,9 @@ with sync_playwright() as p:
     for gid in IDS[8:]: win(pg, gid, today, "390")
     pg.wait_for_timeout(3500)
     rows = sql(pg, "SELECT game_id, difficulty, rules_version, scoring_version, hints, checks, score, accuracy, time FROM results ORDER BY rowid")
-    assert len(rows) == len(IDS) and all(r['rules_version'] == 2 and r['scoring_version'] == 1 and r['score'] is not None for r in rows), rows
+    assert len(rows) == len(IDS) and all(r['rules_version'] == 2 and r['scoring_version'] == 2 and r['score'] is not None for r in rows), rows
     local = pg.evaluate("() => Object.fromEntries(JSON.parse(localStorage.getItem('brainboard:results:v1')).map(r => [r.gameId, r]))")
-    report.append("390: 22 results on the server (rules 2, scoring 1); server scores: " + ", ".join(f"{r['game_id']} {r['score']}" for r in rows))
+    report.append("390: 22 results on the server (rules 2, scoring 2); server scores: " + ", ".join(f"{r['game_id']} {r['score']}" for r in rows))
     for gid, path in [("home", "/#home"), ("category", "/#category/logica"), ("practice", "/#practice/sudoku"), ("training", "/#training/sudoku"),
                       ("calendar", "/#calendar"), ("statistics", "/#statistics"), ("ranking", "/#ranking"), ("settings", "/#settings"), ("friends", "/#friends")]:
         pg.goto(BASE + path); pg.wait_for_timeout(1300); check_layout(pg, "390 " + gid); shot(pg, f"390-{gid}")

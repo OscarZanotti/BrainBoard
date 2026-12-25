@@ -31,7 +31,7 @@ assert.equal(getProfile().name,'Tester');
 saveResult({...base,time:30,accuracy:83});
 saveResult({...base,time:40,accuracy:100});
 saveResult({...base,time:20,accuracy:100,mode:'practice'});
-assert.deepEqual(getRanking('torri',base.date).map(r=>r.time),[40,30]);
+assert.deepEqual(getRanking('torri',base.date).map(r=>r.time),[30,40], 'same errors: the faster game scores more');
 assert.equal(getRanking('torri',base.date,'practice').length,1);
 assert.equal(getStats().completed,3);
 console.log('PASS: 5.000 puzzle deterministici, validazione soluzioni e classifiche locali.');

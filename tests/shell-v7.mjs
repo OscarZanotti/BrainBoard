@@ -135,7 +135,7 @@ navigate('play/lampo/daily/normal/' + yesterday);
 assert.equal(location.hash, '#result/lampo/' + r.id); navigate(location.hash.slice(1));
 assert.match(app.innerHTML, /83%/); assert.match(app.innerHTML, new RegExp(r.score + ' pt'));
 assert.doesNotMatch(app.innerHTML, /undefined|NaN/, 'score breakdown shown on the result page');
-assert.match(app.innerHTML, new RegExp('Precisione ' + r.precision));
+assert.match(app.innerHTML, new RegExp('1000 · tempo −' + r.timeCost + ' · errori −30'));
 navigate('home'); assert.match(app.innerHTML, /0<small>\/22<\/small>/, 'archive result not counted in today');
 assert.match(app.innerHTML, /1 giorno/, 'streak counts the real play day');
 
@@ -152,8 +152,8 @@ for (const [i, v] of puzzle.solution.flat().entries()) if (!puzzle.givens.flat()
 await sleep(2000);
 assert.match(location.hash, /^#result\/sudoku\//, 'completed daily goes to the result');
 const saved = data.getResults().find(x => x.gameId === 'sudoku');
-assert.deepEqual([saved.mode, saved.date, saved.difficulty, saved.accuracy, saved.rulesVersion, saved.scoringVersion, saved.hints], ['daily', today, dayLevel, 100, 2, 1, 0]);
-assert(saved.time > 0 && saved.score > 500, 'perfect game scores high');
+assert.deepEqual([saved.mode, saved.date, saved.difficulty, saved.accuracy, saved.rulesVersion, saved.scoringVersion, saved.hints], ['daily', today, dayLevel, 100, 2, 2, 0]);
+assert(saved.time > 0 && saved.score > 1000 && saved.clean, 'perfect game: bonus'); navigate(location.hash.slice(1)); assert.match(app.innerHTML, /Senza aiuti/);
 assert.equal(body.querySelector('#book').classList.contains('playing'), false);
 navigate('play/sudoku/daily/normal/' + today);
 assert.equal(location.hash, '#result/sudoku/' + saved.id, 'second opening shows the saved result');
@@ -172,10 +172,19 @@ navigate('play/filo/practice/easy/' + today); assert.equal(app.querySelector('#g
 await loadGame('filo'); await sleep(5); assert(app.querySelector('#game-mount').querySelectorAll('.fl-option').length > 3, 'lazy game mounted');
 navigate('play/scala/practice/easy/' + today); navigate('home'); await loadGame('scala'); await sleep(5); assert.match(app.className, /view-home/); assert.equal(app.querySelectorAll('.sc-tile').length, 0);
 
+// Indizi illimitati a costo crescente e pausa in secondo piano.
+navigate('play/sudoku/practice/beginner/' + today);
+for (const cost of [20, 40, 60, 80, 100]) { assert.equal(app.querySelector('#game-hint').textContent, 'Indizio · −' + cost); app.querySelector('#game-hint').click(); app.querySelector('#game-hint').click(); await sleep(520); }
+assert.equal(app.querySelector('#game-hint').textContent, 'Indizio · −120', 'a double tap is charged once');
+const live = () => parseInt(app.querySelector('#score-v').textContent); await sleep(260);
+assert(live() < 700 && live() > 600, 'live score ' + live());
+document.hidden = true; for (const fn of docListeners.get('visibilitychange')) fn(); await sleep(260); const frozen = live(); await sleep(1200); assert.equal(live(), frozen, 'clock paused in background');
+document.hidden = false; for (const fn of docListeners.get('visibilitychange')) fn(); await sleep(1200); assert(live() < frozen, 'clock resumed'); navigate('home');
+
 // Regole precedenti: un vecchio record (v0.4) non è confrontato con le partite Chalk.
 const legacy = { id: 'legacy-x', gameId: 'torri', date: yesterday, mode: 'practice', difficulty: 'hard', time: 5, moves: 4, errors: 0, accuracy: 100, createdAt: new Date().toISOString() };
 store.set('brainboard:results:v1', JSON.stringify([...JSON.parse(store.get('brainboard:results:v1')), legacy]));
-navigate('training/torri'); assert.match(app.innerHTML, /Mai giocato/, 'legacy result not shown as a Chalk record');
+navigate('training/torri'); assert.match(app.innerHTML, /Nessun record ancora/, 'legacy result not shown as a Chalk record');
 navigate('ranking'); assert(!app.querySelector('[data-result="legacy-x"]'));
 assert(data.getResults().some(x => x.id === 'legacy-x' && x.rulesVersion === 1), 'legacy result kept');
 

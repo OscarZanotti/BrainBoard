@@ -1,9 +1,10 @@
 # BrainBoard
 
-**v0.7 — veloce, livelli 1–5, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
+**v0.8 — punteggio a scalare, livelli 1–5, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
+- **Novità v0.8** ([docs/QA-v08.md](docs/QA-v08.md)): si parte da 1000 punti e si scala in diretta; indizi illimitati a costo crescente; timer in pausa quando l'app va in secondo piano; segno e bonus «senza aiuti».
 - **Novità v0.7** (misure e limiti in [docs/QA-v07.md](docs/QA-v07.md)):
   - *Velocità:* la grana del gesso è una texture statica (prima un filtro SVG ricalcolato a ogni ridisegno); giochi caricati su richiesta (`games/catalog.js`); service worker «prima la cache»; 2 font invece di 13; `_headers` per la cache di Cloudflare; risultati e impostazioni tenuti in memoria.
   - *Livelli:* da 1 a 5 ovunque. La sfida del giorno ha un livello a caso ma uguale per tutti (`dailyDifficulty` in `scoring.js`), dal 24/12/2026; le sfide precedenti restano al livello 3.
@@ -205,7 +206,9 @@ export const game = {
 - Non cambiare arbitrariamente il livello normale o il seed. `tests/legacy-seeds-v3.mjs` (impronte v0.2) protegge ancora 16 giochi su 17 (128 puzzle); **Sentiero è un'eccezione dichiarata** (v0.6: regole nuove, si attraversano tutte le caselle libere), decisa dal proprietario il 21/12/2026 senza conservare il vecchio generatore. `tests/legacy-seeds-v4.mjs` congela 680 puzzle (17 giochi × 5 livelli × 8 seed) delle regole attuali.
 - **Versione delle regole.** `RULES_VERSION` in `scoring.js` vale 2 (Chalk). Ogni risultato porta `rulesVersion` (1 = fino al quaderno v0.4, 2 = Chalk): i risultati vecchi restano nello storico, nel calendario e nella serie, ma record, classifica e «Oggi nel mondo» confrontano solo partite con la stessa versione. Una nuova modifica incompatibile: alzare `RULES_VERSION`, aggiungere una suite di impronte, una migrazione se cambia lo schema, e aggiornare questo paragrafo.
 - L'allenamento usa seed variabili e i livelli `beginner`, `easy`, `normal`, `hard`, `expert`, con differenze reali in dimensione, vincoli e complessità; evitare semplici cambi di etichetta.
-- **Punteggio** (`scoring.js`, provvisorio): fino a 1000 punti = precisione (≤ 500) + velocità rispetto a un tempo di riferimento per gioco e livello (≤ 300) + bonus 100 senza errori e 100 senza indizi − penalità per indizi, verifiche oltre la prima gratuita di Bilancia ed errori. I risultati precedenti (`scoringVersion` 0) non ricevono bonus. Il punteggio è sempre ricalcolato dai dati della partita, mai letto dal dato salvato.
+- **Punteggio** (`scoring.js`, `SCORING_VERSION` 2, v0.8): si parte da 1000. Il tempo toglie 500 punti ogni `referenceSeconds` (diverso per gioco e livello), gli indizi 20, 40, 60… (illimitati), ogni errore 30, ogni verifica 25 (la prima di Bilancia è gratuita). Minimo 50. Con 0 indizi e 0 errori: segno «senza aiuti» e +100 (massimo teorico 1100). Il punteggio è sempre ricalcolato dai dati della partita, mai letto dal dato salvato. I risultati con `scoringVersion` 0 e 1 conservano la loro formula, ma restano fuori da record, medie punti e classifica (`isCurrent` in `data.js`).
+- **Punteggio in diretta.** La shell conta gli errori da `ctx.feedback('wrong')` o `ctx.mistake()`. I giochi in `SILENT_ERRORS` (Sudoku, Nonogram, Orbita, Alfabeto, Mosaico) non mostrano gli errori durante la partita, perché rivelerebbero la soluzione: si sottraggono nella pagina del risultato. Un gioco nuovo deve rispettare una delle due strade.
+- **Pausa.** Il cronometro si ferma con `visibilitychange` quando l'app va in secondo piano.
 - Il timer e il salvataggio appartengono alla shell `showGame`, non al modulo. Il timer inizia dopo l'avvio della partita e usa `performance.now()`. `ctx.complete` deve avvenire solo a soluzione valida. Registrare errori/mosse con una semantica coerente, senza penalizzare ingiustamente esplorazione o deduzione.
 - La shell salva un solo risultato giornaliero per gioco/data nello stesso contesto locale; una seconda apertura mostra il risultato, oppure passa ad allenamento. Non considerare questa logica equivalente a una protezione server-side contro cheat o gare concorrenti tra tab.
 - `daily` e `practice` non devono contaminarsi. Separare le classifiche di allenamento per difficoltà.
@@ -246,14 +249,14 @@ Un risultato tipico ha la forma seguente (esempio):
   "accuracy": 88,
   "hints": 0,
   "checks": 1,
-  "scoringVersion": 1,
+  "scoringVersion": 2,
   "rulesVersion": 2,
   "name": "Ospite",
   "createdAt": "2026-12-20T21:00:00.000Z"
 }
 ```
 
-`time` è in secondi, `accuracy` in percentuale (0–100). La shell calcola l'accuratezza a partire da mosse ed errori. `date` identifica la sfida, mentre `createdAt` è l'istante di completamento effettivo: giocare oggi una sfida di ieri non deve far apparire una falsa attività di ieri. `getPlayedDate`, `getStreak` e `getAnalytics` trattano questa differenza. Le medie si riferiscono alle partite filtrate per periodo, modalità e livello; confrontare i tempi soprattutto a parità di gioco e difficoltà. `hints` e `checks` sono indizi e verifiche usati (limitati per gioco: `hintLimit`, `MAX_CHECKS` = 5). `score` (con `precision`, `speed`, `bonus`, `penalty`) **non è salvato come dato affidabile**: `normalizeResult` lo ricalcola sempre con `scoreResult`. La classifica locale ordina per punti, poi correttezza, tempo, errori e mosse; l'interfaccia permette l'ordinamento per correttezza o velocità.
+`time` è in secondi, `accuracy` in percentuale (0–100). La shell calcola l'accuratezza a partire da mosse ed errori. `date` identifica la sfida, mentre `createdAt` è l'istante di completamento effettivo: giocare oggi una sfida di ieri non deve far apparire una falsa attività di ieri. `getPlayedDate`, `getStreak` e `getAnalytics` trattano questa differenza. Le medie si riferiscono alle partite filtrate per periodo, modalità e livello; confrontare i tempi soprattutto a parità di gioco e difficoltà. `hints` e `checks` sono indizi e verifiche usati (indizi illimitati, tetto tecnico `MAX_HINTS`; `hintLimit` vale solo per i risultati vecchi; `MAX_CHECKS` = 5). `score` (con la sua composizione) **non è salvato come dato affidabile**: `normalizeResult` lo ricalcola sempre con `scoreResult`. La classifica locale ordina per punti, poi correttezza, tempo, errori e mosse; l'interfaccia permette l'ordinamento per correttezza o velocità.
 
 **Campo `material`.** In v0.6 l'unico valore è `chalk` (`MATERIAL_IDS`); `quadretti`, `avorio`, `puntini` (v0.4) o valori non validi tornano a `chalk`. **Campi legacy:** `theme`, `background` e `pieces` della v0.3 sono ancora normalizzati, letti e riscritti (non cancellati); potranno essere rimossi solo con una migrazione dichiarata.
 

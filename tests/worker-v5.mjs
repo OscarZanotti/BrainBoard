@@ -275,7 +275,7 @@ const bob = new Browser();
   const chalk = (id, extra = {}) => result(id, { rulesVersion: 2, scoringVersion: 1, hints: 0, checks: 0, moves: 30, errors: 2, accuracy: 93, ...extra });
   const invalidChalk = [
     [chalk('c1', { difficulty: 'legend' }), 'difficulty'], [result('c2', { difficulty: 'expert' }), 'difficulty'], // livelli nuovi solo con le regole Chalk
-    [chalk('c3', { rulesVersion: 3 }), 'rulesVersion'], [chalk('c4', { scoringVersion: 2 }), 'scoringVersion'],
+    [chalk('c3', { rulesVersion: 3 }), 'rulesVersion'], [chalk('c4', { scoringVersion: 3 }), 'scoringVersion'],
     [chalk('c5', { hints: 4 }), 'assists'], [chalk('c6', { gameId: 'eco', hints: 3 }), 'assists'], [chalk('c7', { checks: 6 }), 'assists'], [chalk('c8', { hints: 1.5 }), 'assists'],
     [chalk('c9', { time: 2.5 }), 'time'], // sudoku difficile: minimo plausibile 2,7 s
     [chalk('c9b', { time: 3.5 }), 'time'], // 30 mosse: almeno 0,12 s ciascuna (3,6 s)
@@ -285,16 +285,16 @@ const bob = new Browser();
   const s5 = await alice.json('POST', '/api/sync', { body: { results: invalidChalk.map(x => x[0]) } });
   assert.equal(s5.body.accepted, 0);
   assert.deepEqual(s5.body.rejected.map(x => x.reason), invalidChalk.map(x => x[1]));
-  const good = [chalk('k1', { difficulty: 'beginner', time: 30, score: 1000 }), chalk('k2', { difficulty: 'expert', time: 300, hints: 1, checks: 2 })];
+  const good = [chalk('k1', { difficulty: 'beginner', time: 30, score: 1000 }), chalk('k2', { difficulty: 'expert', time: 300, hints: 1, checks: 2 }), chalk('k3', { scoringVersion: 2, hints: 7, time: 60 }), chalk('k4', { scoringVersion: 2, errors: 0, accuracy: 100, time: 10 })];
   const s6 = await alice.json('POST', '/api/sync', { body: { results: good, since: 0 } });
-  assert.equal(s6.body.accepted, 2);
+  assert.equal(s6.body.accepted, 4);
   const { scoreResult } = await import('../scoring.js');
   for (const g of good) {
     const back = s6.body.results.find(x => x.id === g.id);
     const expected = scoreResult(g).score;
     assert.equal(back.score, expected, 'score computed by the server');
     assert.notEqual(expected, 1000, 'a client-sent score is ignored');
-    assert.deepEqual([back.difficulty, back.hints, back.checks, back.rulesVersion, back.scoringVersion], [g.difficulty, g.hints, g.checks, 2, 1]);
+    assert.deepEqual([back.difficulty, back.hints, back.checks, back.rulesVersion, back.scoringVersion], [g.difficulty, g.hints, g.checks, 2, g.scoringVersion]);
     assert.equal(DB.rows(`SELECT score FROM results WHERE id='${g.id}'`)[0].score, expected);
   }
   // risultati precedenti (senza campi Chalk): accettati, regole 1, nessun bonus
@@ -305,7 +305,7 @@ const bob = new Browser();
   DB.sqlite.prepare("UPDATE results SET score = NULL WHERE id = 'k2'").run();
   const s7 = await alice.json('POST', '/api/sync', { body: { since: 0 } });
   assert.equal(s7.body.results.find(x => x.id === 'k2').score, scoreResult(good[1]).score);
-  DB.sqlite.prepare("DELETE FROM results WHERE id IN ('k1','k2')").run();
+  DB.sqlite.prepare("DELETE FROM results WHERE id IN ('k1','k2','k3','k4')").run();
   assert.equal((await alice.json('POST', '/api/sync', { body: { results: Array.from({ length: 201 }, (_, i) => result('m' + i)) } })).status, 413);
   assert.equal((await alice.json('POST', '/api/sync', { body: { results: 'x' } })).status, 400);
   assert.equal((await alice.json('POST', '/api/sync', { body: { since: -1 } })).status, 400);

@@ -205,7 +205,7 @@ function create(container, ctx) {
   reset.addEventListener('click', () => {
     if (done) return;
     const changed = masks.filter((m, i) => m !== puzzle.initial[i]).length; if (!changed) return;
-    moves += changed; errors++; masks.splice(0, masks.length, ...puzzle.initial); render('Circuito ripristinato.');
+    moves += changed; errors++; ctx.mistake?.(); masks.splice(0, masks.length, ...puzzle.initial); render('Circuito ripristinato.');
   });
   render();
   return () => { off(); p.destroy(); };
