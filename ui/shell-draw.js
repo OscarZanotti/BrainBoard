@@ -181,6 +181,7 @@ const DRAW = {
     const LBL = { logica: [62, 24, 104, 110], numeri: [196, 18, 232, 92], visuale: [338, 30, 344, 140], parole: [58, 414, 76, 206], memoria: [200, 418, 196, 236] };
     const arrows = el('g', {}, svg);
     Object.entries(LBL).forEach(([id, [lx, ly, tx, ty]], k) => {
+      if (!stage.querySelector(`.area-label[data-area="${id}"]`)) return; // categoria non disponibile in questa lingua
       const t = [10 + tx * .95, 76 + ty * .95], sy = ly < 100 ? ly + (id === 'visuale' ? 40 : 24) : ly - 24;
       ink(arrows, pen.arrow(lx + (t[0] > lx ? 8 : -8) * (id === 'visuale' ? 0 : 1), sy, t[0], t[1], { head: 6, bend: k % 2 ? .18 : -.18 }), { opacity: .8, trace: T(1 + k * .06, .3) });
     });
@@ -189,7 +190,7 @@ const DRAW = {
   boxes(svg, M, T) {
     svg.replaceChildren(); const n = Number(svg.dataset.n) || 0, total = Number(svg.dataset.total) || 17, pen = new Pen(M.pen, 'caselle');
     for (let i = 0; i < total; i++) {
-      const cols = Math.ceil(total / 2), step = 158 / cols, q = Math.min(11, step - 5), x = 1 + (i % cols) * step, y = i < cols ? 1 : 17;
+      const few = total <= 6, cols = few ? total : Math.ceil(total / 2), step = few ? 31 : 158 / cols, q = few ? 20 : Math.min(11, step - 5), x = 1 + (i % cols) * step, y = few ? 5 : i < cols ? 1 : 17;
       ink(svg, pen.rect(x, y, q, q, { passes: 1, w: .7 }), { opacity: .6 });
       if (i < n) ink(svg, pen.cross(x + q / 2, y + q / 2, q / 2), { color: 'var(--ink)', trace: T(1.15 + i * .05, .12) });
     }

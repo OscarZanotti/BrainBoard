@@ -3,13 +3,13 @@
    Se cambia anche un solo file cambia sw.js, il browser scarica la nuova versione completa e app.js passa a quella al primo cambio di pagina.
    Le API /api/* (account, sincronizzazione) non passano MAI dalla cache. La pulizia tocca solo le cache brainboard-shell-* e
    brainboard-chalk-* (mai localStorage). Percorsi relativi allo scope: funziona anche nella sottocartella di GitHub Pages. */
-const VERSION = 'cf1bdc80e5';
+const VERSION = '6b02918839';
 const CACHE = 'brainboard-shell-v7-' + VERSION;
 const CORE = [
-  './', './styles.css', './app.js', './calendar.js', './data.js', './scoring.js', './sync.js', './audio.js', './stats.js',
+  './', './styles.css', './app.js', './calendar.js', './daily.js', './data.js', './scoring.js', './sync.js', './audio.js', './stats.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css',
-  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js', './ui/notebook-icons.js', './ui/chalkboard.js', './ui/countries.js',
+  './ui/shell-draw.js', './ui/shell-brain.js', './ui/shell-icons.js', './ui/notebook-icons.js', './ui/chalkboard.js', './ui/countries.js', './ui/i18n.js', './ui/en.js', './ui/share.js', './ui/flip.js',
   './games/catalog.js', './games/torri.js', './games/orbita.js', './games/sentiero.js', './games/nonogram.js', './games/sudoku.js', './games/circuito.js',
   './games/bilancia.js', './games/mosaico.js', './games/somma.js', './games/serie.js', './games/frazioni.js', './games/eco.js',
   './games/duo.js', './games/lampo.js', './games/anagrammi.js', './games/lessico.js', './games/alfabeto.js',

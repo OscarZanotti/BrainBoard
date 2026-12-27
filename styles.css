@@ -780,3 +780,21 @@ body,.body{font-size:21px;line-height:1.28}
 @media(prefers-reduced-motion:reduce){.score-pop.show{animation:none}}
 .clean-badge{margin:2px 0;font:var(--title-w) calc(22px*var(--title-k))/1.1 var(--f-title);color:var(--ai)}
 .clean-mark{color:var(--ai)}
+
+/* v0.9 — la sfida di oggi: totale e percorso */
+.path-total{display:flex;flex-direction:column;align-items:center;gap:2px;margin:14px auto 4px;text-align:center}
+.path-total b{font:var(--title-w) 52px/1 var(--f-title);color:#ffde9e}
+.path-total b small{font-size:.5em;color:var(--ink-soft)}
+.path-total span{font:21px/1.1 var(--f-note);color:var(--ink-soft)}
+.path-total.complete span{color:#a5e5c7}
+.path-line{font:20px/1.2 var(--f-note);color:#ffde9e;margin-top:8px;text-align:center}
+
+/* v0.9 — lavagna girevole: due facce sullo stesso perno orizzontale, tra due montanti di legno */
+.flip-ghost{z-index:5;pointer-events:none}
+.flip-out{animation:board-out .3s cubic-bezier(.55,0,.9,.6) both}
+.flip-in{animation:board-in .42s cubic-bezier(.15,.55,.3,1) .3s both}
+@keyframes board-out{from{transform:perspective(1500px) rotateX(0)}to{transform:perspective(1500px) rotateX(calc(var(--flip,1)*90deg))}}
+@keyframes board-in{0%{transform:perspective(1500px) rotateX(calc(var(--flip,1)*-90deg))}70%{transform:perspective(1500px) rotateX(calc(var(--flip,1)*5deg))}100%{transform:perspective(1500px) rotateX(0)}}
+.flipping body::before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,#3d2f22 0,#6d5640 5px,#4d3c2c 11px,transparent 11px,transparent calc(100% - 11px),#4d3c2c calc(100% - 11px),#6d5640 calc(100% - 5px),#3d2f22 100%)}
+@media (prefers-reduced-motion:reduce){.flip-out,.flip-in{animation:none}.flip-ghost{display:none}}
+[data-lang][aria-pressed=true] svg{opacity:.35}

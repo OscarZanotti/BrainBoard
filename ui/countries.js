@@ -16,14 +16,15 @@ export const COUNTRY_CODES = Object.freeze([
   'VN', 'VU', 'WF', 'WS', 'YE', 'YT', 'ZA', 'ZM', 'ZW',
 ]);
 
+import { lang as uiLang } from './i18n.js';
 let names = null;
 /** nome del Paese nella lingua dell'interfaccia (Intl.DisplayNames), con il codice come riserva */
-export function countryName(code, lang = 'it') {
+export function countryName(code, lang = uiLang()) {
   if (typeof code !== 'string' || !COUNTRY_CODES.includes(code)) return '';
   try { names ??= new Intl.DisplayNames([lang], { type: 'region' }); return names.of(code) || code; } catch { return code; }
 }
 /** elenco [codice, nome] ordinato per nome */
-export function countryOptions(lang = 'it') {
+export function countryOptions(lang = uiLang()) {
   const coll = typeof Intl?.Collator === 'function' ? new Intl.Collator(lang) : null;
   return COUNTRY_CODES.map(c => [c, countryName(c, lang)]).sort((a, b) => coll ? coll.compare(a[1], b[1]) : a[1] < b[1] ? -1 : 1);
 }

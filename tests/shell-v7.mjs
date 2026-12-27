@@ -91,7 +91,7 @@ const levels = ['beginner', 'easy', 'normal', 'hard', 'expert'];
 
 // Lavagna principale al primo avvio: progresso vero (0/17), serie, aree toccabili; segnalibri e filtri.
 assert.match(app.className, /view-home/);
-assert.match(app.innerHTML, /0<small>\/22<\/small>/);
+assert.match(app.innerHTML, /0<small>\/5<\/small>/);
 assert.match(app.innerHTML, /Ciao, Ospite!/); assert.match(app.innerHTML, /0 giorni/);
 for (const id of Object.keys(groups)) {
   assert(app.querySelector(`[data-nav="category/${id}"]`)?.tagName === 'BUTTON', 'board area is a real button: ' + id);
@@ -136,7 +136,7 @@ assert.equal(location.hash, '#result/lampo/' + r.id); navigate(location.hash.sli
 assert.match(app.innerHTML, /83%/); assert.match(app.innerHTML, new RegExp(r.score + ' pt'));
 assert.doesNotMatch(app.innerHTML, /undefined|NaN/, 'score breakdown shown on the result page');
 assert.match(app.innerHTML, new RegExp('1000 · tempo −' + r.timeCost + ' · errori −30'));
-navigate('home'); assert.match(app.innerHTML, /0<small>\/22<\/small>/, 'archive result not counted in today');
+navigate('home'); assert.match(app.innerHTML, /0<small>\/5<\/small>/, 'archive result not counted in today');
 assert.match(app.innerHTML, /1 giorno/, 'streak counts the real play day');
 
 // Una sfida di Sudoku vera dalla shell: seed giornaliero, timer della shell, salvataggio con le regole attuali.
@@ -158,7 +158,18 @@ assert.equal(body.querySelector('#book').classList.contains('playing'), false);
 navigate('play/sudoku/daily/normal/' + today);
 assert.equal(location.hash, '#result/sudoku/' + saved.id, 'second opening shows the saved result');
 assert.equal(data.getResults().filter(x => x.gameId === 'sudoku').length, 1);
-navigate('home'); assert.match(app.innerHTML, /1<small>\/22<\/small>/);
+// La sfida di oggi (v0.9): cinque giochi, uno per categoria; il totale somma solo quelli; condivisione.
+const { dailyPath } = await import('../daily.js');
+const path = dailyPath(Object.entries(groups).map(([id, list]) => ({ id, games: list.map(id => ({ id })) })), today), inPath = path.includes('sudoku') ? 1 : 0;
+navigate('home'); assert.match(app.innerHTML, new RegExp(inPath + '<small>/5</small>')); press(button('[data-nav="daily"]')); assert.equal(location.hash, '#daily'); navigate('daily');
+assert.deepEqual(app.querySelectorAll('.folder').map(b => b.dataset.game), path); assert.equal(Boolean(app.querySelector('[data-share="path"]')), inPath === 1);
+let sum = inPath * saved.score;
+for (const id of path) if (id !== 'sudoku') sum += data.saveResult({ gameId: id, date: today, mode: 'daily', difficulty: dailyDifficulty(id, today), time: 30, moves: 5, errors: 0, accuracy: 100, hints: 0, checks: 0 }).score;
+navigate('home'); assert.match(app.innerHTML, /5<small>\/5<\/small>/); assert.match(app.innerHTML, /Vedi il totale/);
+navigate('daily'); assert.match(app.innerHTML, /Sfida completata!/); assert.match(app.innerHTML, new RegExp(new Intl.NumberFormat('it-IT', { useGrouping: 'always' }).format(sum).replace('.', '\\.')));
+let shared = null; Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { share: async x => { shared = x; } } });
+press(button('[data-share="path"]')); await sleep(5); assert.match(shared.text, /5\/5/); assert.equal(shared.text.split('\n').length, 7);
+navigate('result/sudoku/' + saved.id); assert.equal(Boolean(app.querySelector('.path-line')), inPath === 1); press(button('[data-share="result"]')); await sleep(5); assert.match(shared.text, new RegExp(saved.score + ' pt'));
 navigate('practice/sudoku'); assert(app.querySelector(`[data-result="${saved.id}"]`));
 
 // Allenamento: seed variabile, livello esperto più grande del principiante; uscita pulita.

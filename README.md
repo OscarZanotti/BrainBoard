@@ -1,9 +1,15 @@
 # BrainBoard
 
-**v0.8 — punteggio a scalare, livelli 1–5, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
+**v0.9 — sfida di oggi in 5 giochi, inglese, lavagna girevole, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
+- **Novità v0.9** ([docs/QA-v09.md](docs/QA-v09.md)):
+  - *La sfida di oggi* (`daily.js`, pagina `#daily`): 5 giochi, uno per categoria, uguali per tutti, con un totale. Aggiungere o togliere un gioco dal catalogo cambia i percorsi: farlo insieme a un rilascio.
+  - *Condivisione* (`ui/share.js`): foglio del telefono o copia negli appunti, senza soluzioni.
+  - *Inglese* (`ui/i18n.js`, `ui/en.js`): il codice resta in italiano; il dizionario traduce testi ed etichette prima del disegno. Una frase nuova va aggiunta a `ui/en.js` (`tests/i18n-v9.mjs` e `dev/qa-i18n.py` segnalano quelle mancanti). In inglese i giochi di parole sono nascosti e il quinto posto della sfida va a un secondo gioco di logica, visiva o numeri. La scelta è in `brainboard:lang:v1`.
+  - *Lavagna girevole* (`ui/flip.js`): si ribalta al cambio di segnalibro; spenta con le animazioni ridotte.
+  - *Test automatici*: `.github/workflows/test.yml` esegue `node scripts/test.mjs` a ogni push. Non blocca da solo il deploy di Cloudflare.
 - **Novità v0.8** ([docs/QA-v08.md](docs/QA-v08.md)): si parte da 1000 punti e si scala in diretta; indizi illimitati a costo crescente; timer in pausa quando l'app va in secondo piano; segno e bonus «senza aiuti».
 - **Novità v0.7** (misure e limiti in [docs/QA-v07.md](docs/QA-v07.md)):
   - *Velocità:* la grana del gesso è una texture statica (prima un filtro SVG ricalcolato a ogni ridisegno); giochi caricati su richiesta (`games/catalog.js`); service worker «prima la cache»; 2 font invece di 13; `_headers` per la cache di Cloudflare; risultati e impostazioni tenuti in memoria.
@@ -84,6 +90,7 @@ BrainBoard/
 ├── styles.css             # Stile della shell: carta, copertina, linguette, cartelline, pagine
 ├── data.js                # Persistenza, normalizzazione, classifiche e aggregazioni (+ subscribe/mergeResults per il sync)
 ├── scoring.js             # v0.6: livelli, limiti di indizi/verifiche, punteggio, RULES_VERSION; condiviso con il Worker
+├── daily.js               # v0.9: i 5 giochi della sfida di oggi e il totale
 ├── calendar.js            # v0.6: date civili e viste del calendario (giorno, settimana, mese, anno)
 ├── sync.js                # account facoltativo, coda offline brainboard:sync:v1, sincronizzazione, import delle partite da ospite
 ├── stats.js               # Statistiche personali (markup usato nel Profilo)
@@ -144,7 +151,8 @@ Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona)
 
 | Route | Pagina |
 | --- | --- |
-| `#home` (o hash vuoto) | Lavagna principale: saluto e serie, data (→ calendario), «La sfida di oggi» con progresso /22, cervello con 5 aree toccabili (→ cartellina). `#index` (v0.4) porta qui |
+| `#home` (o hash vuoto) | Lavagna principale: saluto e serie, data (→ calendario), «La sfida di oggi» con progresso /5 e totale, cervello con 5 aree toccabili (→ cartellina). `#index` (v0.4) porta qui |
+| `#daily` | La sfida di oggi: i 5 giochi, totale, condivisione |
 | `#category/<categoryId>` | Cartelline dei giochi della categoria, stato della sfida di oggi |
 | `#practice/<gameId>` | Pagina del gioco: cuore, sfida di oggi (o «fatta in…»), «Oggi nel mondo» (tempi mediani per Paese, solo se l'API ha dati), collegamenti ad allenamento, statistiche e classifica |
 | `#training/<gameId>` | Allenamento: 5 livelli (Principiante, Facile, Normale, Difficile, Esperto) con partite e record in punti; i record contano solo partite con le regole attuali |
@@ -277,11 +285,7 @@ Il report [`docs/QA-v03.md`](docs/QA-v03.md) contiene i risultati e i limiti del
 Da eseguire nella root prima delle modifiche importanti e prima del merge (Node 22+; `--experimental-sqlite` serve alle suite con D1 finto e non disturba le altre):
 
 ```bash
-for t in puzzles logica-v2 numeri-v2 memoria-v2 parole-v2 difficulty-a difficulty-b \
-         legacy-seeds-v3 legacy-seeds-v4 five-levels gameplay-five-levels calendar category-filters \
-         legacy-seeds-v7 data-v3 audio-foley shell-v7 release-v7 migration-v6 worker-v5 sync-v5; do
-  node --experimental-sqlite tests/$t.mjs || echo "FALLITO: $t"
-done
+node scripts/test.mjs
 ```
 
 Suite della v0.6: `shell-v6` (sostituisce `shell-v4`: tutte le route della lavagna su DOM sostitutivo, 5 livelli, una sfida di Sudoku giocata dalla shell, record separati per versione delle regole, account assente senza API, cancellazione dei dati locali), `release-v6` (sostituisce `release-v5`: grafo degli asset = `CORE`, cache v6, pulizia `brainboard-shell-*`/`brainboard-chalk-*`, account demo rimosso, `scoring.js` condiviso tra PWA e Worker), `migration-v6` (la migrazione 0003 conserva righe e `rowid`, cioè il cursore di sincronizzazione), `legacy-seeds-v4` (680 impronte), `five-levels` e `gameplay-five-levels` (Codex: 2.550 puzzle e 85 percorsi di vittoria nei 5 livelli; ora usano il validatore vero del Worker), `calendar`, `category-filters`, `audio-foley` (Codex; sostituisce `audio-v3`, rimossa perché i suoni sono cambiati). `difficulty-a` conserva i controlli dei generatori a 3 livelli (aggiornati per Sentiero e Mosaico); i suoi vecchi percorsi DOM sono sostituiti da `gameplay-five-levels`. `worker-v5` e `sync-v5` coprono anche i campi nuovi (5 livelli, indizi, verifiche, versioni, punteggio calcolato dal server, plausibilità, domanda sulle partite da ospite). `tests/integration-v2.mjs` è una verifica storica del layout v0.2, **non** corrente, e fallisce: non va contata.

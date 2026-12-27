@@ -22,6 +22,7 @@
 /fonts/*
 !/fonts/*.woff2
 !/calendar.js
+!/daily.js
 !/scoring.js
 !/fonts/OFL-*.txt
 !/legal/

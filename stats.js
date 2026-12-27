@@ -1,9 +1,10 @@
 import {getAnalytics, getPlayedDate} from './data.js';
+import {locale} from './ui/i18n.js';
 import {LEVELS as difficultyLabel} from './scoring.js';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = n => Number.isFinite(n) ? Math.round(n) + '%' : '—';
-const number = n => Number.isFinite(n) ? new Intl.NumberFormat('it-IT', {maximumFractionDigits: 1}).format(n) : '—';
+const number = n => Number.isFinite(n) ? new Intl.NumberFormat(locale(), {maximumFractionDigits: 1}).format(n) : '—';
 const time = n => {
   if (!Number.isFinite(n)) return '—';
   const rounded = Math.floor(n);
@@ -12,8 +13,8 @@ const time = n => {
 const modeLabel = {daily:'Giornaliera', practice:'Allenamento'};
 const plural = (n, singular, multiple) => n === 1 ? singular : multiple;
 const parseDay = date => new Date(date + 'T12:00:00');
-const shortDate = date => new Intl.DateTimeFormat('it-IT', {day:'numeric', month:'short'}).format(parseDay(date));
-const weekday = date => new Intl.DateTimeFormat('it-IT', {weekday:'short'}).format(parseDay(date)).replace('.', '');
+const shortDate = date => new Intl.DateTimeFormat(locale(), {day:'numeric', month:'short'}).format(parseDay(date));
+const weekday = date => new Intl.DateTimeFormat(locale(), {weekday:'short'}).format(parseDay(date)).replace('.', '');
 const filtersMarkup = (options) => {
   function select(kind, label, values) {
     const chosen = Object.hasOwn(values, options[kind]) ? options[kind] : 'all';
