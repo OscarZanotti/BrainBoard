@@ -31,7 +31,7 @@ const categories = [
 const games = categories.flatMap(c => c.games);
 const categoryOf = g => categories.find(c => c.games.includes(g));
 const levelWord = id => 'livello ' + levelNumber(id);
-const VERSION = 'v0.10';
+const VERSION = 'v0.10.1';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabsEl = $('#tabs'), bookmarksEl = $('#bookmarks'), toastEl = $('#toast'), book = $('#book');

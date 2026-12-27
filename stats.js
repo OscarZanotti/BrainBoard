@@ -103,21 +103,22 @@ export function renderAnalytics(categories, options = {}) {
   };
   return `<section class="analytics" aria-label="Statistiche personali">
     ${filtersMarkup(options)}
-    ${summary.completed ? `<div class="kpis">
+    ${all.games ? '' : notice(summary.completed)}
+    ${`<div class="kpis">
       ${tile(whole(all.average), 'rendimento medio', versusBefore(new Set(titles.keys()), options, now))}
       ${tile(moved.length ? signed(improvementAcross(moved)) : '—', 'miglioramento')}
       ${tile(pct(all.clean), 'senza aiuti')}
       ${tile(number(summary.completed), plural(summary.completed, 'partita', 'partite'))}
     </div>
     ${insightList(insights(games, areas, all))}
-    ${days.length ? section('Andamento', 'Punti medi al giorno (puntini) e media degli ultimi 7 giorni giocati (linea). Tocca per i dettagli.',
-      trendChart(days.map((d, i) => ({y: d.score, trend: trend[i], tip: `${shortDate(d.date)} · ${whole(d.score)} pt · ${d.games} ${plural(d.games, 'partita', 'partite')}`})), {label: `Punti medi al giorno: da ${whole(trend[0])} a ${whole(trend.at(-1))}`, from: shortDate(days[0].date), to: days.length > 1 ? shortDate(days.at(-1).date) : ''})) : ''}
-    ${section('Miglioramenti per gioco', 'Ultime partite contro le prime, a parità di livello. Tocca un gioco per il dettaglio.', movedBars(moved) + (waiting ? empty(`${waiting} ${plural(waiting, 'gioco aspetta', 'giochi aspettano')} altre partite allo stesso livello per un confronto affidabile.`) : ''))}
-    ${areas.length > 2 && rated.length ? section('Le tue aree', 'Punti medi, da 0 al centro a 1100 sul bordo.', radarChart(areas.map(a => axis(a)), {label: radarLabel('Punti medi per area', areas)}) + bars(rated.slice().sort((a, b) => b.average - a.average).map(a => ({name: a.title, value: a.average, text: whole(a.average) + ' pt', sub: a.games + ' ' + plural(a.games, 'partita', 'partite'), area: a.id})), {max: 1100, label: 'Punti medi per area', cls: 'areas'})) : ''}
-    ${rated.length ? section('Dentro ogni area', areas.length > 1 ? 'Un radar per area, un raggio per gioco. Scorri di lato per vederli tutti.' : 'Un raggio per gioco: punti medi, da 0 al centro a 1100 sul bordo.', `<div class="radars${areas.length === 1 ? ' one' : ''}">${areas.filter(a => a.group.games.length > 2).map(a => { const mine = games.filter(g => g.area === a.id); return `<figure data-area="${escape(a.id)}"><figcaption>${escape(a.title)} <small>${a.games ? whole(a.average) + ' pt' : 'nessun dato'}</small></figcaption>${radarChart(mine.map(axis), {label: radarLabel(a.title, mine), area: a.id})}</figure>`; }).join('')}</div>`) : ''}
+    ${days.length < 5 ? gameTrend(all.rows) : section('Andamento', 'Punti medi al giorno (puntini) e media degli ultimi 7 giorni giocati (linea). Tocca per i dettagli.',
+      trendChart(days.map((d, i) => ({y: d.score, trend: trend[i], tip: `${shortDate(d.date)} · ${whole(d.score)} pt · ${d.games} ${plural(d.games, 'partita', 'partite')}`})), {label: `Punti medi al giorno: da ${whole(trend[0])} a ${whole(trend.at(-1))}`, from: shortDate(days[0].date), to: shortDate(days.at(-1).date)}))}
+    ${section('Miglioramenti per gioco', 'Ultime partite contro le prime, a parità di livello. Tocca un gioco per il dettaglio.', movedBars(moved) + (!moved.length && !waiting ? empty('Servono almeno 4 partite dello stesso gioco, a coppie dello stesso livello.') : '') + (waiting ? empty(`${waiting} ${plural(waiting, 'gioco aspetta', 'giochi aspettano')} altre partite allo stesso livello per un confronto affidabile.`) : ''))}
+    ${areas.length > 2 ? section('Le tue aree', 'Punti medi, da 0 al centro a 1100 sul bordo.', radarChart(areas.map(a => axis(a)), {label: radarLabel('Punti medi per area', areas)}) + bars(rated.slice().sort((a, b) => b.average - a.average).map(a => ({name: a.title, value: a.average, text: whole(a.average) + ' pt', sub: a.games + ' ' + plural(a.games, 'partita', 'partite'), area: a.id})), {max: 1100, label: 'Punti medi per area', cls: 'areas'})) : ''}
+    ${areas.some(a => a.group.games.length > 2) ? section('Dentro ogni area', areas.length > 1 ? 'Un radar per area, un raggio per gioco. Scorri di lato per vederli tutti.' : 'Un raggio per gioco: punti medi, da 0 al centro a 1100 sul bordo.', `<div class="radars${areas.length === 1 ? ' one' : ''}">${areas.filter(a => a.group.games.length > 2).map(a => { const mine = games.filter(g => g.area === a.id); return `<figure data-area="${escape(a.id)}"><figcaption>${escape(a.title)} <small>${a.games ? whole(a.average) + ' pt' : 'nessun dato'}</small></figcaption>${radarChart(mine.map(axis), {label: radarLabel(a.title, mine), area: a.id})}</figure>`; }).join('')}</div>`) : ''}
     ${lossSection(all.rows)}
     ${hours.length > 1 ? section('Quando rendi di più', 'Punti medi per momento della giornata.', bars(hours.map(h => ({name: HOUR[h.id], value: h.score, text: whole(h.score) + ' pt', sub: h.games + ' partite'})), {max: 1100, label: 'Punti medi per momento della giornata'})) : ''}
-    ${heatSection(filterResults(mine, {...options, period: 'all', now}), now)}` : empty('Completa una partita per iniziare a vedere le tue statistiche.')}
+    ${heatSection(filterResults(mine, {...options, period: 'all', now}), now)}`}
     ${section('Tutti i giochi', 'Ultime 12 partite, punti medi e miglioramento.', `<div class="analytics-games">${areas.map(a => `<details class="analytics-game-group category-${escape(a.id)}"${areas.length === 1 || a.group.completed ? ' open' : ''}><summary><span>${escape(a.title)}</span><small>${a.group.completed} ${plural(a.group.completed, 'partita', 'partite')}</small></summary><ul class="game-stats" data-area="${escape(a.id)}">${games.filter(g => g.area === a.id).map(gameRow).join('')}</ul></details>`).join('')}</div>`)}
     ${section('Partite recenti', '', recent.length ? `<ul class="analytics-history">${recent.map(r => historyEntry(r, titles.get(r.gameId) || r.gameId)).join('')}</ul>` : empty('Nessuna partita nel periodo selezionato.'))}
     ${NOTE}
@@ -125,6 +126,13 @@ export function renderAnalytics(categories, options = {}) {
 }
 const axis = x => ({name: x.title, value: x.games ? x.average : null, tip: `${x.title} · ${whole(x.average)} pt · ${x.games} ${plural(x.games, 'partita', 'partite')}`});
 const radarLabel = (name, list) => `${name}: ${list.map(x => `${x.title} ${x.games ? whole(x.average) : '—'}`).join(', ')}`;
+/** niente da misurare: dire perché e cosa fare, lasciando visibili le cornici dei grafici */
+const notice = older => `<div class="stat-notice"><b>${older ? 'I grafici partono dalla prossima partita' : 'Gioca una partita per accendere i grafici'}</b><span>${older ? `Partite trovate: ${older}, con il punteggio precedente, che non si può confrontare. Restano nello storico e nel calendario.` : 'Se avevi già giocato, controlla i filtri qui sopra o apri BrainBoard da dove hai giocato: ogni browser e ogni icona sulla schermata Home ha i suoi dati.'}</span><button type="button" class="word" data-ink="ring" data-seed="grafici" data-nav="daily"><span class="word-t">Sfida di oggi</span></button></div>`;
+/** con pochi giorni di gioco un puntino al giorno direbbe poco: un puntino per partita */
+function gameTrend(rows, best = false) {
+  const trend = rolling(rows.map(r => r.score), 5);
+  return section('Andamento', rows.length ? 'Ogni puntino è una partita; la linea è la media delle ultime 5. Tocca per i dettagli.' : 'Qui vedrai i punti di ogni partita e la loro tendenza.', trendChart(rows.map((r, i) => ({y: r.score, trend: trend[i], tip: `${shortDate(getPlayedDate(r))} · ${r.score} pt · liv. ${levelNumber(r.difficulty)} · ${time(r.time)}`})), {label: rows.length ? `Punti partita per partita: da ${whole(trend[0])} a ${whole(trend.at(-1))}, record ${whole(Math.max(...rows.map(r => r.score)))}` : 'Andamento', from: rows.length ? shortDate(getPlayedDate(rows[0])) : '', to: rows.length > 1 ? shortDate(getPlayedDate(rows.at(-1))) : '', best}));
+}
 /** prima i cambiamenti sicuri; quelli dentro la variabilità normale restano a portata di tocco */
 function movedBars(moved) {
   const draw = list => divergingBars(list.map(g => ({name: g.title, value: g.delta, text: signed(g.delta), nav: 'statistics/' + g.id, flat: g.verdict === 'flat'})), 'Punti guadagnati o persi per gioco');
@@ -140,7 +148,7 @@ function improvementAcross(games) {
 /** pagina di un singolo gioco. game: { id, title } */
 export function renderGameAnalytics(game, options = {}) {
   const now = options.now ?? new Date(), mine = getResults().filter(r => r.gameId === game.id), chosen = filterResults(mine, {...options, now}), p = profile(chosen), rows = p.rows;
-  const trend = rolling(rows.map(r => r.score), 5), lv = byLevel(rows).filter(l => l.games), last = rows.slice(-20).reverse();
+  const lv = byLevel(rows).filter(l => l.games), last = rows.slice(-20).reverse();
   const faster = improvement(rows, r => -r.time, 2);
   return `<section class="analytics" aria-label="Statistiche personali">
     ${filtersMarkup(options)}
@@ -150,7 +158,7 @@ export function renderGameAnalytics(game, options = {}) {
       ${tile(whole(p.best), 'record')}
       ${tile(pct(p.clean), 'senza aiuti')}
     </div>
-    ${section('Andamento', 'Ogni puntino è una partita; la linea è la media delle ultime 5. Tocca per i dettagli.', trendChart(rows.map((r, i) => ({y: r.score, trend: trend[i], tip: `${shortDate(getPlayedDate(r))} · ${r.score} pt · liv. ${levelNumber(r.difficulty)} · ${time(r.time)}`})), {label: `Punti partita per partita: da ${whole(trend[0])} a ${whole(trend.at(-1))}, record ${whole(p.best)}`, from: shortDate(getPlayedDate(rows[0])), to: rows.length > 1 ? shortDate(getPlayedDate(rows.at(-1))) : '', best: true}))}
+    ${gameTrend(rows, true)}
     ${section('Velocità per livello', faster.verdict === 'up' ? `Sei più veloce di ${whole(faster.delta)} secondi in media, a parità di livello.` : 'Tempo medio: cerchio vuoto le prime partite, pieno le ultime.', dumbbell(lv.map(l => ({name: 'liv. ' + l.level, from: l.firstTime, to: l.lastTime, text: l.firstTime === null ? time(l.lastTime) : `${time(l.firstTime)} → ${time(l.lastTime)}`})), {label: 'Tempo medio per livello, prima e adesso', unit: faster.verdict === 'up' ? 'Cerchio vuoto: prime partite. Pieno: ultime.' : ''}))}
     ${section('Punti per livello', 'Media, da 0 a 1100.', bars(lv.map(l => ({name: 'liv. ' + l.level, value: l.score, text: whole(l.score) + ' pt', sub: l.games + ' ' + plural(l.games, 'partita', 'partite')})), {max: 1100, label: 'Punti medi per livello'}))}
     ${lossSection(rows)}

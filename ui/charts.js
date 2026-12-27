@@ -13,7 +13,7 @@ export function domain(values, { min = 0, max = 1100, span = 300, step = 100 } =
 }
 /** punti (valori singoli) + linea (tendenza). points: [{ y, trend, tip }] */
 export function trendChart(points, { label, from = '', to = '', best = false }) {
-  const H = 190, L = 34, R = 12, T = 14, B = 26, [lo, hi] = domain(points.flatMap(p => [p.y, p.trend]));
+  const H = 190, L = 34, R = 12, T = 14, B = 26, [lo, hi] = points.length ? domain(points.flatMap(p => [p.y, p.trend])) : [0, 1100]; // senza dati: solo la cornice
   const x = i => points.length === 1 ? (L + W - R) / 2 : L + 6 + i * (W - R - L - 12) / (points.length - 1), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   const ticks = [lo, (lo + hi) / 2, hi].map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${f1(y(v))}" y2="${f1(y(v))}"/><text class="tick" x="${L - 5}" y="${f1(y(v) + 4)}" text-anchor="end">${Math.round(v)}</text>`).join('');
   const line = points.length > 1 ? `<path class="line" d="M${points.map((p, i) => f1(x(i)) + ' ' + f1(y(p.trend))).join('L')}"/>` : '';

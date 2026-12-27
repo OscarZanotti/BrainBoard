@@ -269,7 +269,6 @@ Giornaliera|Daily
 Statistiche personali|Personal statistics
 record|best
 Non ancora giocato|Not played yet
-Completa una partita per iniziare a vedere le tue statistiche.|Complete a game to start seeing your statistics.
 Partite recenti|Recent games
 Nessuna partita nel periodo selezionato.|No games in the selected period.
 rendimento medio|average score
@@ -309,6 +308,11 @@ Quando rendi di più|When you play best
 Punti medi per momento della giornata.|Average points by time of day.
 Punti medi per momento della giornata|Average points by time of day
 Costanza|Consistency
+Gioca una partita per accendere i grafici|Play a game to light up the charts
+I grafici partono dalla prossima partita|The charts start with your next game
+Se avevi già giocato, controlla i filtri qui sopra o apri BrainBoard da dove hai giocato: ogni browser e ogni icona sulla schermata Home ha i suoi dati.|If you have already played, check the filters above or open BrainBoard where you played: every browser and every Home Screen icon keeps its own data.
+Qui vedrai i punti di ogni partita e la loro tendenza.|Here you will see the points of each game and their trend.
+Servono almeno 4 partite dello stesso gioco, a coppie dello stesso livello.|You need at least 4 plays of the same game, in pairs at the same level.
 Tutti i giochi|All games
 Ultime 12 partite, punti medi e miglioramento.|Last 12 games, average points and improvement.
 I punti tengono già conto di gioco e livello. Contano solo le partite con il punteggio attuale. «Stabile» vuol dire che la differenza è dentro la tua variabilità normale. Tutto resta su questo dispositivo.|Points already take the game and level into account. Only games with the current scoring count. “Steady” means the difference is within your normal variation. Everything stays on this device.
@@ -764,6 +768,7 @@ export const RULES = [
   [/^(?:Disegna con il gessetto) (.+)$/, (m, t) => `Draw with the ${t(m[1])} chalk`], [/^Gessetto (.+)$/, (m, t) => `${t(m[1])} chalk`],
   [/^(?:I progressi restano in questo browser(?: e, con l'account, anche online)?\.) (BrainBoard .+)$/, m => `Your progress stays in this browser${m[0].includes('account') ? ' and, with the account, online too' : ''}. ${m[1]}`],
   // statistiche
+  [/^Partite trovate: (\d+), con il punteggio precedente.+$/, m => `Games found: ${m[1]}, with the earlier scoring, which can't be compared. They stay in the history and calendar.`],
   [/^([^:]+): ((?:[^,:]+ (?:\d+|—)(?:, |$)){3,})$/, (m, t) => `${t(m[1])}: ${m[2].split(', ').map(x => { const i = x.lastIndexOf(' '); return t(x.slice(0, i)) + x.slice(i); }).join(', ')}`],
   [/^(\d+) gioc(?:o stabile|hi stabili)$/, m => `${n(m[1], 'steady game')}`],
   [/^([+−]?\d+) sul periodo prima$/, m => `${m[1]} on the period before`],

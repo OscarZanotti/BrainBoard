@@ -15,3 +15,5 @@
 **Non verificato**
 - Telefoni reali: fluidità, icona installata su iPhone e Android.
 - Soglia di 25 punti con giocatori veri: da ritarare quando ci saranno dati.
+
+**v0.10.1:** senza partite, o con sole partite del punteggio precedente, la pagina mostra le cornici dei grafici e il motivo (prima sparivano). Con meno di 5 giorni di gioco l'andamento è partita per partita.

@@ -30,7 +30,9 @@ for (const xs of [[500], [50, 1100], [1100], [50], [640, 655]]) { const [a, b] =
 // pagine
 const g = { id: 'torri', title: 'Torri' }, cats = [{ id: 'logica', title: 'Logica', games: [g, { id: 'orbita', title: 'Orbita' }] }];
 const clean = html => { assert.doesNotMatch(html, /NaN|undefined|Infinity|null/); return html; };
-assert.match(clean(renderGameAnalytics(g)), /Nessuna partita nel periodo/); clean(renderAnalytics(cats));
+assert.match(clean(renderGameAnalytics(g)), /Nessuna partita nel periodo/); { // senza partite confrontabili: cornici dei grafici e spiegazione, mai una pagina vuota
+  const none = clean(renderAnalytics(cats)); assert.match(none, /Gioca una partita per accendere i grafici/); assert.equal((none.match(/class="gchart/g) || []).length, 2);
+}
 for (let i = 0; i < 12; i++) { saveResult({ gameId: 'torri', date: '2026-12-28', mode: 'practice', difficulty: i % 2 ? 'easy' : 'hard', time: 60 - i * 4, moves: 5, errors: i < 6 ? 1 : 0, accuracy: 90, hints: 0, checks: 0 }); const one = clean(renderGameAnalytics(g)); if (i === 0) assert.match(one, /servono più partite/); clean(renderAnalytics(cats)); }
 assert.equal(getResults().length, 12);
 const page = renderGameAnalytics(g); for (const t of ['Andamento', 'Velocità per livello', 'Punti per livello', 'Dove perdi i punti', 'Ultime partite', 'in miglioramento']) assert(page.includes(t), t);
