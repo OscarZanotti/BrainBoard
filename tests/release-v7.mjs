@@ -49,7 +49,7 @@ assert.deepEqual([...needed].filter(f => f.startsWith('./fonts/')).sort(), ['./f
 // Peso: la prima apertura non deve tornare a crescere senza accorgersene (byte non compressi, senza i giochi)
 const { stat } = await import('node:fs/promises');
 let shellBytes = 0; for (const f of needed) if (!/^\.\/games\/(?!catalog)|^\.\/icon-|^\.\/ui\/en\.js|^\.\/$|sw\.js/.test(f)) shellBytes += (await stat(resolve(root, f))).size;
-assert(shellBytes < 380_000, 'shell weight ' + shellBytes);
+assert(shellBytes < 415_000, 'shell weight ' + shellBytes);
 
 // Service worker: CORE = esattamente il grafo necessario (meno sw.js), versione = impronta dei contenuti.
 const sw = await file('sw.js');

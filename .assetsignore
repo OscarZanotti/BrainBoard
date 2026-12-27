@@ -9,8 +9,8 @@
 !/manifest.webmanifest
 !/sw.js
 !/icon.svg
-!/icon-192.png
-!/icon-512.png
+!/icon-home-*.png
+!/icon-mask-512.png
 !/games/
 /games/*
 !/games/*.js
@@ -23,6 +23,7 @@
 !/fonts/*.woff2
 !/calendar.js
 !/daily.js
+!/analysis.js
 !/scoring.js
 !/fonts/OFL-*.txt
 !/legal/

@@ -1,14 +1,15 @@
 # BrainBoard
 
-**v0.9 — sfida di oggi in 5 giochi, inglese, lavagna girevole, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
+**v0.10 — statistiche con grafici, sfida di oggi in 5 giochi, inglese, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
+- **Novità v0.10** ([docs/QA-v10.md](docs/QA-v10.md)): statistiche rifatte (rendimento, miglioramento a parità di livello, grafici, pagina per gioco); la lavagna gira a ogni cambio di pagina; icona nuova.
 - **Novità v0.9** ([docs/QA-v09.md](docs/QA-v09.md)):
   - *La sfida di oggi* (`daily.js`, pagina `#daily`): 5 giochi, uno per categoria, uguali per tutti, con un totale. Aggiungere o togliere un gioco dal catalogo cambia i percorsi: farlo insieme a un rilascio.
   - *Condivisione* (`ui/share.js`): foglio del telefono o copia negli appunti, senza soluzioni.
   - *Inglese* (`ui/i18n.js`, `ui/en.js`): il codice resta in italiano; il dizionario traduce testi ed etichette prima del disegno. Una frase nuova va aggiunta a `ui/en.js` (`tests/i18n-v9.mjs` e `dev/qa-i18n.py` segnalano quelle mancanti). In inglese i giochi di parole sono nascosti e il quinto posto della sfida va a un secondo gioco di logica, visiva o numeri. La scelta è in `brainboard:lang:v1`.
-  - *Lavagna girevole* (`ui/flip.js`): si ribalta al cambio di segnalibro; spenta con le animazioni ridotte.
+  - *Lavagna girevole* (`ui/flip.js`): si ribalta al cambio di pagina (v0.10; nella v0.9 solo tra segnalibri); spenta con le animazioni ridotte.
   - *Test automatici*: `.github/workflows/test.yml` esegue `node scripts/test.mjs` a ogni push. Non blocca da solo il deploy di Cloudflare.
 - **Novità v0.8** ([docs/QA-v08.md](docs/QA-v08.md)): si parte da 1000 punti e si scala in diretta; indizi illimitati a costo crescente; timer in pausa quando l'app va in secondo piano; segno e bonus «senza aiuti».
 - **Novità v0.7** (misure e limiti in [docs/QA-v07.md](docs/QA-v07.md)):
@@ -93,7 +94,8 @@ BrainBoard/
 ├── daily.js               # v0.9: i 5 giochi della sfida di oggi e il totale
 ├── calendar.js            # v0.6: date civili e viste del calendario (giorno, settimana, mese, anno)
 ├── sync.js                # account facoltativo, coda offline brainboard:sync:v1, sincronizzazione, import delle partite da ospite
-├── stats.js               # Statistiche personali (markup usato nel Profilo)
+├── analysis.js            # v0.10: rendimento, miglioramento, punti persi (funzioni pure)
+├── stats.js               # Pagine delle statistiche (i grafici sono in ui/charts.js)
 ├── audio.js               # Effetti e musica originale via WebAudio
 ├── ui/                    # Kit a matita condiviso e moduli della shell
 │   ├── pencil.js          #   tratti a mano seminati (Pen, ink, raw)

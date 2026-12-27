@@ -17,7 +17,7 @@ for (const g of games) for (const k of ['title', 'subtitle', 'description']) ass
 // frasi fisse tra apici: maiuscola iniziale + almeno due parole, o lettere accentate
 const skip = /^(use strict|Offline non|Gioco sconosciuto|Gioco non caricato|Invalid|Inglese non|BrainBoard|Togli dai$|Aggiungi ai$)/;
 let checked = 0; const gaps = [];
-for (const f of ['app.js', 'stats.js', ...games.map(g => `games/${g.id}.js`)]) {
+for (const f of ['app.js', 'stats.js', 'ui/charts.js', ...games.map(g => `games/${g.id}.js`)]) {
   const code = (await src(f)).replace(/const STYLE\s*=\s*`[\s\S]*?`;/g, '').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
   for (const m of code.matchAll(/(?<![\w\\])'((?:[^'\\\n]|\\.)*)'/g)) {
     if (m[1] !== m[1].trim()) continue; // pezzo di una frase composta: lo copre una regola

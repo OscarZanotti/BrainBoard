@@ -267,28 +267,62 @@ Ultimi 30 giorni|Last 30 days
 Tutte|All
 Giornaliera|Daily
 Statistiche personali|Personal statistics
-Partite completate|Games completed
-Punti medi|Average points
-Record punti|Best score
-Correttezza media|Average accuracy
-Tempo medio|Average time
-tempo medio|average time
-Errori medi|Average mistakes
-Mosse medie|Average moves
-Correttezza|Accuracy
-Record|Best time
-Non ancora disponibile|Not available yet
+record|best
 Non ancora giocato|Not played yet
-Il tuo ritmo|Your rhythm
-Partite completate negli ultimi sette giorni|Games completed in the last seven days
 Completa una partita per iniziare a vedere le tue statistiche.|Complete a game to start seeing your statistics.
-Per categoria|By category
-Medie delle partite selezionate.|Averages of the selected games.
-Per gioco|By game
-Confronta i tempi dello stesso gioco. Apri una categoria per il dettaglio.|Compare times within the same game. Open a category for details.
 Partite recenti|Recent games
 Nessuna partita nel periodo selezionato.|No games in the selected period.
-Punti medi e record contano solo le partite con il punteggio attuale. Le statistiche sono salvate su questo dispositivo. La serie attiva si riferisce ai giorni effettivi in cui hai completato una sfida giornaliera, anche giocando quelle in archivio.|Average points and best scores only count games with the current scoring. Statistics are saved on this device. The active streak counts the actual days on which you completed a daily challenge, including ones from the archive.
+rendimento medio|average score
+miglioramento|improvement
+in miglioramento|improving
+in calo|slipping
+stabile|steady
+servono più partite|more games needed
+Progresso migliore|Best progress
+Da riprendere|Needs work
+Area più forte|Strongest area
+Costo maggiore|Biggest cost
+Momento migliore|Best time of day
+mattina|morning
+pomeriggio|afternoon
+sera|evening
+notte|night
+Andamento|Trend
+Punti medi al giorno (puntini) e media degli ultimi 7 giorni giocati (linea). Tocca per i dettagli.|Average points per day (dots) and average of the last 7 days played (line). Tap for details.
+Ogni puntino è una partita; la linea è la media delle ultime 5. Tocca per i dettagli.|Each dot is a game; the line is the average of the last 5. Tap for details.
+Miglioramenti per gioco|Improvement by game
+Ultime partite contro le prime, a parità di livello. Tocca un gioco per il dettaglio.|Latest games against the first ones, at the same level. Tap a game for details.
+Punti guadagnati o persi per gioco|Points gained or lost by game
+Le tue aree|Your areas
+Punti medi, da 0 al centro a 1100 sul bordo.|Average points, from 0 at the centre to 1100 at the edge.
+Dentro ogni area|Inside each area
+Un radar per area, un raggio per gioco. Scorri di lato per vederli tutti.|One radar per area, one spoke per game. Swipe sideways to see them all.
+Un raggio per gioco: punti medi, da 0 al centro a 1100 sul bordo.|One spoke per game: average points, from 0 at the centre to 1100 at the edge.
+nessun dato|no data
+Punti medi per area|Average points by area
+Dove perdi i punti|Where you lose points
+Nessun punto perso: partite perfette.|No points lost: perfect games.
+Punti persi in media a partita: la barra è la metà più recente, la tacca la metà precedente.|Points lost per game on average: the bar is the more recent half, the tick is the earlier half.
+Punti persi in media a partita.|Points lost per game on average.
+Punti persi per causa|Points lost by cause
+Quando rendi di più|When you play best
+Punti medi per momento della giornata.|Average points by time of day.
+Punti medi per momento della giornata|Average points by time of day
+Costanza|Consistency
+Tutti i giochi|All games
+Ultime 12 partite, punti medi e miglioramento.|Last 12 games, average points and improvement.
+I punti tengono già conto di gioco e livello. Contano solo le partite con il punteggio attuale. «Stabile» vuol dire che la differenza è dentro la tua variabilità normale. Tutto resta su questo dispositivo.|Points already take the game and level into account. Only games with the current scoring count. “Steady” means the difference is within your normal variation. Everything stays on this device.
+Le partite in questo periodo usano un punteggio precedente e non sono confrontabili.|The games in this period use an earlier scoring system and can't be compared.
+Velocità per livello|Speed by level
+Tempo medio: cerchio vuoto le prime partite, pieno le ultime.|Average time: hollow circle for the first games, solid for the latest.
+Cerchio vuoto: prime partite. Pieno: ultime.|Hollow circle: first games. Solid: latest.
+Tempo medio per livello, prima e adesso|Average time by level, before and now
+Punti per livello|Points by level
+Media, da 0 a 1100.|Average, from 0 to 1100.
+Punti medi per livello|Average points by level
+Ultime partite|Latest games
+data|date
+liv.|lev.
 Torri|Towers
 Posiziona le torri|Place the towers
 Una torre su ogni riga e colonna.|One tower in every row and column.
@@ -729,6 +763,18 @@ export const RULES = [
   [/^Disegno libero · (.+)$/, (m, t) => `Free drawing · ${t(m[1])}`],
   [/^(?:Disegna con il gessetto) (.+)$/, (m, t) => `Draw with the ${t(m[1])} chalk`], [/^Gessetto (.+)$/, (m, t) => `${t(m[1])} chalk`],
   [/^(?:I progressi restano in questo browser(?: e, con l'account, anche online)?\.) (BrainBoard .+)$/, m => `Your progress stays in this browser${m[0].includes('account') ? ' and, with the account, online too' : ''}. ${m[1]}`],
+  // statistiche
+  [/^([^:]+): ((?:[^,:]+ (?:\d+|—)(?:, |$)){3,})$/, (m, t) => `${t(m[1])}: ${m[2].split(', ').map(x => { const i = x.lastIndexOf(' '); return t(x.slice(0, i)) + x.slice(i); }).join(', ')}`],
+  [/^(\d+) gioc(?:o stabile|hi stabili)$/, m => `${n(m[1], 'steady game')}`],
+  [/^([+−]?\d+) sul periodo prima$/, m => `${m[1]} on the period before`],
+  [/^([+−]?\d+) pt a parità di livello$/, m => `${m[1]} pt at the same level`], [/^(\d+) pt persi a partita$/, m => `${m[1]} pt lost per game`], [/^(\d+) pt in media$/, m => `${m[1]} pt on average`],
+  [/^(\d+) gioc(?:o aspetta|hi aspettano) altre partite .+$/, m => `${n(m[1], 'game')} ${m[1] === '1' ? 'needs' : 'need'} more plays at the same level for a reliable comparison.`],
+  [/^Ultime 12 settimane: (\d+) giorn.+$/, m => `Last 12 weeks: ${n(m[1], 'day')} played. The lighter the square, the more you played.`],
+  [/^Partite al giorno nelle ultime 12 settimane: (\d+) giorni giocati$/, m => `Games per day over the last 12 weeks: ${n(m[1], 'day')} played`],
+  [/^Punti medi al giorno: da (\S+) a (\S+)$/, m => `Average points per day: from ${m[1]} to ${m[2]}`],
+  [/^Punti partita per partita: da (\S+) a (\S+), record (\S+)$/, m => `Points game by game: from ${m[1]} to ${m[2]}, best ${m[3]}`],
+  [/^Sei più veloce di (\d+) secondi in media, a parità di livello\.$/, m => `You are ${m[1]} seconds faster on average, at the same level.`],
+  [/^prima (\d+)$/, m => `before ${m[1]}`],
   // account
   [/^sincronizzato (oggi|.+) alle (\S+)$/, (m, t) => `synced ${t(m[1])} at ${m[2]}`],
   [/^(\d+) partit[ae] in attesa$/, m => `${n(m[1], 'game')} waiting`],

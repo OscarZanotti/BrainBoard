@@ -3,7 +3,7 @@
 // eventi; il disegno a matita è un passaggio successivo (ui/shell-draw.js) che non serve alla logica.
 import { CATALOG, loadGame, loadedGame } from './games/catalog.js';
 import { clearDeviceData, getProfile, setProfile, getResults, saveResult, getRanking, getStats, getSettings, setSettings, getFavorites, toggleFavorite, getStreak, getPlayedDate, summarizeResults, isCurrent } from './data.js';
-import { renderAnalytics } from './stats.js';
+import { renderAnalytics, renderGameAnalytics, bindCharts } from './stats.js';
 import { initAudio, updateAudio, feedback } from './audio.js';
 import { MATERIALS, applyMaterial } from './ui/materials.js';
 import { setMaterial, canDraw } from './ui/kit.js';
@@ -17,7 +17,7 @@ import { countryName, countryOptions } from './ui/countries.js';
 import { dailyPath, pathStatus } from './daily.js';
 import { initLang, lang, setLang, locale, t, LANGS } from './ui/i18n.js';
 import { shareText } from './ui/share.js';
-import { startFlip, runFlip, endFlip } from './ui/flip.js';
+import { startFlip, runFlip, endFlip, whenFlat } from './ui/flip.js';
 
 await initLang(); // prima di tutto: in italiano non scarica nulla
 
@@ -31,7 +31,7 @@ const categories = [
 const games = categories.flatMap(c => c.games);
 const categoryOf = g => categories.find(c => c.games.includes(g));
 const levelWord = id => 'livello ' + levelNumber(id);
-const VERSION = 'v0.9';
+const VERSION = 'v0.10';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabsEl = $('#tabs'), bookmarksEl = $('#bookmarks'), toastEl = $('#toast'), book = $('#book');
@@ -326,13 +326,13 @@ function showGame(g, requestedMode, requestedDifficulty, requestedDate) {
   function begin(game) {
     if (!active) return;
     mount?.replaceChildren?.();
-    started = true; played = 0; runningFrom = null; resumeClock(); // il tempo parte quando il gioco è davvero sulla lavagna
+    started = true; played = 0; runningFrom = null; whenFlat(resumeClock); // il tempo parte quando il gioco è sulla lavagna e la lavagna è ferma
     try { cleanup = game.create(mount, { seed, mode, difficulty, category: c.id, complete: end, notify, feedback: gameFeedback, setHint: fn=>{hintAction=fn;refreshAssist();}, useHint, verify, remainingChecks:()=>MAX_CHECKS-checks, remainingHints:()=>Infinity, mistake }); }
     catch (e) { clearInterval(interval); if (mount) mount.textContent = 'Impossibile avviare il gioco. Riprova.'; console.error(e); }
   }
   const module = loadedGame(g.id);
   if (module) begin(module);
-  else loadGame(g.id).then(begin, e => {
+  else loadGame(g.id).then(m => whenFlat(() => begin(m)), e => {
     if (!active) return; clearInterval(interval); console.warn('Gioco non caricato', e);
     if (mount) mount.innerHTML = `<div class="empty"><p class="h2">Il gioco non si è caricato</p><p class="body">Controlla la connessione e riprova.</p><div class="row-words">${word('riprova', 'data-retry="1"')}</div></div>`;
   });
@@ -511,7 +511,7 @@ function renderStatistics(gameId) {
     ${word('calendario', 'data-nav="calendar"', 'small')}
   </div>
   ${rule('st1')}
-  ${renderAnalytics(shown, analyticsOpts)}
+  ${g ? renderGameAnalytics(g, analyticsOpts) : renderAnalytics(shown, analyticsOpts)}
   ${g?`<div class="row-words">${word('Torna al gioco',`data-nav="practice/${g.id}"`)}${word('Allenamento',`data-nav="training/${g.id}"`)}</div>`:''}`;
 }
 
@@ -689,7 +689,6 @@ function applySettings() {
 }
 
 /* ---------------- router ---------------- */
-const DEPTH = { home: 0, category: 2, calendar: 1, favorites: 2, friends: 2, profile: 2, statistics: 2, practice: 3, training:3, ranking: 2, settings: 3, 'account-new': 3, play: 4, result: 4 };
 let pageView = 'home';
 function setPage(view, area, html) {
   pageView = view;
@@ -706,16 +705,24 @@ function viewTab(page, parts) {
 /** la scheda di una pagina: la lavagna comprende categorie, giochi e partite */
 const section = route => { const page = (route || 'home').split('/')[0], tab = viewTab(page, []); return BOOKMARKS.some(b => b.id === tab) ? tab : 'cover'; };
 const sectionIndex = id => BOOKMARKS.findIndex(b => b.id === id);
+const DEPTH = { category: 1, daily: 1, practice: 2, training: 3, play: 4, result: 5, settings: 1, 'account-new': 1 };
+/** verso del giro: tra schede segue l'ordine dei segnalibri, dentro una scheda la profondità (avanti o indietro) */
+function flipDir(a, b) {
+  const from = sectionIndex(section(a)), to = sectionIndex(section(b));
+  if (from !== to) return to > from ? 1 : -1;
+  const deep = r => (DEPTH[r.split('/')[0]] || 0) + (r.startsWith('statistics/') ? 1 : 0);
+  return deep(b) >= deep(a) ? 1 : -1;
+}
 let renderToken = 0, introTimer = 0, updateReady = false;
 function render(opts = {}) {
-  dispose(); dispose = () => {};
   if (updateReady && !(location.hash.slice(1) || 'home').startsWith('play/')) { updateReady = false; location.reload(); return; }
   const route = location.hash.slice(1) || 'home', parts = route.split('/');
   let page = parts[0];
   const oldRoute = previousRoute, changed = oldRoute !== route, animate = !opts.still && changed && !firstRender && motionAllowed() && canDraw();
-  // cambio di scheda (segnalibro): la lavagna si ribalta. Dentro la stessa scheda passa il cancellino, come prima.
-  const from = section(oldRoute), to = section(route), flip = animate && from !== to;
-  endFlip(); if (flip) startFlip();
+  // ogni cambio di pagina ribalta la lavagna; sfogliare giorni e mesi nel calendario resta sulla stessa pagina: solo cancellino
+  const flip = animate && !(page === 'calendar' && oldRoute.split('/')[0] === 'calendar');
+  endFlip(); if (flip) startFlip(); // la copia si fa prima di smontare la partita che si lascia
+  dispose(); dispose = () => {};
   if (page === 'index') { replaceRoute('home'); return; }
   else if (page === 'category') { const c = categories.find(x => x.id === parts[1]); if (c) setPage('category', c.id, renderCategory(c)); else page = 'home'; }
   else if (page === 'training') { const g=games.find(x=>x.id===parts[1]); if(g)setPage('training',categoryOf(g).id,renderTraining(g));else page='home'; }
@@ -760,7 +767,7 @@ function render(opts = {}) {
     app.classList.toggle('intro', intro);
     if (intro) { clearTimeout(introTimer); introTimer = setTimeout(() => { app.classList.remove('intro'); if (pageView === 'home') app.classList.add('static'); }, 1000); }
     const token = ++renderToken;
-    const draw = () => { if (token !== renderToken) return; decorate(app, M, { animate: traced, materials: MATERIALS }); if (flip) runFlip(sectionIndex(to) > sectionIndex(from) ? 1 : -1); };
+    const draw = () => { if (token !== renderToken) return; decorate(app, M, { animate: traced, materials: MATERIALS }); if (flip) runFlip(flipDir(oldRoute, route)); };
     if (!document.fonts || document.fonts.status === 'loaded') requestAnimationFrame(draw);
     else document.fonts.ready.then(() => requestAnimationFrame(draw));
   }
@@ -781,6 +788,7 @@ function bindPage(page) {
     });
   }
   if (page === 'statistics') {
+    bindCharts(app);
     for (const type of ['mode', 'period', 'difficulty']) app.querySelector('#analytics-' + type)?.addEventListener('change', e => { analyticsOpts[type] = e.target.value; rerender(); app.querySelector('#analytics-' + type)?.focus?.({ preventScroll: true }); });
   }
   if (page === 'account-new') app.querySelector('#signup-form')?.addEventListener('submit', e => { e.preventDefault(); submitSignup(); });
