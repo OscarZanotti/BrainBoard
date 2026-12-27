@@ -11,9 +11,8 @@ JS = r"""async ([S, scale, rounded]) => {
   const { geometry } = await import('/ui/shell-brain.js'), g = geometry(), C = { logica: '#6fb0ea', numeri: '#f2c14e', visuale: '#5fcf9f', memoria: '#b391ec', parole: '#f08fa9' };
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
-  const bg = x.createRadialGradient(400, 300, 60, 512, 512, 760); bg.addColorStop(0, '#2f594f'); bg.addColorStop(1, '#16302b'); x.fillStyle = bg; x.fillRect(0, 0, 1024, 1024);
-  // aloni del cancellino
-  x.lineCap = 'round'; for (let i = 0; i < 7; i++) { x.strokeStyle = `rgba(230,240,228,${.018 + rnd() * .02})`; x.lineWidth = 60 + rnd() * 70; x.beginPath(); const y = rnd() * 1024; x.moveTo(-50, y); x.quadraticCurveTo(512, y - 160 + rnd() * 120, 1080, y - 90); x.stroke(); }
+  x.fillStyle = '#1f433b'; x.fillRect(0, 0, 1024, 1024); // tinta piena: una sfumatura, ridotta a palette, farebbe le bande
+  x.lineCap = 'round';
   const k = 1024 * scale / 352, tx = p => 512 + (p[0] - 202) * k, ty = p => 512 + (p[1] - 131) * k;
   const path = (pts, close) => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p))); if (close) x.closePath(); };
   // tronco e cervelletto, dietro
