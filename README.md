@@ -4,7 +4,7 @@
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
-- **Novità v0.11**: nella lavagna principale ogni area del cervello si colora dal basso per la quota di sfide di oggi completate in quella sezione (`fillShape` e `paintArea` in `ui/shell-brain.js`); al completo compare ★. Tutte le sfide della sezione contano, non solo quelle del percorso da 5.
+- **Novità v0.11**: tempo di riferimento del Sudoku esperto (9×9) da 165 a 600 s, stima da ritarare con tempi reali; nella lavagna principale ogni area del cervello si colora dal basso per la quota di sfide di oggi completate in quella sezione (`fillShape` e `paintArea` in `ui/shell-brain.js`); al completo compare ★. Tutte le sfide della sezione contano, non solo quelle del percorso da 5.
 - **Novità v0.10** ([docs/QA-v10.md](docs/QA-v10.md)): statistiche rifatte (rendimento, miglioramento a parità di livello, grafici, pagina per gioco); la lavagna gira a ogni cambio di pagina; icona nuova.
 - **Novità v0.9** ([docs/QA-v09.md](docs/QA-v09.md)):
   - *La sfida di oggi* (`daily.js`, pagina `#daily`): 5 giochi, uno per categoria, uguali per tutti, con un totale. Aggiungere o togliere un gioco dal catalogo cambia i percorsi: farlo insieme a un rilascio.

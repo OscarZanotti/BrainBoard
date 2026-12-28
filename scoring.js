@@ -35,7 +35,12 @@ const BASE_SECONDS = Object.freeze({torri:35,orbita:100,circuito:65,bilancia:70,
 export const HINT_LIMITS = Object.freeze(Object.fromEntries(Object.keys(BASE_SECONDS).map(id=>[id,['eco','mosaico','lampo','duo'].includes(id)?2:3])));
 export function hintLimit(id){return HINT_LIMITS[id]??3;}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(v))?Number(v):min));
-export function referenceSeconds(gameId,difficulty){return (BASE_SECONDS[gameId]||90)*(LEVEL_FACTOR[DIFFICULTIES.indexOf(difficulty)]??1);}
+const baseReference=(gameId,difficulty)=>(BASE_SECONDS[gameId]||90)*(LEVEL_FACTOR[DIFFICULTIES.indexOf(difficulty)]??1);
+// Eccezioni dove il livello cambia la scala del puzzle: il Sudoku esperto è un 9×9 con circa 47 caselle vuote, gli altri
+// livelli sono 4×4 e 6×6. Con il fattore comune (165 s) quasi ogni partita finiva al minimo. I 600 s sono una stima, da
+// ritarare con tempi reali. Il punteggio si ricalcola dai dati salvati, quindi vale anche per le partite già giocate (v0.8+).
+const REFERENCE_OVERRIDES=Object.freeze({sudoku:Object.freeze({expert:600})});
+export function referenceSeconds(gameId,difficulty){return REFERENCE_OVERRIDES[gameId]?.[difficulty]??baseReference(gameId,difficulty);}
 // Tempo minimo plausibile per una partita vinta: 2% del tempo di riferimento, almeno 1,5 s, e almeno 0,12 s
 // per mossa. Volutamente largo: un giocatore esperto e veloce non deve mai essere scartato (QA 21/12/2026:
 // la prima soglia, 5%, scartava un Nonogram vinto in 4,9 s, tempo possibile anche per una persona).
@@ -54,7 +59,7 @@ export function scoreResult(r,{legacy=false}={}){
   const {live,...costs}=scoreCosts(r), clean=clamp(r.hints,0,MAX_HINTS)===0&&clamp(r.errors,0,1000000)===0, bonus=clean?CLEAN_BONUS:0;
   return {score:live+bonus,...costs,bonus,clean};
  }
- const seconds=referenceSeconds(r.gameId,r.difficulty);
+ const seconds=baseReference(r.gameId,r.difficulty); // punteggi precedenti: restano com'erano
  const accuracy=clamp(r.accuracy,0,100), time=clamp(r.time,0,604800), errors=clamp(r.errors,0,1000000);
  const hints=clamp(r.hints,0,hintLimit(r.gameId)), checks=clamp(r.checks,0,MAX_CHECKS);
  const precision=Math.round(500*accuracy/100), speed=Math.round(300*seconds/(seconds+time));

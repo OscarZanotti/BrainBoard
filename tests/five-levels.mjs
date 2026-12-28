@@ -46,6 +46,10 @@ assert(score({})>score({time:60}));assert(score({})>score({hints:1}));assert(sco
 // Punteggio 2 (v0.8): 1000 a scalare; 500 punti persi al tempo di riferimento, indizi 20·40·60, errori 30, minimo 50, bonus 100.
 {
  const s2=x=>scoreResult({...r,scoringVersion:2,...x});
+ // Sudoku esperto (9×9): 10 minuti senza aiuti valgono quanto il riferimento degli altri giochi, 15 minuti non sono al minimo; le partite col vecchio punteggio non cambiano
+ assert.deepEqual([300,600,900].map(time=>s2({gameId:'sudoku',difficulty:'expert',time}).score),[850,600,350]);
+ assert.equal(referenceSeconds('sudoku','hard'),135);
+ assert.equal(scoreResult({gameId:'sudoku',difficulty:'expert',time:165,errors:0,accuracy:100,hints:0,checks:0,scoringVersion:1}).speed,150);
  for(const id of ids)for(const d of DIFFICULTIES)assert.equal(s2({gameId:id,difficulty:d,time:referenceSeconds(id,d)}).score,600,id+' '+d);
  assert.equal(s2({time:0}).score,1100);assert.equal(s2({time:0,checks:1}).score,1075);assert.equal(s2({time:0,checks:1,gameId:'bilancia'}).score,1100);
  assert.deepEqual([0,1,2].map(nextHintCost),[20,40,60]);assert.deepEqual([1,2,3].map(hints=>s2({time:0,hints}).hintCost),[20,60,120]);
