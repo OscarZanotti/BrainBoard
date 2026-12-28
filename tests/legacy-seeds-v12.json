@@ -1,0 +1,198 @@
+{
+ "codice": [
+  "d8c5db0885e5835729db0f28",
+  "e010adaa1781207ae975e735",
+  "7d964ac4ebcf901483f2d0dc",
+  "6447dc744fb332f98e0660f6",
+  "39e612f13e9cd1a1c091d689"
+ ],
+ "mine": [
+  "07e22e188b15c4698a490120",
+  "437f9fafb9f80bf9e9aa39bc",
+  "fca003736b0d708b2a2f720f",
+  "d4c7ad523fafaa8cd98ab96c",
+  "fcf122ae74d4b0170f93d885"
+ ],
+ "travaso": [
+  "b8def4545e06241435747d4e",
+  "71f3b7c5e543149ab7540542",
+  "90e419fb51974860755527ae",
+  "277a999a07a8640ded4a6031",
+  "79c053d73f02ec60fcb17836"
+ ],
+ "indagine": [
+  "bda30c5003679deb57ce8bd1",
+  "dbecc021a3507fa7bb191fdf",
+  "5d117642d06711b9d9e3bdb8",
+  "1260e7fef3851d3c11acaad9",
+  "fd7a428be016d93a9a47a970"
+ ],
+ "incastro": [
+  "2fbb8d887076c45672590280",
+  "c5a38de2436e35df4b7864a1",
+  "ee1aa819200aee2f4d8abcee",
+  "11d226aa25a4ea8b92115ed4",
+  "b2d9009fb5501c3986279b2e"
+ ],
+ "specchi": [
+  "51464e47075c3888e7cdad7f",
+  "2c6c6a6a956cb0309b1c4e79",
+  "a4e070b7daa066ac9ac4fdbc",
+  "746c110abf9260d17f6def56",
+  "4d1a07aa391b3a0b723cdd60"
+ ],
+ "ponti": [
+  "5e191abad39f164a637fc7f5",
+  "48b5ada0b53132807bfb6c63",
+  "5061965e283a62e61ab401d2",
+  "106e8f9fc1e484007866f54b",
+  "feb9641b61446daed6f12812"
+ ],
+ "parcheggio": [
+  "b6228b184a22cc2b95f9c944",
+  "ecb53e143d215ab54d65e8f5",
+  "01e19cb59fbda6224d9eafbe",
+  "8fca5ad6fc83caef30a5896b",
+  "4e6a6aa5cdd800c569182092"
+ ],
+ "simmetria": [
+  "fe901c11921661c0229ca128",
+  "946cf52fa0995c7c25e95373",
+  "893f7c0ca6d35968b649a7d1",
+  "99eaaca1a8f5a8da0939c84d",
+  "d89240940a34a150ae3335c0"
+ ],
+ "rotazioni": [
+  "a79d2cff707879eae00771d0",
+  "a319304b7ddcc2ed989b3bfd",
+  "3af926d0917531aa4e7f7262",
+  "254e24aa23c8a00c687c2022",
+  "d7db4491d95cf30931daaabb"
+ ],
+ "bersaglio": [
+  "3724f7a3017a0943eeafebcf",
+  "d7ed4b93dcfc0fe402e47e1e",
+  "07744513a25683ec19d74ccf",
+  "6b393193f75e4115d0cea47c",
+  "953d10f2324710952f142c98"
+ ],
+ "piramide": [
+  "4e8434b734216a65bb35a9eb",
+  "8c6118655c613bc773ddb863",
+  "19dae5b16025bab0b6d47f61",
+  "e8c2839a87ed74921305a922",
+  "b94e4cae429bc68f8137e03b"
+ ],
+ "cifrario": [
+  "2314102fddc6f42f14e25a36",
+  "eb1d76db544c91411de7d4ef",
+  "eca86fbbc4ce2dfe3b563482",
+  "6970e7fe8931da1056a6834d",
+  "bbe656fe0d0d9cfc6c8e6fc2"
+ ],
+ "linea": [
+  "0c3b779d3320f7bb098b68e3",
+  "cb6a325e328f16833fb5dade",
+  "0dd3f71bb6d1e82c956d9d6f",
+  "b39a0e0ce8d73db2f688349f",
+  "abad1d685186a50023a6db44"
+ ],
+ "orologi": [
+  "e37eff74606566a141baae2c",
+  "cc0263b288f0a506a0797e7f",
+  "d795309e71258fa15249a975",
+  "c755f4034c9c8a9ed26a3f61",
+  "b77cdfabe768b6c7d7823d9e"
+ ],
+ "fusione": [
+  "dadd5352a10d83d5469d493e",
+  "6dfd90e8143f45bbe2bf58f9",
+  "55a087163ce2e85bf0f94210",
+  "35aee89ed2462b2d8928aec0",
+  "a5736c0a886c588a7035e318"
+ ],
+ "mappa": [
+  "7bb52449b18b6f7bf54346e0",
+  "3dc3068cc43807da5924d186",
+  "02b5d3b7c2d069c7ad7a1173",
+  "47bdc0594a9bffbdeb86aa89",
+  "256ea7e9341ea549c1511fb4"
+ ],
+ "manca": [
+  "09474f3ddc29e6c7470ba96f",
+  "e6b0ca9f3d2469c4390cd136",
+  "304cfc6d5697f874ae8f30b8",
+  "13c42be025dc3c3863d53cf8",
+  "0cf6c3d4132b67107ed8b977"
+ ],
+ "indietro": [
+  "39fa2ea1ff7df65e539a5cd4",
+  "88c8b86c4e786f9c1121f4d6",
+  "b7c87a3ab84a0426d5044aee",
+  "d2ae37b16741961a76a198b7",
+  "032e77949d7db403c8638519"
+ ],
+ "bicchieri": [
+  "bdb298ab25bf46c78cd836ec",
+  "d887583b94803e93d787382e",
+  "bd115d92e4b5694b670b3c1f",
+  "aca88e7fccec696cbd6492bc",
+  "eaee0bf64b66188eb386537f"
+ ],
+ "scatola": [
+  "f0603ece3173ea77a18fec5e",
+  "ceb61d6a94621f0b444bf475",
+  "bee989dc84c259906eb11310",
+  "f033c6ed7db57dcc66205209",
+  "cded236842eefdbd0fda0691"
+ ],
+ "racconto": [
+  "d5dc0b354cb730e39f40a507",
+  "dbf0cf05db9ed7454f3d0dfc",
+  "6523da2e5b7d7260773916c1",
+  "552ba40b8148846ee50b5f0f",
+  "1c5e60e37443f8a5e8b33cd1"
+ ],
+ "ritratto": [
+  "04203b46065fc8220232591b",
+  "c45ebb6a680db097d6ada6f7",
+  "5b45d25bde0b43635bcf6ef3",
+  "bd847ae00ec796b9734fe077",
+  "44d53d92d7f5a365a9889ea6"
+ ],
+ "segreta": [
+  "b006d8f38a2ec409c6713127",
+  "5472738cd8014e5d58f1ba71",
+  "1ea85bc04f513d1c5bc35c2f",
+  "89e8dbdc9e1ab71b2bd8a6b9",
+  "44e1a778a80a1309f12ebf03"
+ ],
+ "intreccio": [
+  "1dd4e6e3c54a61d85d6b946a",
+  "989304b6e0a9d1ca5c88fe93",
+  "30ecbb55cdb3645619c2f348",
+  "22bfbe68cefbc499de605e35",
+  "921a7bda526c1217b0ccd8a2"
+ ],
+ "cruciverba": [
+  "012bca15005e205ec8443e54",
+  "0013b5fea838d1e389cd5a58",
+  "f6a096841bfa7ab229a93540",
+  "cac1a7a684de1a8ece681a29",
+  "844f1cc6ab9c9e40700c56ee"
+ ],
+ "contrari": [
+  "9b578eadd2d123339bdee65f",
+  "96583f8a9fd7c737ece2f1c6",
+  "703e96a4b2fcfb47e81e4036",
+  "0bf83c94bc148fd87270117d",
+  "17e69077efc9cc320188846f"
+ ],
+ "proverbi": [
+  "3e85edecbceda6912dc1f9cc",
+  "d8d8c47b7e656ca44467af65",
+  "e38390360ffbbe54c177ea19",
+  "bc794be74e83e202ead08be1",
+  "9a02255138078cc3fe1465f4"
+ ]
+}

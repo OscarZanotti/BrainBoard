@@ -1,4 +1,4 @@
-// v0.7 — rilascio (sostituisce release-v6): registro dei 22 giochi, caricati su richiesta da games/catalog.js, grafo completo degli asset (import ES,
+// v0.7 — rilascio (sostituisce release-v6): registro dei 50 giochi, caricati su richiesta da games/catalog.js, grafo completo degli asset (import ES,
 // CSS url(), link di index.html, sync.js, scoring.js, calendar.js, font a gesso) tutto precaricato in CORE e pubblicato
 // dall'allowlist, cache v7 con impronta dei contenuti, prima cache e poi rete, pulizia limitata alle cache brainboard-shell-* e brainboard-chalk-*, niente account demo, API /api/* mai dalla cache, legal/*.html pubblicati, worker/migrations/
 // docs/dev/prototypes/tests esclusi, wrangler.jsonc con Worker, run_worker_first e binding D1.
@@ -9,10 +9,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = p => readFile(resolve(root, p), 'utf8');
-const ids = ['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico', 'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto', 'corone', 'eclissi', 'riquadri', 'scala', 'filo'];
+const ids = ['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico', 'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto', 'corone', 'eclissi', 'riquadri', 'scala', 'filo',
+  'codice', 'mine', 'travaso', 'indagine', 'incastro', 'specchi', 'ponti', 'parcheggio', 'simmetria', 'rotazioni', 'bersaglio', 'piramide', 'cifrario', 'linea', 'orologi', 'fusione', 'mappa', 'manca', 'indietro', 'bicchieri', 'scatola', 'racconto', 'ritratto', 'segreta', 'intreccio', 'cruciverba', 'contrari', 'proverbi'];
 const source = await file('app.js'), html = await file('index.html');
 
-// Registro: la shell importa solo il catalogo; il catalogo elenca e carica esattamente i 22 moduli, con gli stessi testi.
+// Registro: la shell importa solo il catalogo; il catalogo elenca e carica esattamente i 50 moduli, con gli stessi testi.
 const appImports = [...source.matchAll(/\bfrom\s*["'](\.\/[^"']+)["']/g)].map(m => m[1]);
 assert.deepEqual(appImports.filter(p => p.startsWith('./games/')), ['./games/catalog.js'], 'games are loaded on demand');
 const { CATALOG, loadGame, loadedGame } = await import(pathToFileURL(resolve(root, 'games/catalog.js')));
@@ -46,10 +47,10 @@ while (queue.length) {
 for (const id of ids) assert(needed.has(`./games/${id}.js`), id);
 for (const must of ['./sync.js', './scoring.js', './calendar.js', './ui/chalkboard.js', './ui/kit.js', './ui/pencil.js', './ui/materials.js', './ui/paper.css', './styles.css', './data.js', './audio.js', './stats.js']) assert(needed.has(must), must);
 assert.deepEqual([...needed].filter(f => f.startsWith('./fonts/')).sort(), ['./fonts/chalk-extra.woff2', './fonts/chalk-nanum.woff2'], 'the app downloads only the two chalk fonts');
-// Peso: la prima apertura non deve tornare a crescere senza accorgersene (byte non compressi, senza i giochi)
+// Peso: la prima apertura non deve tornare a crescere senza accorgersene (byte non compressi, senza i giochi; v0.12: +12 KB per testi e vignette di 28 giochi)
 const { stat } = await import('node:fs/promises');
 let shellBytes = 0; for (const f of needed) if (!/^\.\/games\/(?!catalog)|^\.\/icon-|^\.\/ui\/en\.js|^\.\/$|sw\.js/.test(f)) shellBytes += (await stat(resolve(root, f))).size;
-assert(shellBytes < 415_000, 'shell weight ' + shellBytes);
+assert(shellBytes < 430_000, 'shell weight ' + shellBytes);
 
 // Service worker: CORE = esattamente il grafo necessario (meno sw.js), versione = impronta dei contenuti.
 const sw = await file('sw.js');

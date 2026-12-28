@@ -15,7 +15,7 @@ for (let i = 0; i < 1200; i++) {
   assert(!p.some(id => before.includes(id)), 'no game two days running: ' + day(i));
   for (const id of p) seen.set(id, (seen.get(id) || 0) + 1); before = p;
 }
-assert.equal(seen.size, 22); for (const c of all) { const n = c.games.map(g => seen.get(g.id)); assert(Math.max(...n) - Math.min(...n) <= 2, 'fair rotation (partial first and last round): ' + c.id); }
+assert.equal(seen.size, 50); for (const c of all) { const n = c.games.map(g => seen.get(g.id)); assert(Math.max(...n) - Math.min(...n) <= 2, 'fair rotation (partial first and last round): ' + c.id); }
 const d = day(0), path = dailyPath(all, d);
 const res = (gameId, extra = {}) => { const r = { id: gameId + (extra.mode || ''), gameId, date: d, mode: 'daily', difficulty: 'normal', time: 10, moves: 4, errors: 0, accuracy: 100, hints: 0, checks: 0, scoringVersion: 2, rulesVersion: 2, name: 'x', createdAt: d + 'T10:00:00Z', ...extra }; return { ...r, ...scoreResult(r) }; };
 let s = pathStatus(path, d, []); assert.deepEqual([s.done, s.total, s.next, s.clean], [0, 0, path[0], false]);

@@ -5,7 +5,12 @@ import { DIFFICULTIES, MAX_CHECKS, MAX_HINTS, RULES_VERSION, dailyDifficulty, hi
 
 export const GAME_IDS = Object.freeze(['torri', 'orbita', 'sentiero', 'nonogram', 'sudoku', 'circuito', 'bilancia', 'mosaico',
   'somma', 'serie', 'frazioni', 'eco', 'duo', 'lampo', 'anagrammi', 'lessico', 'alfabeto',
-  'corone', 'eclissi', 'riquadri', 'scala', 'filo']);
+  'corone', 'eclissi', 'riquadri', 'scala', 'filo',
+  'codice', 'mine', 'travaso', 'indagine',
+  'incastro', 'specchi', 'ponti', 'parcheggio', 'simmetria', 'rotazioni',
+  'bersaglio', 'piramide', 'cifrario', 'linea', 'orologi', 'fusione',
+  'mappa', 'manca', 'indietro', 'bicchieri', 'scatola', 'racconto', 'ritratto',
+  'segreta', 'intreccio', 'cruciverba', 'contrari', 'proverbi']);
 export const TERMS_VERSION = '2026-12-21';
 export const MAX_RESULTS_PER_SYNC = 200;
 

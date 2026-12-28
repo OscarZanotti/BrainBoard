@@ -11,14 +11,16 @@ const lines = (await src('ui/en.js')).match(/const TEXT = `\n([\s\S]*?)\n`;/)[1]
 for (const l of lines) assert.equal(l.split('|').length, 2, 'one separator: ' + l);
 assert.equal(TABLE.size, lines.length, 'no duplicate entries');
 const games = Object.entries(CATALOG).filter(([k]) => k !== 'parole').flatMap(([, l]) => l);
-assert.equal(games.length, 17);
+assert.equal(games.length, 40);
 const NAMES = new Set(['Nonogram', 'Sudoku', 'Duo']); // uguali in inglese
 for (const g of games) for (const k of ['title', 'subtitle', 'description']) assert(TABLE.has(g[k]) || NAMES.has(g[k]), g.id + ' ' + k + ': ' + g[k]);
 // frasi fisse tra apici: maiuscola iniziale + almeno due parole, o lettere accentate
 const skip = /^(use strict|Offline non|Gioco sconosciuto|Gioco non caricato|Invalid|Inglese non|BrainBoard|Togli dai$|Aggiungi ai$)/;
 let checked = 0; const gaps = [];
 for (const f of ['app.js', 'stats.js', 'ui/charts.js', ...games.map(g => `games/${g.id}.js`)]) {
-  const code = (await src(f)).replace(/const STYLE\s*=\s*`[\s\S]*?`;/g, '').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+  const code = (await src(f)).replace(/const STYLE\s*=\s*`[\s\S]*?`;/g, '').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '')
+    .replace(/\bL\('(?:[^'\\\n]|\\.)*', '(?:[^'\\\n]|\\.)*'\)/g, 'L()') // v0.12: L('italiano', 'english') porta già la traduzione accanto
+    .replace(/^ {2}\['[a-z]+', V\(.*$/gm, ''); // Racconto: frasi e domande nelle due lingue
   for (const m of code.matchAll(/(?<![\w\\])'((?:[^'\\\n]|\\.)*)'/g)) {
     if (m[1] !== m[1].trim()) continue; // pezzo di una frase composta: lo copre una regola
     const s = m[1].replace(/\\'/g, "'").trim();
@@ -33,4 +35,4 @@ for (const [it, en] of [
   ['  livello 4  ', '  level 4  '], ['Ciao, Ospite!', 'Hello, Guest!'], ['Ciao, Luna!', 'Hello, Luna!'], ['1 giorno', '1 day'], ['12 giorni', '12 days'],
   ['Cerchio pesa meno di Stella.', 'Circle weighs less than Star.'], ['Carta 3: Parola sole, coppia trovata', 'Card 3: word sun, pair found'], ['981 pt', '981 pt'],
 ]) assert.equal(t(it), en);
-console.log(`PASS v0.9 — english: ${TABLE.size} entries, ${checked} fixed strings covered, 17 games, variable phrases.`);
+console.log(`PASS v0.9 — english: ${TABLE.size} entries, ${checked} fixed strings covered, 40 games, variable phrases.`);

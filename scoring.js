@@ -31,7 +31,9 @@ export const nextHintCost = used => HINT_STEP * (used + 1);
 // Giochi che non segnalano ogni errore durante la partita (rivelerebbe la soluzione): si contano alla fine.
 export const SILENT_ERRORS = Object.freeze(['sudoku','nonogram','orbita','alfabeto','mosaico']);
 const LEVEL_FACTOR = [.65,.8,1,1.35,1.65];
-const BASE_SECONDS = Object.freeze({torri:35,orbita:100,circuito:65,bilancia:70,sentiero:65,nonogram:100,mosaico:80,sudoku:100,somma:100,serie:100,frazioni:100,eco:70,duo:90,lampo:65,anagrammi:100,lessico:90,alfabeto:110,corone:110,eclissi:100,riquadri:80,scala:90,filo:60});
+const BASE_SECONDS = Object.freeze({torri:35,orbita:100,circuito:65,bilancia:70,sentiero:65,nonogram:100,mosaico:80,sudoku:100,somma:100,serie:100,frazioni:100,eco:70,duo:90,lampo:65,anagrammi:100,lessico:90,alfabeto:110,corone:110,eclissi:100,riquadri:80,scala:90,filo:60,
+ // v0.12: stime, da ritarare con tempi reali
+ codice:110,mine:100,travaso:110,indagine:170,incastro:110,specchi:100,ponti:110,parcheggio:80,simmetria:60,rotazioni:70,bersaglio:130,piramide:100,cifrario:170,linea:50,orologi:80,fusione:60,mappa:60,manca:70,indietro:50,bicchieri:50,scatola:70,racconto:70,ritratto:70,segreta:120,intreccio:100,cruciverba:170,contrari:60,proverbi:50});
 export const HINT_LIMITS = Object.freeze(Object.fromEntries(Object.keys(BASE_SECONDS).map(id=>[id,['eco','mosaico','lampo','duo'].includes(id)?2:3])));
 export function hintLimit(id){return HINT_LIMITS[id]??3;}
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(v))?Number(v):min));

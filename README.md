@@ -1,9 +1,10 @@
 # BrainBoard
 
-**v0.10 — statistiche con grafici, sfida di oggi in 5 giochi, inglese, 22 giochi** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
+**v0.12 — 50 giochi, 10 per sezione; statistiche con grafici, sfida di oggi in 5 giochi, inglese** · Allenamento mentale quotidiano, gratuito, progettato prima di tutto per smartphone. Si pubblica da `main` (deploy automatico Cloudflare) con `wrangler.jsonc` **solo statico**: niente Worker, D1 né cron, quindi l'account non compare. La configurazione completa resta in `feature/chalk-account`, da rimettere su `main` solo dopo l'attivazione ([docs/backend.md](docs/backend.md) §9).
 
 - **App pubblica:** [brainboard.oscar-zanotti-oz.workers.dev](https://brainboard.oscar-zanotti-oz.workers.dev/)
 - **Repository:** [OscarZanotti/BrainBoard](https://github.com/OscarZanotti/BrainBoard)
+- **Novità v0.12** ([docs/QA-v12.md](docs/QA-v12.md)): 28 giochi nuovi, 10 per sezione. I testi stanno nel codice in due lingue con `L('italiano', 'english')` di `games/base.js` (nel dizionario `ui/en.js` solo titolo, sottotitolo e descrizione). Le sfide di oggi del 28/12/2026 e i percorsi successivi cambiano, perché il catalogo è cambiato. Tempi di riferimento stimati, da ritarare. Da decidere con il proprietario: le coppie simili Torri/Corone e Orbita/Eclissi, e Lampo, che allena più l'attenzione che la memoria.
 - **Novità v0.11**: tempo di riferimento del Sudoku esperto (9×9) da 165 a 600 s, stima da ritarare con tempi reali; nella lavagna principale ogni area del cervello si colora dal basso per la quota di sfide di oggi completate in quella sezione (`fillShape` e `paintArea` in `ui/shell-brain.js`); al completo compare ★. Tutte le sfide della sezione contano, non solo quelle del percorso da 5.
 - **Novità v0.10** ([docs/QA-v10.md](docs/QA-v10.md)): statistiche rifatte (rendimento, miglioramento a parità di livello, grafici, pagina per gioco); la lavagna gira a ogni cambio di pagina; icona nuova.
 - **Novità v0.9** ([docs/QA-v09.md](docs/QA-v09.md)):
@@ -107,10 +108,10 @@ BrainBoard/
 │   ├── paper.css          #   font, tracciatura, impaginazione delle partite
 │   ├── shell-draw.js      #   decorate(): disegna a matita gli elementi [data-ink] della shell
 │   ├── shell-brain.js     #   il cervello della copertina (5 aree)
-│   ├── shell-icons.js     #   vignette dei 17 giochi
+│   ├── shell-icons.js     #   vignette dei 50 giochi
 │   └── countries.js       #   v0.5: codici ISO dei Paesi e nomi in italiano (Intl.DisplayNames)
 ├── fonts/                 # 13 font in woff2, locali (offline), compresi i 3 font a gesso; licenze OFL-*.txt
-├── games/                 # 22 minigiochi isolati + catalog.js (testi e caricamento su richiesta)
+├── games/                 # 50 minigiochi isolati + catalog.js (testi e caricamento su richiesta), base.js e figures.js (base comune e figure a gesso della v0.12)
 ├── dev/                   # Banco di prova, local-api.mjs (Worker + D1/Google finti), qa-browser.py — non pubblicato
 ├── sw.js                  # Service worker, cache offline e aggiornamenti
 ├── manifest.webmanifest   # Metadati PWA, scope/start_url relativi
@@ -179,11 +180,11 @@ Il router in `app.js` usa `location.hash` (il «indietro» del browser funziona)
 
 | Categoria (ID) | Giochi (ID) |
 | --- | --- |
-| Logica (`logica`) | Torri (`torri`), Orbita (`orbita`), Circuito (`circuito`), Bilancia (`bilancia`), Corone (`corone`), Eclissi (`eclissi`) |
-| Logica visiva (`visuale`) | Sentiero (`sentiero`), Nonogram (`nonogram`), Mosaico (`mosaico`), Riquadri (`riquadri`) |
-| Numeri (`numeri`) | Sudoku (`sudoku`), Somma (`somma`), Serie (`serie`), Frazioni (`frazioni`) |
-| Memoria (`memoria`) | Eco (`eco`), Duo (`duo`), Lampo (`lampo`) |
-| Parole (`parole`) | Anagrammi (`anagrammi`), Lessico (`lessico`), Alfabeto (`alfabeto`), Scala (`scala`), Filo comune (`filo`) |
+| Logica (`logica`) | Torri (`torri`), Orbita (`orbita`), Circuito (`circuito`), Bilancia (`bilancia`), Corone (`corone`), Eclissi (`eclissi`), Codice (`codice`), Mine (`mine`), Travaso (`travaso`), Indagine (`indagine`) |
+| Logica visiva (`visuale`) | Sentiero (`sentiero`), Nonogram (`nonogram`), Mosaico (`mosaico`), Riquadri (`riquadri`), Incastro (`incastro`), Specchi (`specchi`), Ponti (`ponti`), Parcheggio (`parcheggio`), Simmetria (`simmetria`), Rotazioni (`rotazioni`) |
+| Numeri (`numeri`) | Sudoku (`sudoku`), Somma (`somma`), Serie (`serie`), Frazioni (`frazioni`), Bersaglio (`bersaglio`), Piramide (`piramide`), Cifrario (`cifrario`), Linea (`linea`), Orologi (`orologi`), Fusione (`fusione`) |
+| Memoria (`memoria`) | Eco (`eco`), Duo (`duo`), Lampo (`lampo`), Mappa (`mappa`), Cosa manca (`manca`), Due indietro (`indietro`), Bicchieri (`bicchieri`), Scatola (`scatola`), Racconto (`racconto`), Ritratto (`ritratto`) |
+| Parole (`parole`) | Anagrammi (`anagrammi`), Lessico (`lessico`), Alfabeto (`alfabeto`), Scala (`scala`), Filo comune (`filo`), Parola segreta (`segreta`), Intreccio (`intreccio`), Cruciverba (`cruciverba`), Contrari (`contrari`), Proverbi (`proverbi`) |
 
 Ogni modulo esporta un oggetto `game` con `id`, `title`, `subtitle`, `description`, `icon`, `accent`, `create(container, ctx)` (usare anche `category` dove previsto). Gli ID sono chiavi persistenti: non cambiarli se non con una migrazione esplicita. `games/catalog.js` decide l'appartenenza al catalogo e carica i moduli su richiesta.
 
@@ -226,6 +227,8 @@ export const game = {
 - Usare feedback positivo/negativo semantico; non svelare la soluzione nascosta a ogni mossa nei giochi di deduzione. Non affidarsi al solo colore per corretto/errato.
 
 ### 6.2 Checklist per aggiungere un gioco originale
+
+Dalla v0.12 conviene partire da `games/base.js`: `session` (mosse, errori, timer, pulizia), `dice` (caso seminato), `choiceGame` (turni a scelta multipla), `L` (testi nelle due lingue). Aggiungere la partita vincente in `dev/ricette.js`, i controlli in `tests/games-v12.mjs`, poi congelare le impronte con `node tests/games-v12.mjs --freeze`. Dopo la pubblicazione non si rigenerano: cambierebbero le sfide già giocate.
 
 1. Definire regole, difficoltà, condizioni di vittoria, UX touch e generazione risolvibile; non copiare livello, arte o interfaccia proprietaria di un gioco esistente.
 2. Aggiungere `games/<id>.js` rispettando il contratto. Esportare generatori/validatori puri e una funzione di cleanup.
@@ -279,7 +282,7 @@ Compatibilità: i risultati vecchi senza `difficulty` sono normalizzati a `norma
 
 ## 8. PWA e offline
 
-`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi, colori della lavagna (`#19322e`). `sw.js` (v0.7) precarica `CORE` (shell, 22 giochi, 2 font: 48 file) nella cache `brainboard-shell-v7-<impronta>` e risponde **prima dalla cache**: dalla seconda apertura l'app non aspetta la rete. L'impronta dei contenuti si aggiorna con `node scripts/cache-version.mjs`; quando cambia, il browser scarica la versione nuova in sottofondo e `app.js` passa a quella al primo cambio di pagina, mai durante una partita. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*` e `brainboard-chalk-*` (queste ultime dell'anteprima Codex); `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `fonts/OFL-*.txt`, `calendar.js`, `scoring.js`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/`, `scripts/` restano esclusi. `tests/release-v6.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
+`manifest.webmanifest` imposta `display: standalone`, icone, start URL e scope relativi, colori della lavagna (`#19322e`). `sw.js` (v0.7) precarica `CORE` (shell, 50 giochi, 2 font: 87 file) nella cache `brainboard-shell-v7-<impronta>` e risponde **prima dalla cache**: dalla seconda apertura l'app non aspetta la rete. L'impronta dei contenuti si aggiorna con `node scripts/cache-version.mjs`; quando cambia, il browser scarica la versione nuova in sottofondo e `app.js` passa a quella al primo cambio di pagina, mai durante una partita. Le richieste `/api/*` non passano mai dalla cache (network only, anche le navigazioni del login). All'attivazione elimina solo le altre cache `brainboard-shell-*` e `brainboard-chalk-*` (queste ultime dell'anteprima Codex); `localStorage` non viene toccato. `.assetsignore` pubblica anche `ui/*.js`, `ui/*.css`, `fonts/*.woff2`, `fonts/OFL-*.txt`, `calendar.js`, `scoring.js`, `sync.js` e `legal/*.html`; `dev/`, `prototypes/`, `worker/`, `migrations/`, `docs/`, `tests/`, `scripts/` restano esclusi. `tests/release-v6.mjs` ricostruisce il grafo degli asset (link di `index.html`, import ES ricorsivi, `url()` nei CSS, icone del manifest) e verifica che `CORE` e l'allowlist coincidano con esso. Al cambio di versione non rimuovere cache di altre applicazioni, né memorie dati del giocatore. Per una release che modifica asset o aggiunge file, aggiornare la lista `CORE`, valutare un bump della versione cache e verificare l'installazione completa. Mantenere anche `.assetsignore` coerente. Evitare cache aggressive per future API/autenticazione; definire esplicitamente le politiche di caching dei dati riservati.
 
 ## 9. Qualità e test
 

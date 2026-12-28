@@ -3,7 +3,7 @@
    Se cambia anche un solo file cambia sw.js, il browser scarica la nuova versione completa e app.js passa a quella al primo cambio di pagina.
    Le API /api/* (account, sincronizzazione) non passano MAI dalla cache. La pulizia tocca solo le cache brainboard-shell-* e
    brainboard-chalk-* (mai localStorage). Percorsi relativi allo scope: funziona anche nella sottocartella di GitHub Pages. */
-const VERSION = '29da1af7ef';
+const VERSION = '60476a022c';
 const CACHE = 'brainboard-shell-v7-' + VERSION;
 const CORE = [
   './', './styles.css', './app.js', './calendar.js', './daily.js', './analysis.js', './data.js', './scoring.js', './sync.js', './audio.js', './stats.js',
@@ -14,6 +14,12 @@ const CORE = [
   './games/bilancia.js', './games/mosaico.js', './games/somma.js', './games/serie.js', './games/frazioni.js', './games/eco.js',
   './games/duo.js', './games/lampo.js', './games/anagrammi.js', './games/lessico.js', './games/alfabeto.js',
   './games/corone.js', './games/eclissi.js', './games/riquadri.js', './games/scala.js', './games/filo.js',
+  './games/base.js', './games/figures.js',
+  './games/codice.js', './games/mine.js', './games/travaso.js', './games/indagine.js',
+  './games/incastro.js', './games/specchi.js', './games/ponti.js', './games/parcheggio.js', './games/simmetria.js', './games/rotazioni.js',
+  './games/bersaglio.js', './games/piramide.js', './games/cifrario.js', './games/linea.js', './games/orologi.js', './games/fusione.js',
+  './games/mappa.js', './games/manca.js', './games/indietro.js', './games/bicchieri.js', './games/scatola.js', './games/racconto.js', './games/ritratto.js',
+  './games/segreta.js', './games/intreccio.js', './games/cruciverba.js', './games/contrari.js', './games/proverbi.js',
   './fonts/chalk-nanum.woff2', './fonts/chalk-extra.woff2'
 ];
 const BASE = self.registration.scope;

@@ -619,6 +619,75 @@ indizio|hint
 memorizza…|memorise…
 intruso trovato|odd one out found
 si ripete|repeats
+Codice|Code
+Apri la cassaforte|Open the safe
+Deduci la combinazione segreta dai tentativi già fatti.|Work out the secret combination from the attempts already made.
+Mine|Mines
+Un campo da ripulire|A field to clear
+Scopri tutte le caselle sicure: i numeri dicono quante mine ci sono intorno.|Uncover every safe square: the numbers tell how many mines are around.
+Travaso|Pouring
+Un colore per provetta|One colour per tube
+Versa i colori da una provetta all’altra finché ognuna ne contiene uno solo.|Pour the colours from tube to tube until each one holds just one.
+Indagine|Investigation
+Chi abita dove?|Who lives where?
+Incrocia gli indizi e scopri chi vive in ogni casa e che cosa ama.|Combine the clues and find out who lives in each house and what they love.
+Incastro|Fit
+Ogni pezzo al suo posto|Every piece in its place
+Riempi la sagoma usando tutti i pezzi, senza sovrapporli.|Fill the shape using all the pieces, without overlapping them.
+Specchi|Mirrors
+Guida il raggio|Guide the beam
+Metti gli specchi giusti e fai passare il raggio da tutte le lampade.|Place the right mirrors and send the beam through every lamp.
+Ponti|Bridges
+Un solo arcipelago|A single archipelago
+Collega le isole: il numero dice quanti ponti partono da ognuna.|Connect the islands: the number tells how many bridges leave each one.
+Parcheggio|Car park
+Fammi uscire!|Let me out!
+Sposta i mezzi e apri la strada a quello che deve uscire.|Move the vehicles and clear the way for the one that has to leave.
+Simmetria|Symmetry
+L’altra metà|The other half
+Completa la metà mancante del disegno come se fosse riflessa in uno specchio.|Complete the missing half of the drawing as if it were reflected in a mirror.
+Rotazioni|Rotations
+Gira la testa, non il foglio|Turn your head, not the page
+Trova la stessa figura girata, senza farti ingannare da quelle riflesse.|Find the same figure turned around, without being fooled by mirror images.
+Bersaglio|Bullseye
+Quattro operazioni|Four operations
+Combina tutti i numeri con le operazioni e arriva al totale esatto.|Combine all the numbers with the operations and hit the exact total.
+Piramide|Pyramid
+Mattone su mattone|Brick by brick
+Completa la piramide: ogni mattone è la somma dei due su cui poggia.|Complete the pyramid: each brick is the sum of the two it rests on.
+Cifrario|Cipher
+Numeri travestiti|Numbers in disguise
+Ogni lettera nasconde una cifra diversa: fai tornare l’addizione.|Each letter hides a different digit: make the sum work.
+Linea|Line
+A occhio e croce|By eye
+Stima dove cade il numero e segna il punto sulla retta.|Estimate where the number falls and mark the spot on the line.
+Orologi|Clocks
+Conti con le lancette|Sums with the hands
+Leggi l’ora e calcola quanto manca, quanto è passato e che ora sarà.|Read the time and work out how long is left, how long has passed and what time it will be.
+Fusione|Fusion
+Due uguali fanno uno|Two alike make one
+Fai scivolare le tessere e unisci i numeri uguali finché ne resta uno solo.|Slide the tiles and join equal numbers until only one is left.
+Mappa|Map
+Dov’era?|Where was it?
+Guarda dove sono gli oggetti, poi rimettili al loro posto a memoria.|Look where the objects are, then put them back from memory.
+Cosa manca|What’s missing
+Uno è sparito|One has vanished
+Osserva gli oggetti: quando si mescolano ne manca uno. Quale?|Look at the objects: when they get mixed up one is missing. Which?
+Due indietro|Two back
+Uguale a prima?|Same as before?
+Le carte passano una alla volta: è la stessa di due carte fa?|The cards pass one at a time: is it the same as two cards ago?
+Bicchieri|Cups
+Occhio alla pallina|Eyes on the ball
+Segui il bicchiere che nasconde la pallina mentre si mescolano.|Follow the cup hiding the ball while they are shuffled.
+Scatola|Box
+Chi entra e chi esce|Who’s in and who’s out
+Tieni il conto degli oggetti che entrano ed escono: che cosa resta dentro?|Keep track of the objects going in and out: what is left inside?
+Racconto|Story
+Leggi e ricorda|Read and remember
+Leggi una breve storia e poi rispondi alle domande senza rileggerla.|Read a short story, then answer the questions without looking back.
+Ritratto|Portrait
+Un robot a memoria|A robot from memory
+Osserva il robot, poi ricostruiscilo a memoria pezzo per pezzo.|Look at the robot, then rebuild it from memory piece by piece.
 `;
 export const TABLE = new Map(TEXT.trim().split('\n').map(line => { const i = line.indexOf('|'); return [line.slice(0, i), line.slice(i + 1)]; }));
 
