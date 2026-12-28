@@ -31,7 +31,7 @@ const categories = [
 const games = categories.flatMap(c => c.games);
 const categoryOf = g => categories.find(c => c.games.includes(g));
 const levelWord = id => 'livello ' + levelNumber(id);
-const VERSION = 'v0.10.1';
+const VERSION = 'v0.11';
 
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabsEl = $('#tabs'), bookmarksEl = $('#bookmarks'), toastEl = $('#toast'), book = $('#book');
@@ -148,7 +148,7 @@ function renderCover() {
   const p = todayPath(today, results), n = p.done, st = getStreak(results);
   const areas = categories.map((c, k) => {
     const done = c.games.filter(g => records.has(g.id)).length, [lx, ly] = LBL[c.id];
-    return `<button type="button" class="area-label" data-area="${c.id}" data-nav="category/${c.id}" style="left:${lx / 4}%;top:${ly / 4.4}%;--ld:${(.08 + k * .04).toFixed(2)}s" aria-label="${esc(c.title)}: ${done} di ${c.games.length} sfide fatte oggi. Apri la cartellina"><span class="area-name">${notebookIcon(c.id, 'area-symbol')}<b>${esc(c.title)}</b></span><i>${done}/${c.games.length} oggi</i></button>`;
+    return `<button type="button" class="area-label${done === c.games.length ? ' full' : ''}" data-area="${c.id}" data-done="${done}" data-total="${c.games.length}" data-nav="category/${c.id}" style="left:${lx / 4}%;top:${ly / 4.4}%;--ld:${(.08 + k * .04).toFixed(2)}s" aria-label="${esc(c.title)}: ${done} di ${c.games.length} sfide fatte oggi. Apri la cartellina"><span class="area-name">${notebookIcon(c.id, 'area-symbol')}<b>${esc(c.title)}</b></span><i>${done === c.games.length ? '★ ' : ''}${done}/${c.games.length} oggi</i></button>`;
   }).join('');
   return `<section class="cover-in" aria-label="Lavagna principale">
     <header class="board-heading">

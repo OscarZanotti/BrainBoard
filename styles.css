@@ -817,3 +817,4 @@ details.steady summary{min-height:44px;display:flex;align-items:center;justify-c
 @media(max-width:600px){.radars:not(.one){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.radars:not(.one) figure{flex:0 0 88%;scroll-snap-align:center}.radars .gchart svg{touch-action:pan-x pan-y}}
 .stat-notice{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin:18px 0 4px;padding:14px;border:1px dashed var(--ink-soft);border-radius:9px 7px 10px 6px}.stat-notice b{font:var(--title-w) 24px/1.15 var(--f-title);color:#ffde9e}.stat-notice>span{font:18px/1.25 var(--f-note)}
 .gchart .dot{fill-opacity:.6}
+.area-label.full i{color:#ffde9e}

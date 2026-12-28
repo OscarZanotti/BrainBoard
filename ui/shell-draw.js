@@ -5,7 +5,7 @@
 // Ogni disegnatore è idempotente: ridisegnare (resize, cambio materiale) sostituisce il tratto precedente.
 import { el, ink, raw, Pen } from './pencil.js';
 import { areaFill } from './materials.js';
-import { drawBrain, geometry } from './shell-brain.js';
+import { drawBrain, paintArea, geometry } from './shell-brain.js';
 import { icon } from './shell-icons.js';
 
 // misure lette tutte insieme prima di disegnare: alternare letture e scritture obbliga il browser a rifare il layout ogni volta
@@ -33,6 +33,15 @@ const areaColor = id => id ? `var(--a-${id})` : 'var(--a)';
 const areaInk = id => id ? `var(--ai-${id})` : 'var(--ai)';
 
 let brainNodes = null;
+let brainFills = null, brainShares = {};
+/** colora ogni area per la quota di sfide di oggi completate; si anima solo l'area che è cambiata */
+function paintBrain(stage, M, T) {
+  Object.entries(brainFills || {}).forEach(([id, fg], k) => {
+    const label = stage.querySelector(`.area-label[data-area="${id}"]`), total = Number(label?.dataset.total) || 0, share = total ? Number(label.dataset.done) / total : 0;
+    if (brainShares[id] === share) return;
+    brainShares[id] = share; paintArea(fg, id, share, M, T(.75 + k * .1, .55));
+  });
+}
 const DRAW = {
   // parola cerchiata (o riquadrata) usata come pulsante
   ring(b, M, T) {
@@ -170,14 +179,14 @@ const DRAW = {
   },
   brain(stage, M, T) {
     const svg = stage.querySelector('svg.brain'), animate = !!T(0, 1);
-    // il cervello è sempre uguale: si disegna una volta e poi si riusano gli stessi nodi
-    if (brainNodes) { svg.replaceChildren(...brainNodes); svg.querySelectorAll('.picked').forEach(n => n.classList.remove('picked')); return; }
+    // le linee del cervello sono sempre uguali: si disegnano una volta e si riusano; cambia solo il colore delle aree
+    if (brainNodes) { svg.replaceChildren(...brainNodes); paintBrain(stage, M, T); svg.querySelectorAll('.picked').forEach(n => n.classList.remove('picked')); return; }
     svg.replaceChildren();
     const pen = new Pen(M.pen, 'copertina' + M.id);
     const bg = el('g', { transform: 'translate(10 76) scale(.95)' }, svg);
     const br = drawBrain(bg, M, { trace: animate });
     Object.values(br.fills).forEach(f => f.classList.add('on'));
-    Object.values(br.fills).forEach((f, k) => f.querySelectorAll('.trace,.fade').forEach(q => q.style.setProperty('--d', (.75 + k * .1) + 's')));
+    brainFills = br.fills; brainShares = {}; paintBrain(stage, M, T);
     const LBL = { logica: [62, 24, 104, 110], numeri: [196, 18, 232, 92], visuale: [338, 30, 344, 140], parole: [58, 414, 76, 206], memoria: [200, 418, 196, 236] };
     const arrows = el('g', {}, svg);
     Object.entries(LBL).forEach(([id, [lx, ly, tx, ty]], k) => {

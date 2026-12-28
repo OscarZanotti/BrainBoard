@@ -42,6 +42,34 @@ export function geometry() {
   return G;
 }
 
+const areaOf = p => Math.abs(p.reduce((t, a, i) => { const b = p[(i + 1) % p.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0) / 2);
+/** parte bassa di un poligono, sotto l'altezza y */
+function below(poly, y) {
+  const out = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length], ia = a[1] >= y, ib = b[1] >= y;
+    if (ia) out.push(a);
+    if (ia !== ib) out.push([a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]), y]);
+  });
+  return out;
+}
+/** la porzione di un'area da colorare: share (0–1) è la quota vera di superficie, dal basso verso l'alto */
+export function fillShape(poly, share) {
+  if (!(share > 0)) return [];
+  if (share >= 1) return poly;
+  const b = bbox(poly), whole = areaOf(poly); let lo = b.y, hi = b.y + b.h;
+  for (let i = 0; i < 24; i++) { const y = (lo + hi) / 2; if (areaOf(below(poly, y)) > whole * share) lo = y; else hi = y; }
+  return below(poly, hi);
+}
+/** ridisegna il colore di un'area: velo leggero sotto, gesso pieno per la quota di sfide completate */
+export function paintArea(fg, id, share, m, trace) {
+  const poly = geometry().regions[id], color = `var(--a-${id})`;
+  fg.replaceChildren();
+  if (share < 1) areaFill(el('g', { opacity: .16 }, fg), poly, color, m, 'area-' + id + m.id);
+  const shape = fillShape(poly, share);
+  if (shape.length > 2) areaFill(fg, shape, color, m, 'area-' + id + m.id, { trace });
+}
+
 // solchi secondari: passeggiate casuali seminate che restano dentro l'area
 function gyri(pen, poly, count) {
   const b = bbox(poly), lines = [];
@@ -84,11 +112,10 @@ export function drawBrain(g, m, o = {}) {
   [[[290, 222], [318, 230], [352, 220]], [[284, 234], [318, 243], [350, 232]], [[298, 213], [330, 218], [354, 207]], [[296, 245], [322, 250], [340, 245]]].forEach((p, i) => ink(lines, pen.curve(p, { passes: 1, w: 0.8, per: 5 }), { opacity: 0.6, trace: T(0.85 + i * 0.05, 0.25) }));
   ink(lines, pen.curve([[252, 236], [257, 262], [258, 290]], { passes: 1 }), { trace: T(0.8, 0.3) });
   ink(lines, pen.curve([[278, 248], [281, 270], [284, 290]], { passes: 1 }), { trace: T(0.85, 0.3) });
-  // campiture (nascoste finché l'area non è attiva o completata)
+  // campiture: le colora paintArea in base alle sfide completate
   const fillEls = {}, hits = el('g', { class: 'brain-hits' }, g);
   for (const id in regions) {
     const fg = el('g', { class: 'area-fill', 'data-area': id }, fills);
-    areaFill(fg, regions[id], `var(--a-${id})`, m, 'area-' + id + m.id, { trace: { delay: 0, dur: 0.55 } });
     fillEls[id] = fg;
     el('path', { d: 'M' + regions[id].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z', fill: 'transparent', class: 'hit', 'data-area-hit': id }, hits);
   }
